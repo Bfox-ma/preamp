@@ -41,8 +41,15 @@ let defaultInfo: AccountInfo = { id: 'default', label: 'Claude Code login' };
 const nameOf = (email?: string) => (email ? email.split('@')[0] : '');
 let defaultReady: Promise<void> = Promise.resolve();
 
-/** `onReady` runs once the default login's details are known, so its name can be pushed out. */
-export function loadAccounts(onReady?: () => void) {
+/** `onReady` runs once the default login's details are known, so its name can be pushed out. Demo and snapshot runs
+ *  (`demo`) never ask `claude auth status`: the default login is a stand-in, so a screenshot never shows the user's email. */
+export function loadAccounts(onReady?: () => void, demo = false) {
+  if (demo) {
+    defaultInfo = { id: 'default', label: 'alex', email: 'alex@acme.dev' };
+    defaultReady = Promise.resolve();
+    onReady?.();
+    return;
+  }
   try {
     data = { accounts: [], defaultId: 'default', ...JSON.parse(readFileSync(file(), 'utf8')) };
   } catch {

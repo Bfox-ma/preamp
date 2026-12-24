@@ -1681,7 +1681,7 @@ app.whenReady().then(() => {
   loadAccounts(() => {
     for (const l of lanes) l.meta.accountLabel = accountLabel(l.meta.accountId);
     push();
-  });
+  }, DEMO || !!SNAPSHOT);
   if (!SNAPSHOT && !DEMO) {
     // A `/login` to another account in any terminal: the default-login sessions pick it up from
     // their next message (a fresh Claude process), and the limits shown are the new account's.

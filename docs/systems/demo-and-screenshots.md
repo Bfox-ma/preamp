@@ -27,8 +27,10 @@ Safety rules (keep them when adding a path that could start Claude or touch the 
   menu, `/mcp`, `/context`, rewind and `/btw`; `refineName()` skips its Haiku call too. The only
   exception is `QUILL_PROMPT` on a snapshot run without demo, which asks for one real prompt.
 - No Start-menu shortcut: `ensureShortcut()` runs only in a real run.
-- Still spawned in demo: `claude auth status` (`loadAccounts()`, read-only) and `claude auto-mode
-  defaults` outside snapshots; neither starts a conversation or writes a transcript.
+- No real account names: `loadAccounts()` skips `claude auth status` in demo and snapshot runs and names the
+  default login 'alex', so a screenshot never shows the user's email.
+- Still spawned in demo: `claude auto-mode defaults` outside snapshots; it starts no conversation and writes no
+  transcript.
 
 ## Screenshots
 
@@ -46,6 +48,8 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | Script | Use |
 |---|---|
 | `scripts/shots.sh` | screenshots, above |
+| `scripts/readme-shots.sh` | every image in `docs/readme/` for the README: demo screenshots, then `make-readme-art.py` (Git Bash, after a build; `PYTHON` with Pillow) |
+| `scripts/make-readme-art.py` | draws `docs/readme/banner.svg` (the animated faceplate) and, from a shots folder, `palettes.png` |
 | `scripts/check-files.ts` | editor save path, no Claude ([files-and-editor](files-and-editor.md)) |
 | `scripts/smoke-core.ts` | resume the latest conversation in a folder, stream a reply, steer mid-turn (real SDK) |
 | `scripts/check-rewind.ts` | file checkpoints, rewind files, rewind chat, steering (real SDK; pass an empty temp folder) |
