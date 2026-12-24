@@ -13,8 +13,8 @@ chat that behaves like the Claude Code CLI. Processes, data flow, file map and g
   `docs/architecture.md`).
 - **Product name only from `APP_NAME`** in `src/core/app.ts` (ADR 0003). Never hard-code a name in
   UI text, titles, toasts or shortcuts.
-- **Studio is the one look** (ADR 0031): graphite + white, colour means state only (ADR 0002). Tokens are at the top of
-  `src/renderer/src/styles.css`.
+- **One look** (ADR 0038 on this fork, over 0031): calm charcoal cards, colour means state only (ADR 0002). Tokens are at the top
+  of `src/renderer/src/custom.css`; do not edit `styles.css` or `studio.css` for looks.
 - **No emojis** anywhere. Claude Code's own glyphs above are fine.
 - **No new settings or toggles** unless asked.
 
@@ -28,7 +28,7 @@ Run from the repo root. The Bash tool here is Git Bash; `npx` commands also work
 | Type-check (covers `src/` only) | `npx tsc` |
 | Build | `npx electron-vite build` |
 | Docs check | `npm run check-docs` |
-| All three (Done) | `npm run check` |
+| Type-check, tests, build and docs check (Done) | `npm run check` |
 | Screenshots with demo data, after a build | `bash scripts/shots.sh <outDir> [view...]` |
 | Editor save path | `npx tsx scripts/check-files.ts` |
 | Unit and fixture tests (zero tokens, part of check) | `npm test` |
@@ -75,6 +75,7 @@ ADRs in `docs/decisions/`; ask before reversing one. The full index, one line ea
 | `docs/systems/accounts-and-limits.md` | accounts, OAuth tokens, limit bars, auto-continue |
 | `docs/systems/secrets.md` | saved secrets, request_env, what may see a value |
 | `docs/systems/demo-and-screenshots.md` | demo data, screenshots, env vars, the scripts |
+| `docs/custom-look.md` | colours, fonts, corners: what this fork changes and where |
 | `docs/decisions/README.md` | something looks wrong but might be deliberate |
 | `docs/foundation-plan.md` | refactor, rename, multi-model or branding work |
 | `docs/codex-plan.md` | Codex (GPT) sessions: the engine seam and the phases |

@@ -285,6 +285,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/ui.tsx` | shared bits: wrap setting, Sigil, `Ladder` (the LED meter) and `Ro` (readout) of the HiFi Round 5 pieces, Modal, Icon, Kbd | ADR 0023 |
 | `src/renderer/src/styles.css` | all styles, tokens at the top | ADR 0002 |
 | `src/renderer/src/studio.css` | Studio's own shapes (the only theme; `index.html` sets `data-theme="night"`) (flush columns, hairlines, 3px corners, ruled lists, one floating surface), every rule scoped to `data-theme="night"` | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/custom.css` | this fork's look, loaded last: its tokens, cards, corners and fonts over the two above | [custom-look](custom-look.md) |
 
 ## Data on disk (`%APPDATA%\preamp`)
 
