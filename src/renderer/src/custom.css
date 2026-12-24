@@ -175,7 +175,7 @@
 :root[data-theme="night"] :is(
   .smenu-panel, .mbar-menu, .rk-menu, .hv-card, .peek, .rl-fly, .sc-sheet, .agent-pick.agent-card, .df-talk, .hm-hd, .rl-key.on, .strip-btn.on, .lane.on, .strip-item.on, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .preview-head, .chg-hunk
 ) { --ink-4: #a3a4ad; --ink-5: #a3a4ad; --hf-label: #a3a4ad; }
-:root[data-theme="night"] :is(.transcript .cdl .cln, .preview-body .ln, .preview-body .cm-lineNumbers .cm-gutterElement) { color: #7f808a; }
+:root[data-theme="night"] :is(.transcript .cdl .cln, .preview-body .ln, .preview-body .cm-lineNumbers .cm-gutterElement) { color: #84858f; }
 
 /* Upstream's --need also means "full" and "failed"; here --need is yellow, so those read --err. */
 :root[data-theme="night"] :is(.hot, .err, .bad, .danger, .fail, .del, .c, .e, .waste, .object, .against, .hit, .pk-stop, .wd-row-x, .df-fail, .ghl-err, .chg-err, .cs-diff .del, .cx-bad, .cx-rr, .vr-bad, .cn-disp-n, .cn-disputed) {
