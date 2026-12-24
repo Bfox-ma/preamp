@@ -75,7 +75,7 @@ flowchart LR
 - **Orchestration view and inter-agent cards.** Live team topology, a shared team note, one prompt to several sessions,
   and an activity feed. What agents send each other arrives as a framed card in the chat, never mistaken for your own
   prompt.
-- **Project standards.** Short rules in the repo's `.claude/project.json`, shared by all three engines and given to the
+- **Project standards.** Short rules in the repo's .claude/project.json, shared by all three engines and given to the
   lead for every goal review.
 - **Safe by design.** Merging stays yours. Preamp pushes a branch only when you click Open PR and confirm. Saved tokens
   are encrypted on your machine with Windows DPAPI, in `%APPDATA%\preamp`.
