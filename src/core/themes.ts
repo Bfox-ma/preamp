@@ -14,7 +14,7 @@ export type ChassisId = (typeof CHASSIS_IDS)[number];
 export const GLOW_IDS = ['matte', 'studio', 'hifi'] as const;
 export type GlowId = (typeof GLOW_IDS)[number];
 
-/** A stored Display as one that exists; undefined when it is none of them. 'sunset' was the default before Sony ES. */
+/** A stored Display as one that exists; undefined when it is none of them. 'sunset' was the default before Champagne ('sonyes'). */
 export function knownDisplay(v: unknown): DisplayId | undefined {
   if (v === 'sunset') return DEFAULT_DISPLAY;
   return v === 'custom' || (DISPLAY_IDS as readonly unknown[]).includes(v) ? (v as DisplayId) : undefined;

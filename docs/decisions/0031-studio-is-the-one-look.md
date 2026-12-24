@@ -31,7 +31,7 @@ Display's hues are still never decoration.
 ## Amendment (2026-12-22): Display, Chassis, Glow
 
 - The palette is now the Display: 18 after hi-fi gear and Custom (your readout, working and done colours; needs you is
-  locked red). Sony ES is the default; Sunset is gone and reads as Sony ES.
+  locked red). Champagne (`sonyes`) is the default; Sunset is gone and reads as Champagne.
 - Chassis is the panels' finish: Black, Gunmetal, Warm Obsidian, Avionics Navy. Dark only; there is no light mode.
 - Glow is how much light readouts give off: Matte, Studio, Hi-Fi.
 - A project may have its own Display, on its sessions' panes and Details only.

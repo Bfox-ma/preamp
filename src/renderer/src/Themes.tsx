@@ -9,7 +9,7 @@ import { Vfd } from './ui';
  * Studio is the only theme: index.html sets <html data-theme="night"> (studio.css is scoped to it) before anything
  * paints. What is left to pick (Settings > Appearance, and the Settings menu), remembered per machine:
  *   Chassis  what the panels are made of (<html data-chassis>; black: no attribute)
- *   Display  the readouts' and states' colours (<html data-palette>; Sony ES: no attribute), 18 or your own three
+ *   Display  the readouts' and states' colours (<html data-palette>; Champagne: no attribute), 18 or your own three
  *   Glow     how much light they give off (<html data-glow>; studio: no attribute)
  * A project can have its own Display (UserProject.display): its sessions' panes and Details carry data-palette
  * themselves (useDisplayScope). A demo run's ?palette= / ?chassis= / ?glow= win for that run without being stored.
@@ -25,26 +25,28 @@ const CKEY = 'quill.studioChassis';
 const GKEY = 'quill.studioGlow';
 const CUSTOM_KEY = 'quill.studioCustom';
 
-/** Studio's Displays: readout, working, needs you, done (CSS in studio.css). Sony ES is the default. */
+/** Studio's Displays: readout, working, needs you, done (CSS in studio.css). Each is inspired by a piece of classic hi-fi gear,
+ *  named for its look rather than its maker; the ids are the original stored keys, so saved choices still load. Champagne is
+ *  the default. */
 export const PALETTES: { id: DisplayId; label: string; note: string; sw: [string, string, string, string] }[] = [
-  { id: 'sonyes', label: 'Sony ES', note: 'Warm champagne, amber working', sw: ['#f2d694', '#e69f4c', '#ff4d5e', '#84dca0'] },
-  { id: 'hk730', label: 'Harman/Kardon 730', note: 'Mint dial, amber pointer', sw: ['#7dfad0', '#ff9a3d', '#ff4d5e', '#a6e86f'] },
-  { id: 'hk730m', label: 'Harman/Kardon 730, mint', note: 'Mint dial, mint working', sw: ['#cffbe9', '#62f2c4', '#ff4d5e', '#a6e86f'] },
-  { id: 'marantz', label: 'Marantz 2270', note: 'Blue dial, gold pointer', sw: ['#8fd3ff', '#f2c46d', '#ff5a5a', '#9be3a8'] },
-  { id: 'mcintosh', label: 'McIntosh', note: 'Blue meters, green lettering', sw: ['#6fb8ff', '#4dff8a', '#ff5a5a', '#c4cedc'] },
-  { id: 'pioneer', label: 'Pioneer SX-1980', note: 'Blue-white dial glass', sw: ['#cfeaff', '#6fd6ff', '#ff3b30', '#9be36b'] },
-  { id: 'technics', label: 'Technics deck VFD', note: 'Cyan fluorescent display', sw: ['#4de3ff', '#4de3ff', '#ff2a40', '#9bff6b'] },
-  { id: 'nakamichi', label: 'Nakamichi Dragon', note: 'Aqua with orange peaks', sw: ['#57ffd9', '#ff8a3d', '#ff4d6d', '#b6f07a'] },
-  { id: 'akai', label: 'Akai GX', note: 'Phosphor green, amber working', sw: ['#8dff5a', '#ffb347', '#ff5a3d', '#d8ff9e'] },
-  { id: 'braun', label: 'Braun Atelier', note: 'Off-white, one orange switch', sw: ['#f5f3ed', '#ff5a1f', '#ff3b30', '#42d484'] },
-  { id: 'sansui', label: 'Sansui 9090', note: 'Deep orange dial glow', sw: ['#ff964f', '#ffc857', '#ff4d5e', '#b5e48c'] },
-  { id: 'yamaha', label: 'Yamaha CR-1020', note: 'Copper dial, teal working', sw: ['#f4a982', '#5fd6c6', '#ff4d5e', '#a8e08a'] },
-  { id: 'kenwood', label: 'Kenwood KR-9600', note: 'Deep blue, violet working', sw: ['#7cb2ff', '#c49bff', '#ff4d5e', '#6be8c8'] },
-  { id: 'beomaster', label: 'Beomaster 4400', note: 'Pale rose, sand pointer', sw: ['#ffb8c9', '#f5c278', '#ff4d5e', '#8ddbb2'] },
-  { id: 'onkyo', label: 'Onkyo TX-4500', note: 'Lilac dial, sky pointer', sw: ['#d6c7ff', '#7cd4ff', '#ff4d5e', '#8fe8b2'] },
-  { id: 'studer', label: 'Studer A800', note: 'Red-orange tape counter', sw: ['#ff8a7a', '#ffb366', '#ff3b5c', '#96cfa0'] },
-  { id: 'nagra', label: 'Nagra IV-S', note: 'Cool steel and white', sw: ['#eef1f5', '#bcc7d6', '#ff3b30', '#90a6bd'] },
-  { id: 'luxman', label: 'Luxman', note: 'Ivory, gold and sage', sw: ['#f0ebe1', '#d6c096', '#ff4d5e', '#a8c7a3'] },
+  { id: 'sonyes', label: 'Champagne', note: 'Warm champagne, amber working', sw: ['#f2d694', '#e69f4c', '#ff4d5e', '#84dca0'] },
+  { id: 'hk730', label: 'Mint Receiver', note: 'Mint dial, amber pointer', sw: ['#7dfad0', '#ff9a3d', '#ff4d5e', '#a6e86f'] },
+  { id: 'hk730m', label: 'Mint Receiver, all mint', note: 'Mint dial, mint working', sw: ['#cffbe9', '#62f2c4', '#ff4d5e', '#a6e86f'] },
+  { id: 'marantz', label: 'Bluebird', note: 'Blue dial, gold pointer', sw: ['#8fd3ff', '#f2c46d', '#ff5a5a', '#9be3a8'] },
+  { id: 'mcintosh', label: 'Blue Meter', note: 'Blue meters, green lettering', sw: ['#6fb8ff', '#4dff8a', '#ff5a5a', '#c4cedc'] },
+  { id: 'pioneer', label: 'Silverface', note: 'Blue-white dial glass', sw: ['#cfeaff', '#6fd6ff', '#ff3b30', '#9be36b'] },
+  { id: 'technics', label: 'Cassette VFD', note: 'Cyan fluorescent display', sw: ['#4de3ff', '#4de3ff', '#ff2a40', '#9bff6b'] },
+  { id: 'nakamichi', label: 'Aqua Peak', note: 'Aqua with orange peaks', sw: ['#57ffd9', '#ff8a3d', '#ff4d6d', '#b6f07a'] },
+  { id: 'akai', label: 'Reel Green', note: 'Phosphor green, amber working', sw: ['#8dff5a', '#ffb347', '#ff5a3d', '#d8ff9e'] },
+  { id: 'braun', label: 'Bauhaus White', note: 'Off-white, one orange switch', sw: ['#f5f3ed', '#ff5a1f', '#ff3b30', '#42d484'] },
+  { id: 'sansui', label: 'Orange Glow', note: 'Deep orange dial glow', sw: ['#ff964f', '#ffc857', '#ff4d5e', '#b5e48c'] },
+  { id: 'yamaha', label: 'Copper Dial', note: 'Copper dial, teal working', sw: ['#f4a982', '#5fd6c6', '#ff4d5e', '#a8e08a'] },
+  { id: 'kenwood', label: 'Deep Blue', note: 'Deep blue, violet working', sw: ['#7cb2ff', '#c49bff', '#ff4d5e', '#6be8c8'] },
+  { id: 'beomaster', label: 'Danish Rose', note: 'Pale rose, sand pointer', sw: ['#ffb8c9', '#f5c278', '#ff4d5e', '#8ddbb2'] },
+  { id: 'onkyo', label: 'Lilac Dial', note: 'Lilac dial, sky pointer', sw: ['#d6c7ff', '#7cd4ff', '#ff4d5e', '#8fe8b2'] },
+  { id: 'studer', label: 'Swiss Tape', note: 'Red-orange tape counter', sw: ['#ff8a7a', '#ffb366', '#ff3b5c', '#96cfa0'] },
+  { id: 'nagra', label: 'Field Recorder', note: 'Cool steel and white', sw: ['#eef1f5', '#bcc7d6', '#ff3b30', '#90a6bd'] },
+  { id: 'luxman', label: 'Ivory & Gold', note: 'Ivory, gold and sage', sw: ['#f0ebe1', '#d6c096', '#ff4d5e', '#a8c7a3'] },
   { id: 'custom', label: 'Custom', note: 'Your own three colours', sw: ['var(--th-c-readout)', 'var(--th-c-work)', '#ff4d5e', 'var(--th-c-done)'] },
 ];
 /** The cards in Settings > Appearance, grouped by the readout's light; Custom has its own rack under them. */

@@ -251,7 +251,7 @@ function buildMenus(app: MenuApp, before: Before, win: WinInfo | undefined, abou
   ];
 }
 
-/** The palette's rows: every menu command (submenus too, as 'Display: Sony ES'), then the open sessions. */
+/** The palette's rows: every menu command (submenus too, as 'Display: Champagne'), then the open sessions. */
 function paletteEntries(menus: MenuDef[], app: MenuApp): PaletteEntry[] {
   const out: PaletteEntry[] = [];
   const walk = (items: Item[], group: string, prefix: string) => {

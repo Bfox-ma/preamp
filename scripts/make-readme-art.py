@@ -146,8 +146,8 @@ def banner():
 
 def palettes(shots):
     from PIL import Image, ImageDraw, ImageFont
-    # labelled by look, not by the brand that inspired each palette
-    names = [('hk730', 'MINT DIAL'), ('mcintosh', 'BLUE METER'), ('nakamichi', 'AQUA PEAK'), ('braun', 'OFF-WHITE')]
+    # the palettes' own names (PALETTES in Themes.tsx)
+    names = [('hk730', 'MINT RECEIVER'), ('mcintosh', 'BLUE METER'), ('nakamichi', 'AQUA PEAK'), ('braun', 'BAUHAUS WHITE')]
     box = (1364, 118, 1596, 272)  # the Details meters in a 1600 x 1000 snapshot
     scale, pad, gap, lab = 2, 16, 14, 30
     tw, th = (box[2] - box[0]) * scale, (box[3] - box[1]) * scale

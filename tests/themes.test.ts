@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { customDisplayVars, DEFAULT_CUSTOM, DISPLAY_IDS, knownDisplay, validChassis, validCustom, validDisplay, validGlow } from '../src/core/themes';
 
-test('a stored Display: known ids stay, sunset and unknown ones become Sony ES', () => {
+test('a stored Display: known ids stay, sunset and unknown ones become Champagne', () => {
   assert.equal(validDisplay('marantz'), 'marantz');
   assert.equal(validDisplay('custom'), 'custom');
   for (const v of ['sunset', 'nope', '', null, undefined, 3]) assert.equal(validDisplay(v), 'sonyes');

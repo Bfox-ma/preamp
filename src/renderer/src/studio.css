@@ -78,8 +78,8 @@
 /* ---------------------------------------------------------------- Displays (data-palette, Themes.tsx) */
 /* Each recolours the same design after a piece of hi-fi gear: readouts and the dial scale, working, needs you, done,
    meter zones, the dial's pointer. On <html> it is the app's; on a session's pane and Details it is its project's
-   (UserProject.display). Every Display sets every one of these, so one inside another leaves nothing behind. Sony ES
-   is the default. Custom has no block: its variables are set inline (customDisplayVars, src/core/themes.ts). */
+   (UserProject.display). Every Display sets every one of these, so one inside another leaves nothing behind. Champagne
+   (sonyes) is the default. Custom has no block: its variables are set inline (customDisplayVars, src/core/themes.ts). */
 :root[data-theme="night"],
 :root[data-theme="night"][data-palette="sonyes"], :root[data-theme="night"] [data-palette="sonyes"] { --hf-silver: #f2d694; --hf-silver-rgb: 242 214 148; --st-glow-rgb: 232 196 104; --work: #e69f4c; --work-rgb: 230 159 76; --work-text: #f5ca92; --need: #ff4d5e; --need-rgb: 255 77 94; --need-text: #ff9da6; --done: #84dca0; --done-rgb: 132 220 160; --done-text: #b8f0c8; --zone-0: #f2d694; --zone-1: #e69f4c; --zone-2: #ff7b54; --dial-scale: #f2d694; --dial-pointer: #ff8a5c; --c-88c0d0: #f6e2b4; --c-8fbcbb: #eebc82; }
 :root[data-theme="night"][data-palette="hk730"], :root[data-theme="night"] [data-palette="hk730"] { --hf-silver: #7dfad0; --hf-silver-rgb: 125 250 208; --st-glow-rgb: 125 250 208; --work: #ff9a3d; --work-rgb: 255 154 61; --work-text: #ffc794; --need: #ff4d5e; --need-rgb: 255 77 94; --need-text: #ff9da6; --done: #a6e86f; --done-rgb: 166 232 111; --done-text: #cef2b0; --zone-0: #a6e86f; --zone-1: #7dfad0; --zone-2: #5ef0e0; --dial-scale: #7dfad0; --dial-pointer: #ff9a3d; --c-88c0d0: #a4fcde; --c-8fbcbb: #ffb877; }
