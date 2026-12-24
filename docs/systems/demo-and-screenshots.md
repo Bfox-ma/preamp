@@ -1,0 +1,80 @@
+# Demo mode and screenshots
+
+How to see the UI without touching the user's sessions or calling Claude.
+
+## Env vars (read in `src/main/index.ts`; QUILL_VIEW also in `src/main/demo.ts`)
+
+| Var | Effect |
+|---|---|
+| `QUILL_DEMO=1` | fake sessions from `seedDemo()`, no Claude calls; `demoAgentTicker()` animates agents |
+| `QUILL_SNAPSHOT=<png>` | render off-screen, save one frame to the PNG, exit (`snapshot()`) |
+| `QUILL_VIEW=<view>` | open a screen: split, stacked (two panes top / bottom), grid (four panes, focus on a working one), agent, blank, blank-split (the start screen in the left pane of a split, beside a working session), inspector, worktree (the Reach session as a worktree: Details' Worktree row), worktree-offer (a second, blank session in Reach's checkout: the start screen's worktree offer), orchestration (Reach coordinating two workers, one in a worktree: Details' Coordinating rows, ADR 0032), accounts, words / appearance / settings-chat (Settings opened on that page), changes (side by side), changes-revert (the same with one hunk shown as reverted, seeded: demo runs never write), changes-unified, files, files-narrow, follow, walkthrough (step 2 of 3), draft (an email draft card at the end of the Reach session), follow-edits (an edit landing in the preview), workflow (focuses the 'KB layout pass' session, whose 'critique-layout' run is mid-flight: dock tree, Details tree, rail progress), workflow-run (the same with the run view open and the busy verifier expanded), narrow and narrow-files (strip mode laid out at 1280x800 and scaled, since the snapshot window is fixed at 1600x1000), narrow-hover (the same with the first strip item's preview card open), rail-peek / rail-peek-needs (the expanded rail with the second / first row's preview card open: working / needs you), session-menu / session-colors / session-custom (the right-click menu, colour flyout and custom picker, opened on the focused Harbor session), session-menu-colors (the menu opened, then Change tab color clicked: the menu-to-flyout path), groups (the 'Transcript groups' session: an interrupted group with its cut command, a finished group whose early failed grep is not shown, git and active groups and a popped-out Bash with its diff), groups-open (the same with every group and the first full row clicked open), plan (a waiting box redrawn as the plan dialog, plan file in its footer), ask-preview (a waiting box redrawn as a question with option previews and notes), ask-shell / ask-push / ask-fetch / ask-mcp (a Bash ask, a `git push` ask, a WebFetch ask, an MCP tool ask), ask-batch (four queued asks from three agents: the batch box), plan-doc (a 10-step plan: the plan document view), resuming (the Harbor session mid-load: the pane's 'Resuming …' line, 2 s in), at (the `@` file picker with 'her' typed), rewind (the Reach prompt free with the Esc Esc rewind picker open), trust (the Reach session's first-run trust question), context (`/context` printed alone in the Reach session), acct-menu (the prompt strip's account menu open, with the demo's second account), slash / drop / paste (the Reach prompt free: the `/` sheet with '/co' typed, the drop target, a prompt holding `[Image #1]`, `@path` and `[Pasted text #1 +84 lines]`; `DEMO_VIEW` in Composer.tsx), menu / menu-session / menu-edit / menu-go (the title bar's View, Session, Edit or Go menu open), menu-palette (Settings > Display open), menu-alt (the bar in Alt mode, access keys underlined), slash-pinned / slash-hint (the sheet with pins and '/' typed; '/code-review ' with its grey argument hint), composer / composer-folded (a five-line draft grown into the composer while Reach works; the same folded to one line), dense / dense-groups (main / groups in the dense transcript, stored preference untouched), nowbar / nowbar-idle (the groups session with a long reply so its prompt scrolls away: the now header working / finished), codex / codex-ask (a seeded Codex session, ADR 0028: Codex mode words, no account chip or Claude-only Details rows; codex-ask with its question box up), welcome / tour / features (the first-launch sheet, the tour at its first stop, Help > All features; `Onboarding` in Welcome.tsx, which demo runs otherwise never show: main adds `?demo`), and the slash-dialog views listed in [commands](commands.md) (`DIALOG_VIEWS`, also shown over a waiting box) |
+| `QUILL_PALETTE=<id>`, `QUILL_CHASSIS=<id>`, `QUILL_GLOW=<id>` | demo runs only: Studio's Display (`hk730`, `marantz`, ...), Chassis (`gunmetal`, `obsidian`, `avionics`) and Glow (`matte`, `hifi`) for the run (ids in `src/core/themes.ts`), leaving the stored choices alone |
+| `QUILL_PROMPT=<text>` | with snapshot and no demo: send a real prompt first (requests are auto-denied) |
+| `QUILL_CWD=<dir>` | folder for the first session when no argument is given |
+| `QUILL_SNAP_WAIT=<ms>` | snapshot runs: wait this long before the capture (default 2500) for views that load slowly |
+| `QUILL_LOG_ALL=1` | log every renderer console message, not only warnings and errors |
+| `QUILL_BUNDLED_CLI=1` | use the SDK's bundled Claude Code instead of the installed `claude.exe` |
+
+Demo and snapshot runs use a throwaway profile (`DEMO_PROFILE`, under temp), never save
+`lanes.json` or pid files, and never follow real conversations, so they are safe next to the
+user's running app.
+
+Safety rules (keep them when adding a path that could start Claude or touch the system):
+- No Claude process, ever: every session gets `noClaude` (`noClaude()` in `src/main/index.ts`), so
+  `Session.startSoon()` refuses and the transcript says 'Demo run: Claude is not started'. That covers a
+  prompt, leftover queued text sent after a load, a session opened by /resume (`openSessionIn`), the `/`
+  menu, `/mcp`, `/context`, rewind and `/btw`; `refineName()` skips its Haiku call too. The only
+  exception is `QUILL_PROMPT` on a snapshot run without demo, which asks for one real prompt.
+- No Start-menu shortcut: `ensureShortcut()` runs only in a real run.
+- Still spawned in demo: `claude auth status` (`loadAccounts()`, read-only) and `claude auto-mode
+  defaults` outside snapshots; neither starts a conversation or writes a transcript.
+
+## Screenshots
+
+`bash scripts/shots.sh <outDir> [view...]` (Git Bash, after `npx electron-vite build`) runs
+Electron once per view with `QUILL_SNAPSHOT` + `QUILL_DEMO` + `QUILL_VIEW` and a 40 s timeout.
+Each view writes `<outDir>/<view>.png`; renderer errors land in `<view>.png.log` and are
+printed. `main` means no view. Look at every PNG: a script exit code is not a visual check.
+
+To show something new, extend `seedDemo()` (each `mk()` call is one demo session) and, if it
+needs a screen, add a view name read by `App` (`initial` from the `view` query) or by
+`seedDemo()`.
+
+## Scripts
+
+| Script | Use |
+|---|---|
+| `scripts/shots.sh` | screenshots, above |
+| `scripts/check-files.ts` | editor save path, no Claude ([files-and-editor](files-and-editor.md)) |
+| `scripts/smoke-core.ts` | resume the latest conversation in a folder, stream a reply, steer mid-turn (real SDK) |
+| `scripts/check-rewind.ts` | file checkpoints, rewind files, rewind chat, steering (real SDK; pass an empty temp folder) |
+| `scripts/check-spawn.ts` | hooks + `QUILL_LANE`, one process across turns, interrupt, context window (real SDK) |
+| `scripts/check-server-tool.ts` | a Haiku session in default mode calls `dev_server` start (asks) and list (does not): command and folder reach the app, rows read `Server(...)` (real SDK) |
+| `scripts/check-load.ts` | resume load path: same final entries as a saved baseline, time to first entries, longest stall (no Claude; scratch copies of transcripts) ([chat-transcript](chat-transcript.md#loading-a-saved-conversation)) |
+| `scripts/check-docs.ts` | docs checker (`npm run check-docs`) |
+| `scripts/stop-typecheck.mjs` | the Stop hook's type-check |
+| `scripts/launch.mjs` | what `preamp.cmd` runs: rebuild if `src/` is newer than `out/`, start Electron detached |
+| `scripts/make-icon.py` | draws `build/icon.png` and `build/icon.ico` (Pillow): the app icon, design E3, a `>_` dot matrix lit like a hi-fi display |
+| `scripts/perf.ts` | interaction-latency benchmark over CDP (demo mode, off-screen); `--app <dir>` runs a side build; results and the 2026-12 audit: `docs/perf-audit-2026-12.md` |
+| `scripts/perf/startup.ts` | startup phases (ready, window, page load, rail interactive) and memory; `--profile` for main's CPU from its first line |
+| `scripts/perf/probe-audit.ts` | Ctrl+1-9 and Alt+1-3 switch latency, heap / DOM / listener counts across many switches (`--leak <tab>`) |
+| `scripts/perf/probe-stream.ts` | fake SDK text deltas into demo sessions (no Claude, no tokens): CPU, pushes, keystrokes while streaming |
+| `scripts/perf/probe-welcome.ts` | screenshots of the first-launch screens over CDP (the welcome sheet, each tour stop, All features, the Help menu); works when `QUILL_SNAPSHOT` runs time out on a busy machine |
+| `scripts/perf/bundle.ts` | what the renderer's startup chunk is made of, from source maps |
+
+Real-SDK scripts spend tokens; run them on Haiku or low effort in an empty temp folder.
+
+## Key symbols
+- `src/main/demo.ts`: `seedDemo()`, `demoAgentTicker()`
+- `src/main/index.ts`: `snapshot()`, `DEMO`, `SNAPSHOT`, `DEMO_PROFILE`
+- `src/renderer/src/App.tsx`: `App`
+- `src/renderer/src/common.ts`: `INITIAL_VIEW`
+
+## Traps
+- Never launch the app over the user's running copy without the throwaway profile, and never kill
+  Electron processes you did not start.
+- The perf launcher (`scripts/perf/launch.ts`) starts Electron with `--inspect-brk`, which also holds every worker
+  thread; it releases them as they start. Without that, execOff git runs never settle (and look like leaks).
+- Offscreen windows return blank from `capturePage`; `snapshot()` keeps the last painted frame
+  instead. Keep that path if you touch it.

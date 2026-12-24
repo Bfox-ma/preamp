@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Screenshot every main screen in demo mode (fake data, no Claude calls, throwaway profile, never
+# touches your real sessions). Run from Git Bash after a build:
+#   npm run build && bash scripts/shots.sh <outDir> [view...]
+# Views: main split agent session-menu session-menu-colors session-colors session-custom blank blank-split inspector worktree worktree-offer accounts changes files files-narrow follow walkthrough draft follow-edits narrow narrow-files narrow-hover rail-peek rail-peek-needs workflow workflow-run groups groups-open dense dense-groups nowbar nowbar-idle slash drop paste changes-revert changes-unified stacked grid slash-pinned slash-hint composer composer-folded menu menu-session menu-edit menu-go menu-alt plan ask-preview ask-shell ask-push ask-fetch ask-mcp ask-batch plan-doc resuming orchestration race preview
+# Each view writes <outDir>/<view>.png; a renderer error log lands next to it as <view>.png.log.
+set -u
+out="${1:?usage: shots.sh <outDir> [view...]}"; shift
+views=("$@"); [ ${#views[@]} -eq 0 ] && views=(main split agent blank inspector accounts changes files follow)
+root="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$out"
+cd "$root"
+for v in "${views[@]}"; do
+  png="$out/$v.png"; rm -f "$png" "$png.log"
+  view="$v"; [ "$v" = main ] && view=""
+  QUILL_SNAPSHOT="$png" QUILL_DEMO=1 QUILL_VIEW="$view" timeout 40 ./node_modules/electron/dist/electron.exe . >/dev/null 2>&1
+  if [ -f "$png" ]; then echo "$v ok $(stat -c %s "$png")"; else echo "$v MISSING"; fi
+  [ -f "$png.log" ] && head -c 600 "$png.log"
+done

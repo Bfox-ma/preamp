@@ -1,0 +1,49 @@
+# Decisions
+
+Why odd-looking things are deliberate. Ask before changing one; a change that reverses a decision
+adds a new ADR that supersedes the old one (set the old one's Status to `Superseded by NNNN`).
+Format: Context / Decision / Consequences / Status, numbered `0001-slug.md`, one page or less.
+Accepted ADRs may be edited only to update paths, symbols and links; a changed decision needs a
+new ADR.
+
+## Index
+
+Every ADR in this folder that is not Superseded, one line each (`npm run check-docs` keeps this list in sync
+with the folder; a Superseded ADR comes off the list).
+
+- [0001](0001-chat-copies-the-cli.md) chat copies terminal Claude Code: words, keys, behaviour (the look amended by 0026, 2026-11-17)
+- [0002](0002-graphite-palette.md) graphite + white, state colours only (Studio is the one look: 0031); the tab colour marks the rail only; state colour on lamps and the spinner verb, numbers silver or secondary ink (amended 2026-11-16)
+- [0003](0003-session-word-unnamed-app.md) "session" not "lane"; name from `APP_NAME`
+- [0004](0004-flat-session-list.md) sessions grouped by project in a stable order (yours by dragging; pins first; other sorts only when picked); one line per session; status glyph, stripe = tab colour
+- [0005](0005-two-panes-by-drag.md) panes split by dragging; up to four in a 2x2 grid (amended 2026-11-15)
+- [0006](0006-ipc-actions-name-the-session.md) every IPC action names its session
+- [0007](0007-permission-boxes-replace-the-prompt.md) permission boxes replace the prompt; typed deny vs interrupt deny
+- [0008](0008-esc-like-the-cli.md) Esc and Esc Esc like the CLI
+- [0009](0009-lean-over-cool.md) lean, true tool over "cool"
+- [0010](0010-never-push.md) never push
+- [0011](0011-edit-files-in-preview-column.md) edit files in the preview column (CodeMirror), no IDE
+- [0012](0012-live-follow-read-only.md) live follow is read-only; Continue here forks
+- [0013](0013-files-in-the-rail.md) file tree in the rail (folds behind a foot row); no Files tab
+- [0014](0014-full-width-chat.md) chat fills its pane
+- [0015](0015-finished-agents-leave-panel.md) finished agents leave the panel after 30 s
+- [0016](0016-background-agents-finish-by-notification.md) background agents end by hand-back / task-notification
+- [0017](0017-wrap-on-by-default.md) long lines wrap by default (Alt+Z)
+- [0018](0018-no-remote-control-bridge.md) no in-app Remote Control bridge
+- [0019](0019-walkthrough-tool-row.md) the app's show_code tool draws as Walkthrough(file:lines)
+- [0020](0020-rail-strip-and-details-column.md) rail 232px, a 44px strip below 1440px or when split; preview card on hover; Details 240px or its thin rail, never hidden (Ctrl+I switches); Ctrl+Shift+L expands / collapses the rail
+- [0021](0021-collapsed-groups-where-the-cli-is-not-copied.md) collapsed tool groups: open group keeps its summary; paths relative to the session root; thinking not drawn
+- [0022](0022-glass-prompt-card.md) the prompt area is a glass prompt card (tool row, hint row), not the CLI's rules and footer; revert to tag `before-prompt-card`
+- [0023](0023-hifi-round-5-instrument-language.md) HiFi Round 5: six chrome pieces (label, rule, LED ladder, lamp, key, readout) at one strength everywhere; revert to tag `before-hifi`
+- [0024](0024-fine-wave-status-mark.md) the Fine wave: braille wave status mark in the rail, window title and working line (not the CLI's ◐ ◑ / ✳ / star)
+- [0025](0025-draft-cards.md) the app's draft tool draws as Draft(email to Dana) with an editable card; edits ride to Claude with the next prompt
+- [0026](0026-chat-reads-as-a-document.md) the chat reads as a document (Round 8 "Strip"): prompts head their turn, prose replies in the UI font, tool calls as instrument rows with durations, collapsed groups as one strip; CLI words, keys and behaviour kept
+- [0027](0027-chat-renderers.md): reply patterns (questions, commands, servers, commits, PRs, tables, mockups) drawn as racks with controls (Renderers.tsx)
+- [0028](0028-codex-sessions-native.md) Codex sessions: the app's shell, Codex's own behaviour inside; what it lacks is hidden (State.lacks), the app's tools over a localhost MCP bridge
+- [0029](0029-no-ctrl-s-stash.md) no Ctrl+S stash; Later (Alt+L) is the one place for unsent drafts (exception to 0001)
+- [0030](0030-user-projects-no-hub.md) projects are yours (any folders, sessions stay put); the repo hub, Inbox, manager and silent Haiku passes are gone
+- [0031](0031-studio-is-the-one-look.md) Studio is the only look (Grey, Amber and the theme picker removed); the choices are its Display, Chassis and Glow (CSS variables only); colour still means state
+- [0032](0032-cross-engine-orchestration.md) any engine can orchestrate through the app's tools (consult_agent, work_with_session, spawn_agent, wait_for_sessions) behind one host permission box; supersedes 0030's removal of the manager
+- [0033](0033-lean-surface-cut.md) the shared board, Schedules, the Skills screen, the issue log and the Queue are removed; Go holds Servers, Usage and Council
+- [0034](0034-race-two-agents.md) /race runs one prompt on two agents in two worktrees; one bar compares them, the user merges the winner; nothing is picked or merged automatically
+- [0036](0036-secrets-broker.md) saved secrets are granted by name in the app's own box, to the commands the app starts and never to the agent's own process; values are hidden in their output
+- [0037](0037-no-embedded-preview.md) no page inside the app: a dev server opens in the browser, Snip brings a picture back

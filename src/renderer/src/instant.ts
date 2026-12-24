@@ -1,0 +1,99 @@
+// What a click asked for, shown before main's push agrees: focus, opening a saved conversation, and the
+// last answer of slow reads (shown at once, refreshed behind). docs/architecture.md, The renderer side of the wire.
+import { useContext, useEffect, useState, useSyncExternalStore, createContext } from 'react';
+
+// ---- focus: App registers its optimistic setter; every "show this session" goes through focusSession().
+let focusHook: ((id: string) => void) | undefined;
+export function setFocusHook(fn: ((id: string) => void) | undefined) {
+  focusHook = fn;
+}
+/** Focus a session: the window shows it now (App's focus intent), main hears it on the same tick. */
+export function focusSession(id: string) {
+  focusHook?.(id);
+  window.quill.focusLane(id);
+}
+
+// ---- opening a saved conversation in a session (resume): the pane shows its loading line from the pick.
+export type Opening = { sessionId: string; title?: string; size?: number; at: number; seen?: boolean };
+const openings = new Map<string, Opening>();
+const openSubs = new Set<() => void>();
+const notifyOpen = () => openSubs.forEach((f) => f());
+const subscribeOpen = (fn: () => void) => {
+  openSubs.add(fn);
+  return () => void openSubs.delete(fn);
+};
+/** Drop a lane's opening (the transcript landed, the load ended, or main refused it). */
+export function clearOpening(laneId: string, sessionId?: string) {
+  const o = openings.get(laneId);
+  if (!o || (sessionId && o.sessionId !== sessionId)) return;
+  openings.delete(laneId);
+  notifyOpen();
+}
+/**
+ * Open a saved conversation in this session. The pane shows 'Resuming …' in the same frame; main's
+ * State.loading takes over when it arrives, and the transcript replaces both.
+ */
+export function openConversation(laneId: string, x: { id: string; title?: string; size?: number; modified?: number }) {
+  const o: Opening = { sessionId: x.id, title: x.title, size: x.size, at: Date.now() };
+  openings.set(laneId, o);
+  notifyOpen();
+  window.quill.loadSession(laneId, x.id, x.modified).then(
+    (started) => !started && clearOpening(laneId, x.id),
+    () => clearOpening(laneId, x.id),
+  );
+}
+export function useOpening(laneId: string): Opening | undefined {
+  return useSyncExternalStore(subscribeOpen, () => openings.get(laneId));
+}
+
+// ---- slow reads: the last answer per key, shown at once while a fresh read runs behind it.
+const cache = new Map<string, unknown>();
+export const cached = <T,>(key: string): T | undefined => cache.get(key) as T | undefined;
+export const remember = <T,>(key: string, v: T): T => (cache.set(key, v), v);
+/**
+ * The last value read for `key` at once (undefined the first time), then the fresh one. `read` runs whenever
+ * the key changes; a failed read keeps what was shown (or `fallback` if nothing was).
+ */
+export function useCached<T>(key: string, read: () => Promise<T>, fallback: T, deps: unknown[] = []): T | undefined {
+  const [v, setV] = useState<{ key: string; v: T | undefined }>(() => ({ key, v: cached<T>(key) }));
+  useEffect(() => {
+    let on = true;
+    read().then(
+      (x) => on && setV({ key, v: remember(key, x) }),
+      () => on && setV((cur) => ({ key, v: cur.key === key && cur.v !== undefined ? cur.v : fallback })),
+    );
+    return () => void (on = false);
+  }, [key, ...deps]);
+  return v.key === key ? v.v : cached<T>(key);
+}
+
+// ---- one clock per interval for every ticking label ('2m 14s', '4m ago', spinners).
+/** True inside a hidden (kept) pane: its clocks stop until it is shown again. */
+export const TickPause = createContext(false);
+const clocks = new Map<number, { subs: Set<() => void>; timer: ReturnType<typeof setInterval> }>();
+function joinClock(ms: number, fn: () => void) {
+  let c = clocks.get(ms);
+  if (!c) {
+    const subs = new Set<() => void>();
+    c = { subs, timer: setInterval(() => subs.forEach((f) => f()), ms) };
+    clocks.set(ms, c);
+  }
+  c.subs.add(fn);
+  const mine = c;
+  return () => {
+    mine.subs.delete(fn);
+    if (!mine.subs.size) {
+      clearInterval(mine.timer);
+      clocks.delete(ms);
+    }
+  };
+}
+/** Re-render every `ms` (default 1 s) while `on`, on the shared clock, so every label ticks in one render. */
+export function useTick(on: boolean, ms = 1000) {
+  const [, tick] = useState(0);
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (!on || paused) return;
+    return joinClock(ms, () => tick((x) => x + 1));
+  }, [on, paused, ms]);
+}
