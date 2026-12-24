@@ -18,7 +18,7 @@ import { UsageView, useUsageSwitch } from './Usage';
 import { CouncilDetails, CouncilView, useCouncilSwitch } from './Council';
 import { setChatLanes } from './Renderers';
 import { CLOSE_SESSION_EVENT } from './SessionMenu';
-import { PaneDisplay, useDisplayScope } from './Themes';
+import { FIXED_LOOK, PaneDisplay, useDisplayScope } from './Themes';
 import { Kbd, Modal, ModalClose, TO_SESSIONS, getWrap, setWrap } from './ui';
 import { focusSession, setFocusHook } from './instant';
 import { MenuBar, type MenuApp } from './MenuBar';
@@ -1043,7 +1043,7 @@ export function App() {
   /** Each session's project's own Display, for its pane and Details; the rail and the title bar keep the app's. */
   const displayOf = useMemo(() => {
     const by = new Map(L.userProjects?.map((p) => [p.id, p.display]));
-    return new Map(L.lanes.map((l) => [l.id, l.projectId ? by.get(l.projectId) : undefined]));
+    return new Map(L.lanes.map((l) => [l.id, l.projectId && !FIXED_LOOK ? by.get(l.projectId) : undefined]));
   }, [L.lanes, L.userProjects]);
   const orderIndex = useMemo(() => new Map(displayOrder.map((l, i) => [l.id, i])), [displayOrder]);
   const openOtherRef = useRef(openOther);

@@ -67,6 +67,9 @@ export const GLOWS: { id: GlowId; label: string; note: string }[] = [
   { id: 'hifi', label: 'Hi-Fi', note: 'A strong glow and deeper glass' },
 ];
 
+/** This fork has one look (custom.css, ADR 0038): stored and project choices are kept but not applied, and their pickers are hidden. */
+export const FIXED_LOOK: boolean = true;
+
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => {
   subs.add(f);
@@ -94,11 +97,11 @@ function apply() {
     if (id === plain) delete el.dataset[key];
     else el.dataset[key] = id;
   };
-  mark('palette', palette, DEFAULT_DISPLAY);
-  mark('chassis', chassis, 'black');
-  mark('glow', glow, 'studio');
+  mark('palette', FIXED_LOOK ? DEFAULT_DISPLAY : palette, DEFAULT_DISPLAY);
+  mark('chassis', FIXED_LOOK ? 'black' : chassis, 'black');
+  mark('glow', FIXED_LOOK ? 'matte' : glow, 'studio');
   for (const [k, v] of Object.entries(customDisplayVars(custom))) {
-    if (palette === 'custom') el.style.setProperty(k, v);
+    if (palette === 'custom' && !FIXED_LOOK) el.style.setProperty(k, v);
     else el.style.removeProperty(k);
   }
 }
@@ -248,7 +251,8 @@ function CustomRack({ c, on }: { c: CustomDisplay; on: boolean }) {
 }
 
 /** Settings > Appearance: the live preview beside Chassis and Glow (they stay in view), every Display as a card, Custom. */
-export function ThemeSettings() {
+export const ThemeSettings = () => (FIXED_LOOK ? <p className="th-glow-note">There is one look, so there is nothing to choose here.</p> : <LookPickers />);
+function LookPickers() {
   const pal = usePalette();
   const ch = useChassis();
   const gl = useGlow();

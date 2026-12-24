@@ -283,7 +283,7 @@ function AccountName({ id, label, canRename }: { id: string; label: string; canR
 export type SettingsTab = 'accounts' | 'appearance' | 'chat';
 const SETTINGS_PAGES: { id: SettingsTab; icon: 'agents' | 'palette' | 'list'; label: string; sub: string; desc: string }[] = [
   { id: 'accounts', icon: 'agents', label: 'Accounts', sub: 'Subscriptions, limits', desc: 'Claude subscriptions for your sessions, the Codex and Antigravity logins, and their 5-hour and weekly limits.' },
-  { id: 'appearance', icon: 'palette', label: 'Appearance', sub: 'Chassis, display, glow', desc: 'The panels, the display\'s colours and its glow. A click switches at once; remembered on this computer.' },
+  { id: 'appearance', icon: 'palette', label: 'Appearance', sub: 'One fixed look', desc: 'How the app looks. Colour marks state: working, needs you, error.' },
   { id: 'chat', icon: 'list', label: 'Chat', sub: 'Transcript, diffs, prompt, words', desc: 'How the chat draws (the transcript, diffs and the prompt) and the words it uses while the agent works. Saved on this computer.' },
 ];
 /** The app's Settings: Accounts, Appearance, Chat (with the working and turn-line words). 1-3 switch pages; Esc or x closes. */
