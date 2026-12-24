@@ -6,9 +6,10 @@ describes Studio's colours, fonts, corners or Appearance pickers, this page wins
 | What | Where |
 |---|---|
 | Colours, radii, fonts, motion tokens | the token block of `src/renderer/src/custom.css` (`:root[data-theme="night"]`) |
-| Cards and gutters (panes, rail, Details) | "frame" in `custom.css`; `--gap` is the gutter |
-| Corners upstream writes as literals | the lists under "shapes" in `custom.css` |
-| Glows drawn with a literal shadow | "no light" in `custom.css` |
+| Cards and gutters (panes, rail, Details) | the `.body`, `.rail` and `.pane` rules in `custom.css`; `--gap` is the gutter (the column between panes is inline in `App.tsx`) |
+| Corners upstream writes as literals | the `:is(...)` lists in `custom.css`, one per radius |
+| Glows drawn with a literal shadow | the `box-shadow: none` lists in `custom.css` |
+| Code comment colour | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
 | Display, Chassis, Glow and a project's Display not applied, pickers hidden | `FIXED_LOOK` in `src/renderer/src/Themes.tsx` |
 
 ## Colours
@@ -27,8 +28,8 @@ those classes at `--err` and `--success`.
 
 ## Fonts
 
-`--mono` is the UI font here, because upstream sets all its chrome in it. `--code-font` is the real monospace; the list under
-"type" gives it back to code, diffs, the editor and the terminals (xterm reads `--mono` off its own element). The prompt and
+`--mono` is the UI font here, because upstream sets all its chrome in it. `--code-font` is the real monospace; the `--mono`
+list in `custom.css` gives it back to code, diffs, the editor and the terminals (xterm reads `--mono` off its own element). The prompt and
 tool rows use `--cli`, which is `--code-font`.
 
 ## Rules

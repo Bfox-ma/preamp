@@ -223,7 +223,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/OutsideChanges.tsx` | the Changes tab's files outside the folder: grouped by place, a diff from the transcript (`OutsideList`, `OutsideDiff`, `useOutsideChanges`) | [files-and-editor](systems/files-and-editor.md) |
 | `src/renderer/src/Later.tsx` | the prompt's Later tier: prompts saved per session without sending (`LaterTier`) | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/TuningDial.tsx` | Studio's working animation instead of the wave: an FM tuning dial on the prompt card's top rule whose LED pointer seeks with the turn (`TuningDial`, `Pulse`) | [composer-and-keys](systems/composer-and-keys.md) |
-| `src/renderer/src/Themes.tsx` | Settings > Appearance (`ThemeSettings`: live preview, Chassis and Glow, the Display cards, Custom): Studio's Display, Chassis and Glow (`PALETTES`, `CHASSIS`, `GLOWS`, `applyStoredPalette()` for `<html>`), a project's own Display on its panes (`useDisplayScope()`, `PaneDisplay`), the colours for canvases (`termTheme()`, `useLookKey()`) | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/Themes.tsx` | `FIXED_LOOK`: this fork's one look, set on `<html>` by `applyStoredPalette()`. Upstream's Display, Chassis and Glow (`PALETTES`, `CHASSIS`, `GLOWS`), their pickers (`LookPickers`) and a project's own Display (`useDisplayScope()`, `PaneDisplay`), kept but not applied, the colours for canvases (`termTheme()`, `useLookKey()`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/WordsSettings.tsx` | Settings > Chat, Words: the working-line and turn-line word lists, yours / Claude Code's / both (`WordsSettings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/Welcome.tsx` | first launch (design S1 / W1 / F1): the welcome sheet with four setup checks, the spotlight tour and Help > All features (`Onboarding`); shown once per machine, never in demo runs | [demo-and-screenshots](systems/demo-and-screenshots.md) |
 | `src/renderer/src/Draft.tsx` | the draft tool's row and editable card (`DraftRow`), edits per call for the app session, the pane's session for them (`DraftLane`) | [chat-transcript](systems/chat-transcript.md) |
@@ -231,7 +231,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Accounts.tsx` | plan limits (`LimitsReadout` in the title bar) and the accounts dialog (`Settings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/Details.tsx` | the Details column (`Details`: header, `StudioDisplay`, the rack of units), `DetailsThin`, and the follow line / auto-continue note the pane also shows (`FollowLine`, `AutoContinue`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/DetailsUnits.tsx` | what Details' Git, Scripts, Limits, Notes, Files and Outline units read and draw (`useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`) | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/renderer/src/ProjectMenu.tsx` | a project's menu on the rail: name, note, folders, colour, Display, order, delete (`ProjectMenu`) | [projects](systems/projects.md) |
+| `src/renderer/src/ProjectMenu.tsx` | a project's menu on the rail: name, note, folders, colour, order, delete (`ProjectMenu`) | [projects](systems/projects.md) |
 | `src/renderer/src/Home.tsx` | the start screen of every blank session (`Home`): usage deck (an account a row, a click picks it), Target (project, folder, what to know first), starters, Resume | [projects](systems/projects.md) |
 | `src/renderer/src/common.ts` | small helpers the UI parts share: number / time formats (`k`, `elapsed()`, `ago()`, `resetsPhrase()`), paths (`splitTouched()`, `tilde()`, `noProject()`), `modelLabel()`, the per-machine `store`, the screenshot view `INITIAL_VIEW`, window event names | this page |
 | `src/renderer/src/Composer.tsx` | the prompt card (input, queued rows, tool row) and its keys | [composer-and-keys](systems/composer-and-keys.md) |
@@ -336,7 +336,7 @@ brackets where it differs.
 |---|---|
 | title bar | the 32px strip at the very top: menus, needs-you chip, limit meters, Details toggle, window controls (`header.titlebar`, `MenuBar`) |
 | menus | Session · Edit · View · Go · Window · Help in the title bar |
-| needs-you chip | the coral chip naming the next session waiting on you (Ctrl+J) |
+| needs-you chip | the yellow chip naming the next session waiting on you (Ctrl+J) |
 | limits | the 5H / WK plan ladders with % and reset in the title bar (`LimitsReadout`) |
 | rail | the left column: session list, filter, counts, Files row, New session (`Rail`, `RailSessions`) |
 | strip | the rail collapsed to 84px: numbers, short names and waves (`RailStrip`) |
@@ -370,7 +370,7 @@ brackets where it differs.
 | canvas | a design-mockup artifact (rulings A, B, C; HiFi; layout concepts) |
 | label | a silkscreen label: small caps in the label grey (`.hf-label`), HiFi Round 5 (ADR 0023) |
 | rule | a machined hairline, 1px dark over 1px light (`.hf-rule`) |
-| ladder | the LED meter: 3x6 segments, silver lit, graphite unlit, amber past 75%, coral past 90% (`Ladder`) |
+| ladder | the LED meter: 3x6 segments, silver lit, graphite unlit, yellow past 75%, rose past 90% (`Ladder`) |
 | lamp | a matte state dot: flat disc in the state colour, 1px rim and halo (`.hf-lamp`) |
 | key | a key cap with a darker lower lip; every kbd hint and small button (`.hf-key`, `.hf-keybtn`); Steer now is the light key |
 | readout | a number with tabular figures and its unit smaller and grey (`Ro`) |
