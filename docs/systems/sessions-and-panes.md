@@ -364,7 +364,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   top / bottom; the 2x2 grid with focus on a working session, so the waiting one shows its dimmed box).
 - `bash scripts/shots.sh <dir> main split blank inspector narrow narrow-files session-menu session-menu-colors session-colors session-custom`
   (the last four open the right-click menu, the menu then Change tab color, the colour flyout and the custom picker on the Harbor demo session). The snapshot
-  window is 1600x1000 (full rail); `narrow` and `narrow-files` (renderer-only views) force strip
+  window is 1600x1000 cut down to the display, or exactly the size `QUILL_SNAP_SIZE` gives, which may exceed the display (full rail); `narrow` and `narrow-files` (renderer-only views) force strip
   mode and lay out at 1280x800 scaled by 1.25, the second with the file overlay open.
 - Rail redesign: `bash scripts/shots.sh <dir> main narrow narrow-hover rail-peek rail-peek-needs`. `narrow-hover`
   opens the first strip item's preview card (the Reach session, needs you), `rail-peek` the second rail row's

@@ -1,0 +1,353 @@
+/*
+ * ADR 0038, docs/custom-look.md. Loaded after studio.css under the same scope: an equal selector here wins.
+ * Override upstream rules here, never edit them (merges). No !important on motion: styles.css's reduced-motion rule must win.
+ */
+
+:root[data-theme="night"] {
+  --ui-font: "Segoe UI Variable Text", "Segoe UI Variable", "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --code-font: "Cascadia Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+  --font: var(--ui-font);
+  /* Upstream sets chrome in --mono; the code-surface list below restores --code-font. */
+  --mono: var(--ui-font);
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --spring: linear(0, 0.067, 0.213, 0.381, 0.54, 0.675, 0.781, 0.861, 0.918, 0.956, 0.981, 0.995, 1.003, 1.007, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1);
+  --spring-t: 262ms;
+  --spring-small: linear(0, 0.086, 0.27, 0.476, 0.659, 0.804, 0.907, 0.973, 1.01, 1.027, 1.032, 1.029, 1.023, 1.017, 1.011, 1.006, 1.003, 1.001, 1, 0.999, 1);
+  --spring-small-t: 253ms;
+
+  --r4: 4px;
+  --r5: 5px;
+  --r6: 6px;
+  --r7: 7px;
+  --r8: 8px;
+  --r9: 9px;
+  --r10: 10px;
+  --r12: 12px;
+  --r14: 14px;
+  --r-sm: 5px;
+  --r-md: 7px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-plate: 14px;
+
+  --card: #1a1a1d;
+  --card-active: #1e1e21;
+  --raised: #232326;
+  --gap: 8px;
+  --edge: rgb(255 255 255 / 0.11);
+  --action: #b8ade3;
+  --action-hi: #cbc2ee;
+  --success: #91c5ad;
+
+  --st-bg: #141416;
+  --st-col: var(--card);
+  --st-win: #151517;
+  --st-float: #2a2a2e;
+  --st-line: rgb(255 255 255 / 0.06);
+  --st-line-2: rgb(255 255 255 / 0.05);
+  --st-line-3: rgb(255 255 255 / 0.13);
+  --st-lit: rgb(255 255 255 / 0.24);
+  --st-hover: rgb(255 255 255 / 0.05);
+  --line-1: #202023;
+  --line-2: #27272a;
+  --line-3: #313135;
+  --line-4: #3f3f44;
+  --plate: var(--raised);
+  --plate-2: rgb(0 0 0 / 0.22);
+  --plate-edge: none;
+  --well-edge: none;
+  --float-bg: var(--st-float);
+  --float-edge: 0 0 0 1px var(--edge), 0 12px 32px rgb(0 0 0 / 0.45);
+  --st-float-edge: var(--float-edge);
+  --side-bg: var(--card);
+  --side-edge: none;
+  --hf-rule-dark: transparent;
+  --hf-rule-light: var(--st-line);
+  --hf-label: #898a94;
+  --hf-unlit: #323237;
+  --hf-key-ink: #aeafb7;
+  --hf-key-face: #2a2a2e;
+  --hf-key-edge: #35353a;
+  --hf-key-lip: #35353a;
+
+  --c-080809-rgb: 21 21 23;
+  --c-141517: #1a1a1d;
+  --c-16181c: #1a1a1d;
+  --c-18191b: #1e1e21;
+  --c-1a1b1d: #1e1e21;
+  --c-1a1b1e: #232326;
+  --c-1b1c1f: #232326;
+  --c-1c1d21-rgb: 35 35 38;
+  --c-1c1f25: #232326;
+  --c-1e1f23-rgb: 35 35 38;
+  --c-222326: #232326;
+  --c-222327-rgb: 42 42 46;
+  --c-2a2b2f: #2a2a2e;
+  --c-2a2c33: #2f2f34;
+  --c-2d2e33: #2f2f34;
+  --c-34353a: #34343a;
+  --c-36373b: #34343a;
+  --c-4a4c52: #3f3f44;
+  --c-4a4d53: #3f3f44;
+  --c-4c566a: #44434f;
+
+  --ink-0: #e8e8eb;
+  --ink-1: #d6d6db;
+  --ink-2: #c4c4cb;
+  --ink-3: #aeafb7;
+  --ink-4: #898a94;
+  --ink-5: #898a94;
+  --c-848a94: #898a94;
+  --c-e5e9f0: #d6d6db;
+  --c-eceff4: #e8e8eb;
+  --c-d8dee9: #d6d6db;
+  --c-7b88a1: #898a94;
+  --c-8e99b3: #898a94;
+  --c-9aa3b5: #aeafb7;
+  --c-c7ccd4: #c4c4cb;
+
+  --accent: var(--action);
+  --accent-hi: var(--action-hi);
+  --accent-ink: #17171a;
+  --accent-ink-rgb: 23 23 26;
+  --accent-soft: rgb(184 173 227 / 0.16);
+
+  /* --done neutral on purpose: finished is not a state that needs a look. */
+  --work: #92b9d6;
+  --work-rgb: 146 185 214;
+  --work-text: #92b9d6;
+  --need: #ecd993;
+  --need-rgb: 236 217 147;
+  --need-text: #ecd993;
+  --need-ink: #17171a;
+  --done: #aeafb7;
+  --done-rgb: 174 175 183;
+  --done-text: #aeafb7;
+  --warn: #ecd993;
+  --warn-rgb: 236 217 147;
+  --warn-soft: rgb(236 217 147 / 0.12);
+  --warn-ring: rgb(236 217 147 / 0.35);
+  --err: #dda3ae;
+  --err-rgb: 221 163 174;
+  --err-text: #dda3ae;
+
+  --hf-silver: #d6d6db;
+  --hf-silver-rgb: 214 214 219;
+  --st-glow-rgb: 214 214 219;
+  --zone-0: #aeafb7;
+  --zone-1: #aeafb7;
+  --zone-2: #aeafb7;
+  --dial-scale: #898a94;
+  --dial-pointer: #92b9d6;
+
+  --c-88c0d0: #b8ade3;
+  --c-88c0d0-rgb: 184 173 227;
+  --c-8fbcbb: #b8ade3;
+  --c-b48ead: #b8ade3;
+  --c-a3be8c: #91c5ad;
+  --c-81a1c1: #c4c4cb;
+  --c-ebcb8b: #ecd993;
+  --c-d08770: #ecd993;
+  --c-da7756: #b8ade3;
+  --c-74ba68: #91c5ad;
+  --c-74ba68-rgb: 145 197 173;
+  --c-b5d19e: #91c5ad;
+  --c-d0707a: #dda3ae;
+  --c-d9564e: #dda3ae;
+  --c-d9564e-rgb: 221 163 174;
+  --c-e8828f: #dda3ae;
+  --c-3d4a3e: #202825;
+  --c-4a3c40: #2b2325;
+  --c-55704f: #3a5548;
+  --c-714c52: #603f47;
+}
+
+:root[data-theme="night"] .pane {
+  --ink-2: #c4c4cb;
+  --ink-3: #aeafb7;
+  --st-bg: var(--card);
+  --st-col: var(--raised);
+}
+:root[data-theme="night"] .pane.active { --st-bg: var(--card-active); --st-col: #262629; }
+
+/* --ink-4 falls under 4.5:1 on these lighter fills. */
+:root[data-theme="night"] :is(
+  .smenu-panel, .mbar-menu, .rk-menu, .hv-card, .peek, .rl-fly, .sc-sheet, .agent-pick.agent-card, .df-talk, .hm-hd, .rl-key.on, .strip-btn.on, .lane.on, .strip-item.on, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .preview-head, .chg-hunk
+) { --ink-4: #a3a4ad; --ink-5: #a3a4ad; --hf-label: #a3a4ad; }
+:root[data-theme="night"] :is(.transcript .cdl .cln, .preview-body .ln, .preview-body .cm-lineNumbers .cm-gutterElement) { color: #84858f; }
+
+/* Upstream's --need also means "full" and "failed"; here --need is yellow, so those read --err. */
+:root[data-theme="night"] :is(.hot, .err, .bad, .danger, .fail, .del, .c, .e, .waste, .object, .against, .hit, .pk-stop, .wd-row-x, .df-fail, .ghl-err, .chg-err, .cs-diff .del, .cx-bad, .cx-rr, .vr-bad, .cn-disp-n, .cn-disputed) {
+  --need: var(--err);
+  --need-rgb: var(--err-rgb);
+  --need-text: var(--err-text);
+  --need-pale: var(--err-text);
+}
+:root[data-theme="night"] .st-ruler > i.d { background: var(--err); }
+:root[data-theme="night"] .st-ruler > i.m { background: linear-gradient(var(--err) 0 50%, var(--success) 50% 100%); }
+/* Same for --done: added lines and passed checks stay green. */
+:root[data-theme="night"] :is(.add, .ok, .fe-add, .df-pass, .df-add, .rr-add, .peek-add, .vr-ok, .ghl-ok, .chg-ok, .oc-tag.new, .st-ruler > i.a, .chg-accepted) {
+  --done: var(--success);
+  --done-rgb: var(--c-74ba68-rgb);
+  --done-text: var(--success);
+}
+:root[data-theme="night"] .cli-tool.st-ok .bullet { color: var(--done); }
+
+/* Upstream marks a selected row in --work; here --work only means working. */
+:root[data-theme="night"] :is(
+  .smenu-item, .mbar-title, .mbar-item, .mbar-menu, .set-nav, .rl-key, .strip-btn, .sc-model, .sc-row, .st-at-row, .dlg-row, .rw-pick, .change-row, .tree-row, .st-turn, .drop-zone, .qd-drop, .cbox.sc-picker
+) { --work: var(--action); --work-rgb: 184 173 227; --work-text: var(--action); }
+:root[data-theme="night"] .set-nav::after { background: var(--hf-unlit); }
+:root[data-theme="night"] .cbox.dlg.cbox-plan::after { background: var(--need); }
+
+:root[data-theme="night"] .pane { --cli: var(--code-font); }
+:root[data-theme="night"] .pane :is(.chip, .codeblock-copy, .sc-foot, .sc-kbd, .foot-keys, .pc-foot, .mode-line, .qc-more, .follow-wait, .pnx-wait-hint, .dlg-title, .you-meta, .reply-acts) { --cli: var(--ui-font); font-family: var(--ui-font); }
+/* xterm (.term-host, .acct-signin-term, .ghl-term) reads --mono off its own element. */
+:root[data-theme="night"] :is(
+  pre, code, .inline-code, .code, .diff, .codeblock, .cdiff, .diffblock, .file-diff, .cli-out-body, .bg-out,
+  .term-host, .acct-signin-term, .ghl-term, .cm-editor, .preview-body, .chg-review, .oc-code, .cs-diff, .cs-code, .cs-prompt,
+  .srv-log, .rr-code, .rr-lines, .rr-hash, .dg-hash, .vr-json, .vr-body, .peek-term, .ask-preview-text,
+  .acm-fold-b, .goal-step output, .ctx-box
+) { --mono: var(--code-font); }
+
+:root[data-theme="night"] kbd { --mono: var(--ui-font); }
+/* line-height 1 plus overflow hidden cuts Segoe UI's descenders. :where: any real padding wins. */
+:where(:root[data-theme="night"] :is(.ellipsis, .mbar-label, .wfm-alabel, .wfm-now, .lt-first, .lt-sub, .cli-strip-arg, .peek-acct-name, .rl-uvt, .dr-v, .st-at-dir, .st-scus-name, .sc-model > .dim)) { padding-block: 0.18em; margin-block: -0.18em; }
+
+:root[data-theme="night"] .titlebar { background: none; border-bottom-color: transparent; }
+:root[data-theme="night"] .body { column-gap: var(--gap); padding: 0 var(--gap) var(--gap); }
+/* Auto-hidden column: 0-wide track, its gap is the gutter; padding would show a sliver of it. */
+:root[data-theme="night"] .body.l-auto { padding-left: 0; }
+:root[data-theme="night"] .body.r-auto.inspecting { padding-right: 0; }
+:root[data-theme="night"] :is(.rail, .inspector.df) { border-radius: var(--r14, 14px); box-shadow: none; overflow: hidden; }
+/* styles.css places the grips from .body's edge, which is now padded. App.tsx renders none for an auto-hidden, strip or thin column. */
+:root[data-theme="night"] .col-grip.cg-rail { left: calc(var(--rail-w) + var(--gap) - 2px); }
+:root[data-theme="night"] .col-grip.cg-details { right: calc(var(--details-w) + var(--gap) - 2px); }
+:root[data-theme="night"] .rail-overlay { left: calc(84px + 2 * var(--gap)); bottom: var(--gap); border: 0; border-radius: var(--r14, 14px); background: var(--raised); box-shadow: var(--float-edge); overflow: hidden; }
+
+:root[data-theme="night"] .panes { padding: 0; }
+:root[data-theme="night"] .panes:has(> .pane.split) { gap: 0; background: none; }
+:root[data-theme="night"] :is(.pane, .center:not(.panes)) { border-radius: var(--r14, 14px); background: var(--st-bg); overflow: clip; }
+:root[data-theme="night"] .center:not(.panes) { --st-bg: var(--card); --st-col: var(--raised); }
+:root[data-theme="night"] .pane.split { border-radius: var(--r14, 14px); transition: background .15s var(--ease-out); }
+/* The row track is 2px inline (App.tsx), for upstream's 8px pane margin: margin + track = --gap, given back below the last row. */
+:root[data-theme="night"] .panes { --row-pad: calc(var(--gap) - 2px); }
+:root[data-theme="night"] .pane.split { margin-bottom: var(--row-pad); }
+:root[data-theme="night"] .panes:has(> .pane.split) { margin-bottom: calc(-1 * var(--row-pad)); }
+:root[data-theme="night"] .pnx-divider.v { margin-bottom: var(--row-pad); }
+:root[data-theme="night"] .pnx-divider.h { margin-top: calc(-1 * var(--row-pad)); }
+:root[data-theme="night"] .race-bar { margin: 2px 0 var(--row-pad); border: 0; border-radius: var(--r14, 14px); background: var(--card); }
+:root[data-theme="night"] .pane > .plate, :root[data-theme="night"] .center:not(.panes) > .plate { background: none; box-shadow: none; border-radius: 0; }
+:root[data-theme="night"] :is(.pane.split.active, .pane.split.waiting:not(.active)) .lane-head.pnx-head { box-shadow: none; }
+/* ::after: a ring on the pane itself is painted over by its children. */
+:root[data-theme="night"] .pane.split::after { content: ''; position: absolute; inset: 0; z-index: 20; border-radius: inherit; pointer-events: none; }
+:root[data-theme="night"] .pane.split.active::after { box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-theme="night"] .pane.split.waiting:not(.active)::after { box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.4); }
+/* Upstream's 0.6 on top of these softer inks drops body text under 4.5:1. */
+:root[data-theme="night"] .pane.split:not(.active) :is(.composer, .cbox, .lt-tier, .pc-strip, .pc-foot) { opacity: 0.86; }
+
+/* Upstream writes 2px and 3px corners as literals: the --r tokens do not reach these. */
+/* No overflow here: .modal and .modal.feat scroll, .set-win and .wl clip. */
+:root[data-theme="night"] :is(.modal, .modal.set-win, .modal.wl, .modal.feat) { border-radius: var(--r16, 16px); }
+:root[data-theme="night"] :is(
+  .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .hv-card, .peek, .sc-sheet, .qd-card, .rk-menu,
+  .toast.toast-float, .tour-card, .cn-menu, .rl-fly, .st-pin-hover, .st-turn-pop, .tx-find, .qc-pop.st-at, .qd-drop, .drop-zone, .iv-bar,
+  .cbox.dlg, .cbox.dlg-box, .cbox.sc-picker, .cbox.st-rw, .transcript .you.you-turn, .transcript .you.acm,
+  .cn-card, .cn-tile, .cn-motion, .cn-stagebar, .set-page-body :is(.acct-switch, .acct-add), .acct-sheet, .srv-rack, .srv-disp, .hm-disp, .us-disp, .rc-disp, .th-pal-rack, .wd-rack, .cs-sec, .cs-prev
+) { border-radius: var(--r12, 12px); }
+:root[data-theme="night"] :is(
+  .transcript .reply .codeblock, .transcript .cdiff, .cli-strip, .agent-pick.agent-card, .dlg .cmenu, .cbox.dlg > .cbox-inner, .dlg-batch-detail .cbox-inner,
+  .preview-head, .preview-body, .chg-hunk, .ask-preview, .st-ctx, .st-ctx-grid, .st-ctx-secs, .dlg-list, .dlg-search, .st-rw .rw-pick, .trustc .trustc-dir,
+  .transcript.agent-view .agent-head.st-ah, .wfm-rail, .wfm-rows, .wfm-detail, .sc-picker .sc-models, .tm-foot, .tm-search, .p2-well, .rr-rack, .ba-tile, .sg-card, .cx-panel, .lsc, .lc-card,
+  .rl-filter, .hm-search, .feat-q, .wl-rows, .wd-prev, .wd-card, .wd-add, .acct, .acct-signin-term, .ghl-term, .acct-ro, .cs-you, .cs-prompt, .cs-now, .tx-quote, .tx-thought-b, .snip-bar, .rc-now, .cn-answer, .orc-box textarea, .goal-say textarea, .goal-dlg textarea
+) { border-radius: var(--r10, 10px); }
+:root[data-theme="night"] :is(
+  .pc-act.pk, .df-acts, .pnx-head .tabs, .seg, .rk-seg, .lt-btn, .scol-btn, .wd-shuffle, .wd-from, .toast-undo, .jump-latest, .iv-bar .ci-btn, .st-scus .scus-ok, .drop-zone span,
+  .term-tab, .term-act, .term-find, .view-back, .rl-find, .rr-in, .rr-btn, .cn-btn, .cn-seg, .cn-chair-b, .acct-switch .btn, .acct-add .btn, .acct-keys .btn, .df-acts-grid > button, .sd-foot > button, .df-talk-back,
+  .hm-cmd, .hm-chip, .wl-key, .rl-unit, .dr-wake, .snip-bar button, .sw-wait, .rc-files
+) { border-radius: var(--r8, 8px); }
+:root[data-theme="night"] :is(
+  .hf-key, .kbd, .pc-kbd, .df-k, .rl-kbd, .peek-key, .pnx-key, .dlg-kbd, .dlg-cap, .dlg-hint, .st-at-foot kbd, .st-rw-foot kbd, .st-ah-back kbd, .st-ed-pos kbd, .set-nav-foot kbd, .tour-body .kbd, .view-back > kbd,
+  .pk-k, .pk-lit, .pnx-head .tabs button, .seg button, .rk-seg button, .smenu-item, .mbar-item, .rk-key, .rk-in, .df-x, .oc-tag, .dlg-badge, .sc-picker .sc-num, .sc-picker .sc-key,
+  .transcript .reply .codeblock-copy, .st-ah-tag, .lane-act, .dlg-check, .qc-token, .peek-n, .gh-tag, .acct-kind, .us-tab, .cn-pill, .cn-to, .cn-take, .cn-node, .cn-strip-chip, .rl-ukey, .rl-sort, .rl-pill, .rl-eng, .rl-link,
+  .hm-key, .hm-kb, .hm-fk button, .rc-k, .rr-chip, .rr-sw, .rk-mv, .term-x, .fe-key, .cs-key, .acm-tag, .acm-chips > span, .orc-chip, .orc-pill, .team-eng, .goal-badge, .sg-x, .tm-help-key, .qhead, .df-note, .scol-swatch, .wd-row-in
+) { border-radius: var(--r6, 6px); }
+
+/* Square on purpose: a radius bends the bar that marks the row. */
+:root[data-theme="night"] .rl-keys > .pk-k.rl-key { border-radius: 0; }
+:root[data-theme="night"] .tree-row { border-radius: 0; }
+:root[data-theme="night"] :is(.smenu-item:hover, .smenu-item:focus-visible, .mbar-item.hl, .mbar-item.sub-open, .rk-it:hover, .rk-it:focus-visible) { background: rgb(255 255 255 / 0.08); box-shadow: none; }
+:root[data-theme="night"] .chip-menu .mbar-item.hl { background: rgb(255 255 255 / 0.08); box-shadow: none; }
+/* Upstream clears these rows' outline: without a ring, focus looks like hover. */
+:root[data-theme="night"] :is(.smenu-item, .rk-it):focus-visible { box-shadow: inset 0 0 0 1.5px var(--action); }
+:root[data-theme="night"] .rc-now { background: var(--raised); box-shadow: none; }
+
+/* The prompt is two stacked boxes: only the outer corners round. */
+:root[data-theme="night"] :is(.composer.pc-card, .lt-tier, button.lt-tier.lt-closed, .lt-head) { border-radius: var(--r12, 12px) var(--r12, 12px) 0 0; }
+:root[data-theme="night"] .composer.pc-card.pc-tiered { border-radius: 0; }
+:root[data-theme="night"] .pc-strip { border-radius: 0 0 var(--r12, 12px) var(--r12, 12px); }
+:root[data-theme="night"] .pc-strip > .pc-cell.pc-acct.pc-acct-lit { border-radius: 0 0 0 var(--r12, 12px); }
+
+:root[data-theme="night"] :is(
+  .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .hv-card, .peek, .sc-sheet, .rk-menu, .toast.toast-float,
+  .tour-card, .st-pin-hover, .st-turn-pop, .tx-find, .modal, .modal.set-win, .modal.wl, .modal.feat, .rl-fly, .cn-menu, .jump-latest
+) { border-color: transparent; box-shadow: var(--float-edge); }
+:root[data-theme="night"] :is(.mbar-menu:not(.chip-menu):not(.mbar-sub), .st-pin-hover, .st-turn-pop) { background: var(--st-float); }
+:root[data-theme="night"] .transcript.agent-view .agent-head.st-ah { box-shadow: 0 8px 20px rgb(0 0 0 / 0.3); }
+
+/* data-glow="matte" (Themes.tsx) clears the readouts' glow; these write their own shadow. */
+:root[data-theme="night"] :is(
+  .hf-lamp, .hf-ladder > i, .wfm-lamp, .wfm-seg > i, .wfm-dots > i, .wfd-lamp, .wfd-ph > i, .wfd-dots > i, .df-task-lamp, .dq-here, .pc-lamp, .rc-ic i, .hm-seg i, .hm-lamp, .sw-cron, .rk-sq.on, .cx-lamp, .cx-col > i, .cx-segs > i,
+  .lsc-pt, .lc-lamp, .acct-tr i, .cs-lamp, .wd-lamp, .ho-lamp, .cn-node > i, .cn-lamp, .cn-tr-lamp, .sd-segs > i, .sd-track > i, .hv-mark, .st-pin-seg > i, .dlg-caret, .st-ctx-grid > i, .st-ctx-row > i, .edit-dot, .st-ruler > i, .st-qtab-lamp,
+  .st-qstep-seg > i, .rl-link.live i, .sw-link-bar, .acm-tag i, .wl-gut > i, .tour-gut > i
+) { box-shadow: none; }
+:root[data-theme="night"] .df-lbl > .hf-lamp:not(.off) { box-shadow: none; }
+:root[data-theme="night"] :is(
+  .dock > .composer.pc-card, .smenu-panel, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .cbox.sc-picker, .cbox.dlg.cbox-plan, .cbox.dlg.trustc, .sc-check, .preview-head, .chg-hunk, .mbar-menu.chip-menu, .toast.toast-float, .tm-foot,
+  .set-nav, .set-nav-item, .wd-rack, .th-pal-rack, .cs-sec, .acct-sheet, .acct-switch, .acct-add
+)::after { box-shadow: none; }
+:root[data-theme="night"] :is(.peek-gutter, .transcript .you.you-turn)::before { box-shadow: none; }
+:root[data-theme="night"] :is(.transcript .you.you-turn, .cs-prev, .ask-preview, .cbox.sc-picker) { box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .wl-key.lit { box-shadow: inset 0 0 0 1px var(--st-lit); }
+:root[data-theme="night"] .composer.pc-card.pc-work { box-shadow: inset 1px 0 0 rgb(var(--work-rgb) / 0.4), inset -1px 0 0 rgb(var(--work-rgb) / 0.4), inset 0 1px 0 rgb(var(--work-rgb) / 0.55); }
+:root[data-theme="night"] :is(.rl-sg .sigil, .acct-mark.glow, .lg-five) { filter: none; }
+
+:root[data-theme="night"] .btn.allow { background: var(--action); border-color: var(--action); }
+:root[data-theme="night"] .btn.allow:hover:not(:disabled) { background: var(--action-hi); border-color: var(--action-hi); }
+:root[data-theme="night"] :is(.rr-btn.acc, button.rc-k.acc, .transcript .reply .md a.rr-btn.acc) { background: var(--action); color: var(--accent-ink); }
+
+:root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri) { background: var(--action); border-color: var(--action); box-shadow: none; color: var(--accent-ink); }
+:root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri):hover:not(:disabled) { background: var(--action-hi); border-color: var(--action-hi); }
+:root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri) :is(.hf-key, .pc-kbd, .dlg-kbd, .peek-n) { color: var(--accent-ink); background: rgb(0 0 0 / 0.12); border-color: transparent; }
+
+:root[data-theme="night"] :is(.cbox.dlg, .cbox.dlg.trustc, .cbox.dlg.cbox-plan) { box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .rc-col { background: none; }
+:root[data-theme="night"] .pnx-head .tabs button[aria-selected='true'] { box-shadow: inset 0 0 0 1px var(--st-lit); }
+:root[data-theme="night"] :is(.dlg-field, .dlg-preview-foot, .dlg-hook-box, .cbox-about-text) { border-color: var(--st-line-3); }
+:root[data-theme="night"] .sw-code { width: 27px; font-size: 8.5px; letter-spacing: 0; }
+/* Suggest.tsx sets this shadow inline. */
+:root[data-theme="night"] .sg-lamp { box-shadow: none !important; }
+:root[data-theme="night"] .cs-code { border-radius: var(--r6, 6px); background: var(--st-win); }
+:root[data-theme="night"] .cs-diff > div { border-radius: var(--r4, 4px); }
+:root[data-theme="night"] :is(.cs-sw > span, .cs-keys > button):first-child { border-radius: var(--r6, 6px) 0 0 var(--r6, 6px); }
+:root[data-theme="night"] :is(.cs-sw > span, .cs-keys > button):last-child { border-radius: 0 var(--r6, 6px) var(--r6, 6px) 0; }
+:root[data-theme="night"] .wl-row .wl-act:has(> .wl-key) { padding: 0; border: 0; }
+:root[data-theme="night"] .codeblock-head :is(.codeblock-copy, .codeblock-lang) { --mono: var(--ui-font); }
+:root[data-theme="night"] :is(.lane-slot .lane-num, .hf-u) { color: var(--c-9aa3b5); }
+
+/* The darker --st-win well is for code and diffs only. */
+:root[data-theme="night"] :is(.hm-disp, .rc-disp) { background: var(--card); box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .preview-body { background: var(--card); box-shadow: none; }
+:root[data-theme="night"] .preview-body:has(.file-diff) { background: var(--st-win); }
+:root[data-theme="night"] :is(.hm-foot, .hm-search) { background: var(--st-bg); }
+:root[data-theme="night"] .hm-search { box-shadow: inset 0 0 0 1px var(--st-line-3); }
+:root[data-theme="night"] .hm-hd { border-top: 0; border-radius: var(--r8, 8px); }
+
+:root[data-theme="night"] .set-page { --st-col: var(--card-active); }
+:root[data-theme="night"] :is(.cs-sec, .cs-prev, .acct-sheet, .acct-ro, .set-page-body .acct-switch, .set-page-body .acct-add) { box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .rail { --line-1: var(--st-line); --line-2: var(--st-line); --line-3: var(--st-line); }
+:root[data-theme="night"] .fpcol-divider::after { background: var(--st-line); }
+:root[data-theme="night"] .rc-col { box-shadow: inset -1px 0 0 var(--st-line); }
+
+:root[data-theme="night"] :is(.set-page-head p, .cs-desc, .set-nav-sub, .set-page .th-glow-note, .df-v) { color: var(--ink-3); }

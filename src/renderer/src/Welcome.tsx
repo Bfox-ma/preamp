@@ -3,7 +3,7 @@ import { APP_NAME } from '../../core/app';
 import { store } from './common';
 import { openNewProject } from './common';
 import { openGhLogin } from './GhLogin';
-import { PALETTES, usePalette } from './Themes';
+import { FIXED_LOOK, PALETTES, usePalette } from './Themes';
 import { Kbd, Modal, ModalClose } from './ui';
 import type { LanesWire } from '../../main/index';
 
@@ -110,7 +110,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
         </button>
       ),
     },
-    {
+    ...(FIXED_LOOK ? [] : [{
       key: 'look',
       label: 'Look',
       state: 'done',
@@ -121,7 +121,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
           Change
         </button>
       ),
-    },
+    } satisfies Row]),
   ];
 
   return (
@@ -138,7 +138,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
         <h2 className="wl-h1">Several agent sessions, one window.</h2>
         <p className="wl-lede">
           Each session is a real conversation in a folder, on Claude Code, Codex or Antigravity. Run several at once, see which one needs you, review what they changed,
-          and come back to any of them later. Four things to check first; everything else has a sensible default.
+          and come back to any of them later. {FIXED_LOOK ? 'Three' : 'Four'} things to check first; everything else has a sensible default.
         </p>
         <div className="wl-rows">
           {rows.map((r) => (
@@ -428,7 +428,7 @@ const GROUPS: { name: string; items: Feature[] }[] = [
   {
     name: 'Look',
     items: [
-      ["Display, chassis and glow: Studio's readouts, panels and light", undefined, 'Settings > Display'],
+      ...(FIXED_LOOK ? [] : [["Display, chassis and glow: Studio's readouts, panels and light", undefined, 'Settings > Display'] satisfies [string, undefined, string]]),
       ['Words while the agent works', undefined, 'Settings > Chat'],
       ['Compact rail and Details', undefined, 'View menu'],
       ['Thin Details', 'Ctrl I'],
