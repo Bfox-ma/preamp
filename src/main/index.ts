@@ -1592,6 +1592,11 @@ handle('pickFolder', async () => {
  */
 export const SNAPSHOT = process.env.QUILL_SNAPSHOT;
 let lastFrame: Electron.NativeImage | undefined;
+/** QUILL_SNAP_SIZE=1100x700 (demo and snapshot runs only): the window's size, else undefined. */
+function snapSize() {
+  const m = SNAPSHOT || process.env.QUILL_DEMO ? /^(\d{3,4})x(\d{3,4})$/.exec(process.env.QUILL_SNAP_SIZE ?? '') : null;
+  return m && { width: Number(m[1]), height: Number(m[2]) };
+}
 
 async function snapshot(out: string) {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1721,8 +1726,7 @@ app.whenReady().then(() => {
   // close every session or throw away drafts. Dev keeps reload and devtools below.
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: 1600,
-    height: 1000,
+    ...(snapSize() ?? { width: 1600, height: 1000 }),
     minWidth: 900,
     minHeight: 600,
     // Arctic Slate glass: see-through acrylic like his Windows Terminal (the page tints it).
@@ -1742,6 +1746,12 @@ app.whenReady().then(() => {
       backgroundThrottling: !SNAPSHOT, // a hidden screenshot window must keep painting
     },
   });
+  const snap = snapSize();
+  if (snap) {
+    // Windows clamps a new window to the display; its own maximum, then a resize, lifts that.
+    win.setMaximumSize(snap.width, snap.height);
+    win.setSize(snap.width, snap.height);
+  }
   if (process.env.ELECTRON_RENDERER_URL) {
     win.webContents.on('before-input-event', (e, input) => {
       if (input.type !== 'keyDown') return;
