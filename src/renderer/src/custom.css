@@ -1,15 +1,13 @@
 /*
- * This fork's one look (ADR 0038, docs/custom-look.md): calm charcoal cards, system font, colour only for state.
- * Loaded after studio.css and scoped the same way, so an equal selector here wins. Overrides upstream rules, never
- * edits them, so upstream merges stay clean. No !important on motion: the reduced-motion rule in styles.css must win.
+ * ADR 0038, docs/custom-look.md. Loaded after studio.css under the same scope: an equal selector here wins.
+ * Override upstream rules here, never edit them (merges). No !important on motion: styles.css's reduced-motion rule must win.
  */
 
-/* ---------------------------------------------------------------- tokens */
 :root[data-theme="night"] {
   --ui-font: "Segoe UI Variable Text", "Segoe UI Variable", "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif;
   --code-font: "Cascadia Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
   --font: var(--ui-font);
-  /* Upstream sets all chrome in --mono; code surfaces get the real one back under "type". */
+  /* Upstream sets chrome in --mono; the code-surface list below restores --code-font. */
   --mono: var(--ui-font);
 
   --ease-out: cubic-bezier(.22, 1, .36, 1);
@@ -46,7 +44,7 @@
   --st-col: var(--card);
   --st-win: #151517;
   --st-float: #2a2a2e;
-  --st-line: rgb(255 255 255 / 0.07);
+  --st-line: rgb(255 255 255 / 0.06);
   --st-line-2: rgb(255 255 255 / 0.05);
   --st-line-3: rgb(255 255 255 / 0.13);
   --st-lit: rgb(255 255 255 / 0.24);
@@ -73,7 +71,6 @@
   --hf-key-edge: #35353a;
   --hf-key-lip: #35353a;
 
-  /* The numbered surface greys the older base rules read. */
   --c-080809-rgb: 21 21 23;
   --c-141517: #1a1a1d;
   --c-16181c: #1a1a1d;
@@ -116,7 +113,7 @@
   --accent-ink-rgb: 23 23 26;
   --accent-soft: rgb(184 173 227 / 0.16);
 
-  /* State. Finished is neutral on purpose: only working, needs you and error are coloured. */
+  /* --done neutral on purpose: finished is not a state that needs a look. */
   --work: #92b9d6;
   --work-rgb: 146 185 214;
   --work-text: #92b9d6;
@@ -135,7 +132,6 @@
   --err-rgb: 221 163 174;
   --err-text: #dda3ae;
 
-  /* Readouts and meters carry no hue of their own; a full meter turns yellow, then rose. */
   --hf-silver: #d6d6db;
   --hf-silver-rgb: 214 214 219;
   --st-glow-rgb: 214 214 219;
@@ -145,7 +141,6 @@
   --dial-scale: #898a94;
   --dial-pointer: #92b9d6;
 
-  /* The terminal palette's roles, softened to the same few colours. */
   --c-88c0d0: #b8ade3;
   --c-88c0d0-rgb: 184 173 227;
   --c-8fbcbb: #b8ade3;
@@ -168,22 +163,21 @@
   --c-714c52: #603f47;
 }
 
-/* A pane is itself a card, so what stands on it is one step lighter. */
 :root[data-theme="night"] .pane {
   --ink-2: #c4c4cb;
   --ink-3: #aeafb7;
   --st-bg: var(--card);
   --st-col: var(--raised);
 }
-:root[data-theme="night"] .pane.split.active { --st-bg: var(--card-active); --st-col: #262629; }
+:root[data-theme="night"] .pane.active { --st-bg: var(--card-active); --st-col: #262629; }
 
-/* Muted text on a lifted or selected surface: a step up, to stay over 4.5:1. */
+/* --ink-4 falls under 4.5:1 on these lighter fills. */
 :root[data-theme="night"] :is(
   .smenu-panel, .mbar-menu, .rk-menu, .hv-card, .peek, .rl-fly, .sc-sheet, .agent-pick.agent-card, .df-talk, .hm-hd, .rl-key.on, .strip-btn.on, .lane.on, .strip-item.on, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .preview-head, .chg-hunk
 ) { --ink-4: #a3a4ad; --ink-5: #a3a4ad; --hf-label: #a3a4ad; }
 :root[data-theme="night"] :is(.transcript .cdl .cln, .preview-body .ln, .preview-body .cm-lineNumbers .cm-gutterElement) { color: #7f808a; }
 
-/* Upstream has one red for "needs you", "full" and "failed". Here the first is yellow, so the others read rose. */
+/* Upstream's --need also means "full" and "failed"; here --need is yellow, so those read --err. */
 :root[data-theme="night"] :is(.hot, .err, .bad, .danger, .fail, .del, .c, .e, .waste, .object, .against, .hit, .pk-stop, .wd-row-x, .df-fail, .ghl-err, .chg-err, .cs-diff .del, .cx-bad, .cx-rr, .vr-bad, .cn-disp-n, .cn-disputed) {
   --need: var(--err);
   --need-rgb: var(--err-rgb);
@@ -192,7 +186,7 @@
 }
 :root[data-theme="night"] .st-ruler > i.d { background: var(--err); }
 :root[data-theme="night"] .st-ruler > i.m { background: linear-gradient(var(--err) 0 50%, var(--success) 50% 100%); }
-/* Added lines and passed checks stay green: that is a result, not a finished session. */
+/* Same for --done: added lines and passed checks stay green. */
 :root[data-theme="night"] :is(.add, .ok, .fe-add, .df-pass, .df-add, .rr-add, .peek-add, .vr-ok, .ghl-ok, .chg-ok, .oc-tag.new, .st-ruler > i.a, .chg-accepted) {
   --done: var(--success);
   --done-rgb: var(--c-74ba68-rgb);
@@ -200,16 +194,14 @@
 }
 :root[data-theme="night"] .cli-tool.st-ok .bullet { color: var(--done); }
 
-/* Upstream marks the selected row in the working colour; here a selection is the action colour. */
+/* Upstream marks a selected row in --work; here --work only means working. */
 :root[data-theme="night"] :is(
   .smenu-item, .mbar-title, .mbar-item, .mbar-menu, .set-nav, .rl-key, .strip-btn, .sc-model, .sc-row, .st-at-row, .dlg-row, .rw-pick, .change-row, .tree-row, .st-turn, .drop-zone, .qd-drop, .cbox.sc-picker
 ) { --work: var(--action); --work-rgb: 184 173 227; --work-text: var(--action); }
 :root[data-theme="night"] .set-nav::after { background: var(--hf-unlit); }
 :root[data-theme="night"] .cbox.dlg.cbox-plan::after { background: var(--need); }
 
-/* ---------------------------------------------------------------- type */
 :root[data-theme="night"] .pane { --cli: var(--code-font); }
-/* Chrome upstream sets in the chat's font: hints, footers, small buttons. */
 :root[data-theme="night"] .pane :is(.chip, .codeblock-copy, .sc-foot, .sc-kbd, .foot-keys, .pc-foot, .mode-line, .qc-more, .follow-wait, .pnx-wait-hint, .dlg-title, .you-meta, .reply-acts) { --cli: var(--ui-font); font-family: var(--ui-font); }
 /* xterm (.term-host, .acct-signin-term, .ghl-term) reads --mono off its own element. */
 :root[data-theme="night"] :is(
@@ -220,37 +212,44 @@
 ) { --mono: var(--code-font); }
 
 :root[data-theme="night"] kbd { --mono: var(--ui-font); }
-/* Upstream cuts names at a line height of 1; Segoe UI's descenders need more. Zero specificity: any real padding wins. */
+/* line-height 1 plus overflow hidden cuts Segoe UI's descenders. :where: any real padding wins. */
 :where(:root[data-theme="night"] :is(.ellipsis, .mbar-label, .wfm-alabel, .wfm-now, .lt-first, .lt-sub, .cli-strip-arg, .peek-acct-name, .rl-uvt, .dr-v, .st-at-dir, .st-scus-name, .sc-model > .dim)) { padding-block: 0.18em; margin-block: -0.18em; }
 
-/* ---------------------------------------------------------------- frame: cards on the canvas */
 :root[data-theme="night"] .titlebar { background: none; border-bottom-color: transparent; }
 :root[data-theme="night"] .body { column-gap: var(--gap); padding: 0 var(--gap) var(--gap); }
-/* An auto-hidden rail's track is 0 wide: its gap is the gutter, and padding would leave a sliver of the hidden rail showing. */
+/* Auto-hidden column: 0-wide track, its gap is the gutter; padding would show a sliver of it. */
 :root[data-theme="night"] .body.l-auto { padding-left: 0; }
 :root[data-theme="night"] .body.r-auto.inspecting { padding-right: 0; }
 :root[data-theme="night"] :is(.rail, .inspector.df) { border-radius: var(--r14, 14px); box-shadow: none; overflow: hidden; }
+/* styles.css places the grips from .body's edge, which is now padded. App.tsx renders none for an auto-hidden, strip or thin column. */
+:root[data-theme="night"] .col-grip.cg-rail { left: calc(var(--rail-w) + var(--gap) - 2px); }
+:root[data-theme="night"] .col-grip.cg-details { right: calc(var(--details-w) + var(--gap) - 2px); }
 :root[data-theme="night"] .rail-overlay { left: calc(84px + 2 * var(--gap)); bottom: var(--gap); border: 0; border-radius: var(--r14, 14px); background: var(--raised); box-shadow: var(--float-edge); overflow: hidden; }
 
 :root[data-theme="night"] .panes { padding: 0; }
-:root[data-theme="night"] .panes:has(> .pane.split) { background: none; }
+:root[data-theme="night"] .panes:has(> .pane.split) { gap: 0; background: none; }
 :root[data-theme="night"] :is(.pane, .center:not(.panes)) { border-radius: var(--r14, 14px); background: var(--st-bg); overflow: clip; }
 :root[data-theme="night"] .center:not(.panes) { --st-bg: var(--card); --st-col: var(--raised); }
 :root[data-theme="night"] .pane.split { border-radius: var(--r14, 14px); transition: background .15s var(--ease-out); }
-/* The row track between panes is 2px (inline, App.tsx); the pane's margin makes up the gutter, and the grid gives it back at the bottom. */
-:root[data-theme="night"] .pane.split { margin-bottom: var(--gap); }
-:root[data-theme="night"] .panes:has(> .pane.split) { margin-bottom: calc(-1 * var(--gap)); }
-:root[data-theme="night"] .race-bar { margin-bottom: var(--gap); border: 0; border-radius: var(--r14, 14px); background: var(--card); }
+/* The row track is 2px inline (App.tsx), for upstream's 8px pane margin: margin + track = --gap, given back below the last row. */
+:root[data-theme="night"] .panes { --row-pad: calc(var(--gap) - 2px); }
+:root[data-theme="night"] .pane.split { margin-bottom: var(--row-pad); }
+:root[data-theme="night"] .panes:has(> .pane.split) { margin-bottom: calc(-1 * var(--row-pad)); }
+:root[data-theme="night"] .pnx-divider.v { margin-bottom: var(--row-pad); }
+:root[data-theme="night"] .pnx-divider.h { margin-top: calc(-1 * var(--row-pad)); }
+:root[data-theme="night"] .race-bar { margin: 2px 0 var(--row-pad); border: 0; border-radius: var(--r14, 14px); background: var(--card); }
 :root[data-theme="night"] .pane > .plate, :root[data-theme="night"] .center:not(.panes) > .plate { background: none; box-shadow: none; border-radius: 0; }
-/* The window with the keyboard: a lighter fill and a faint ring, over whatever its children paint. */
 :root[data-theme="night"] :is(.pane.split.active, .pane.split.waiting:not(.active)) .lane-head.pnx-head { box-shadow: none; }
+/* ::after: a ring on the pane itself is painted over by its children. */
 :root[data-theme="night"] .pane.split::after { content: ''; position: absolute; inset: 0; z-index: 20; border-radius: inherit; pointer-events: none; }
 :root[data-theme="night"] .pane.split.active::after { box-shadow: inset 0 0 0 1px var(--edge); }
 :root[data-theme="night"] .pane.split.waiting:not(.active)::after { box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.4); }
+/* Upstream's 0.6 on top of these softer inks drops body text under 4.5:1. */
+:root[data-theme="night"] .pane.split:not(.active) :is(.composer, .cbox, .lt-tier, .pc-strip, .pc-foot) { opacity: 0.86; }
 
-/* ---------------------------------------------------------------- shapes */
-/* Upstream writes 2px and 3px corners as literals, so the --r tokens above do not reach these. */
-:root[data-theme="night"] :is(.modal, .modal.set-win, .modal.wl, .modal.feat) { border-radius: var(--r16, 16px); overflow: hidden; }
+/* Upstream writes 2px and 3px corners as literals: the --r tokens do not reach these. */
+/* No overflow here: .modal and .modal.feat scroll, .set-win and .wl clip. */
+:root[data-theme="night"] :is(.modal, .modal.set-win, .modal.wl, .modal.feat) { border-radius: var(--r16, 16px); }
 :root[data-theme="night"] :is(
   .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .hv-card, .peek, .sc-sheet, .qd-card, .rk-menu,
   .toast.toast-float, .tour-card, .cn-menu, .rl-fly, .st-pin-hover, .st-turn-pop, .tx-find, .qc-pop.st-at, .qd-drop, .drop-zone, .iv-bar,
@@ -275,19 +274,21 @@
   .hm-key, .hm-kb, .hm-fk button, .rc-k, .rr-chip, .rr-sw, .rk-mv, .term-x, .fe-key, .cs-key, .acm-tag, .acm-chips > span, .orc-chip, .orc-pill, .team-eng, .goal-badge, .sg-x, .tm-help-key, .qhead, .df-note, .scol-swatch, .wd-row-in
 ) { border-radius: var(--r6, 6px); }
 
-/* Rows that are flush, or marked by a straight bar on one edge, stay square: a radius bends the bar. */
+/* Square on purpose: a radius bends the bar that marks the row. */
 :root[data-theme="night"] .rl-keys > .pk-k.rl-key { border-radius: 0; }
 :root[data-theme="night"] .tree-row { border-radius: 0; }
-:root[data-theme="night"] :is(.smenu-item:hover, .smenu-item:focus-visible, .mbar-item.hl, .mbar-item.sub-open, .chip-menu .mbar-item.hl, .rk-it:hover, .rk-it:focus-visible) { background: rgb(255 255 255 / 0.08); box-shadow: none; }
+:root[data-theme="night"] :is(.smenu-item:hover, .smenu-item:focus-visible, .mbar-item.hl, .mbar-item.sub-open, .rk-it:hover, .rk-it:focus-visible) { background: rgb(255 255 255 / 0.08); box-shadow: none; }
+:root[data-theme="night"] .chip-menu .mbar-item.hl { background: rgb(255 255 255 / 0.08); box-shadow: none; }
+/* Upstream clears these rows' outline: without a ring, focus looks like hover. */
+:root[data-theme="night"] :is(.smenu-item, .rk-it):focus-visible { box-shadow: inset 0 0 0 1.5px var(--action); }
 :root[data-theme="night"] .rc-now { background: var(--raised); box-shadow: none; }
 
-/* The prompt card is two boxes, card above strip: only the outer corners round. */
+/* The prompt is two stacked boxes: only the outer corners round. */
 :root[data-theme="night"] :is(.composer.pc-card, .lt-tier, button.lt-tier.lt-closed, .lt-head) { border-radius: var(--r12, 12px) var(--r12, 12px) 0 0; }
 :root[data-theme="night"] .composer.pc-card.pc-tiered { border-radius: 0; }
 :root[data-theme="night"] .pc-strip { border-radius: 0 0 var(--r12, 12px) var(--r12, 12px); }
 :root[data-theme="night"] .pc-strip > .pc-cell.pc-acct.pc-acct-lit { border-radius: 0 0 0 var(--r12, 12px); }
 
-/* Floating surfaces: one fill, one soft edge, no black rim. */
 :root[data-theme="night"] :is(
   .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .hv-card, .peek, .sc-sheet, .rk-menu, .toast.toast-float,
   .tour-card, .st-pin-hover, .st-turn-pop, .tx-find, .modal, .modal.set-win, .modal.wl, .modal.feat, .rl-fly, .cn-menu, .jump-latest
@@ -295,8 +296,7 @@
 :root[data-theme="night"] :is(.mbar-menu:not(.chip-menu):not(.mbar-sub), .st-pin-hover, .st-turn-pop) { background: var(--st-float); }
 :root[data-theme="night"] .transcript.agent-view .agent-head.st-ah { box-shadow: 0 8px 20px rgb(0 0 0 / 0.3); }
 
-/* ---------------------------------------------------------------- no light */
-/* data-glow is fixed to matte (Themes.tsx), which clears the readouts' glow; these lamps and the prompt draw their own. */
+/* data-glow="matte" (Themes.tsx) clears the readouts' glow; these write their own shadow. */
 :root[data-theme="night"] :is(
   .hf-lamp, .hf-ladder > i, .wfm-lamp, .wfm-seg > i, .wfm-dots > i, .wfd-lamp, .wfd-ph > i, .wfd-dots > i, .df-task-lamp, .dq-here, .pc-lamp, .rc-ic i, .hm-seg i, .hm-lamp, .sw-cron, .rk-sq.on, .cx-lamp, .cx-col > i, .cx-segs > i,
   .lsc-pt, .lc-lamp, .acct-tr i, .cs-lamp, .wd-lamp, .ho-lamp, .cn-node > i, .cn-lamp, .cn-tr-lamp, .sd-segs > i, .sd-track > i, .hv-mark, .st-pin-seg > i, .dlg-caret, .st-ctx-grid > i, .st-ctx-row > i, .edit-dot, .st-ruler > i, .st-qtab-lamp,
@@ -313,7 +313,6 @@
 :root[data-theme="night"] .composer.pc-card.pc-work { box-shadow: inset 1px 0 0 rgb(var(--work-rgb) / 0.4), inset -1px 0 0 rgb(var(--work-rgb) / 0.4), inset 0 1px 0 rgb(var(--work-rgb) / 0.55); }
 :root[data-theme="night"] :is(.rl-sg .sigil, .acct-mark.glow, .lg-five) { filter: none; }
 
-/* ---------------------------------------------------------------- the primary action */
 :root[data-theme="night"] .btn.allow { background: var(--action); border-color: var(--action); }
 :root[data-theme="night"] .btn.allow:hover:not(:disabled) { background: var(--action-hi); border-color: var(--action-hi); }
 :root[data-theme="night"] :is(.rr-btn.acc, button.rc-k.acc, .transcript .reply .md a.rr-btn.acc) { background: var(--action); color: var(--accent-ink); }
@@ -322,8 +321,6 @@
 :root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri):hover:not(:disabled) { background: var(--action-hi); border-color: var(--action-hi); }
 :root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri) :is(.hf-key, .pc-kbd, .dlg-kbd, .peek-n) { color: var(--accent-ink); background: rgb(0 0 0 / 0.12); border-color: transparent; }
 
-/* ---------------------------------------------------------------- one-offs */
-/* The box's own colour drew a lit top edge; its lamp and word already say it needs you. */
 :root[data-theme="night"] :is(.cbox.dlg, .cbox.dlg.trustc, .cbox.dlg.cbox-plan) { box-shadow: inset 0 0 0 1px var(--st-line); }
 :root[data-theme="night"] .rc-col { background: none; }
 :root[data-theme="night"] .pnx-head .tabs button[aria-selected='true'] { box-shadow: inset 0 0 0 1px var(--st-lit); }
@@ -338,5 +335,19 @@
 :root[data-theme="night"] .wl-row .wl-act:has(> .wl-key) { padding: 0; border: 0; }
 :root[data-theme="night"] .codeblock-head :is(.codeblock-copy, .codeblock-lang) { --mono: var(--ui-font); }
 :root[data-theme="night"] :is(.lane-slot .lane-num, .hf-u) { color: var(--c-9aa3b5); }
-/* The highlighter writes its comment colour inline; 3.6:1 on a card. */
-:root[data-theme="night"] :is(.code-line, .tx, .chg-review, .preview-body) span[style*="97, 110, 136"] { color: #8b93a6 !important; }
+
+/* The darker --st-win well is for code and diffs only. */
+:root[data-theme="night"] :is(.hm-disp, .rc-disp) { background: var(--card); box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .preview-body { background: var(--card); box-shadow: none; }
+:root[data-theme="night"] .preview-body:has(.file-diff) { background: var(--st-win); }
+:root[data-theme="night"] :is(.hm-foot, .hm-search) { background: var(--st-bg); }
+:root[data-theme="night"] .hm-search { box-shadow: inset 0 0 0 1px var(--st-line-3); }
+:root[data-theme="night"] .hm-hd { border-top: 0; border-radius: var(--r8, 8px); }
+
+:root[data-theme="night"] .set-page { --st-col: var(--card-active); }
+:root[data-theme="night"] :is(.cs-sec, .cs-prev, .acct-sheet, .acct-ro, .set-page-body .acct-switch, .set-page-body .acct-add) { box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .rail { --line-1: var(--st-line); --line-2: var(--st-line); --line-3: var(--st-line); }
+:root[data-theme="night"] .fpcol-divider::after { background: var(--st-line); }
+:root[data-theme="night"] .rc-col { box-shadow: inset -1px 0 0 var(--st-line); }
+
+:root[data-theme="night"] :is(.set-page-head p, .cs-desc, .set-nav-sub, .set-page .th-glow-note, .df-v) { color: var(--ink-3); }

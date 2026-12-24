@@ -6,8 +6,9 @@ import { SCHEME } from './Ansi';
 import { Vfd } from './ui';
 
 /*
- * Studio is the only theme: index.html sets <html data-theme="night"> (studio.css is scoped to it) before anything
- * paints. What is left to pick (Settings > Appearance, and the Settings menu), remembered per machine:
+ * This fork applies none of the choices below and hides their pickers: FIXED_LOOK, ADR 0038. Upstream's code and stored
+ * values stay so its changes still merge. What follows is upstream's behaviour.
+ * index.html sets <html data-theme="night"> (studio.css is scoped to it) before anything paints. Remembered per machine:
  *   Chassis  what the panels are made of (<html data-chassis>; black: no attribute)
  *   Display  the readouts' and states' colours (<html data-palette>; Champagne: no attribute), 18 or your own three
  *   Glow     how much light they give off (<html data-glow>; studio: no attribute)
@@ -67,8 +68,8 @@ export const GLOWS: { id: GlowId; label: string; note: string }[] = [
   { id: 'hifi', label: 'Hi-Fi', note: 'A strong glow and deeper glass' },
 ];
 
-/** This fork has one look (custom.css, ADR 0038): stored and project choices are kept but not applied, and their pickers are hidden. */
-export const FIXED_LOOK: boolean = true;
+/** Stored and per-project choices are kept, not applied (ADR 0038). */
+export const FIXED_LOOK = true;
 
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => {

@@ -1673,7 +1673,7 @@ export function App() {
         ) : (
           <main
             className={`center panes pnx-grid n${shownPanes.length}`}
-            style={{ gridTemplateColumns: `minmax(0, ${paneSplit.x}fr) 10px minmax(0, ${1 - paneSplit.x}fr)`, gridTemplateRows: `minmax(0, ${paneSplit.y}fr) 2px minmax(0, ${1 - paneSplit.y}fr)${raceF ? ' auto' : ''}` }}
+            style={{ gridTemplateColumns: `minmax(0, ${paneSplit.x}fr) 8px minmax(0, ${1 - paneSplit.x}fr)`, gridTemplateRows: `minmax(0, ${paneSplit.y}fr) 2px minmax(0, ${1 - paneSplit.y}fr)${raceF ? ' auto' : ''}` }}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes('text/x-quill-session')) return;
               // A session on screen over its own pane, or the only pane: no zone.
