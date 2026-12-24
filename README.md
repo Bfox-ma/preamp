@@ -1,11 +1,17 @@
 <div align="center">
 
-<img src="docs/readme/banner.svg" alt="Preamp: a hi-fi faceplate with PREAMP on a dot-matrix display and three live channel meters for Claude Code, OpenAI Codex and Antigravity" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/wordmark-light.png">
+  <img alt="Preamp" src="docs/assets/wordmark-dark.png" width="420">
+</picture>
 
 ### Three agents in. One clean signal out.
 
 A hi-fi Windows desktop workbench for running **Claude Code**, **OpenAI Codex** and **Google Antigravity** side by side,
 with a team mode that takes a goal from plan to signed-off merge.
+
+[![CI](https://github.com/i-hunter54/preamp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/i-hunter54/preamp/actions/workflows/ci.yml)
 
 <img src="https://img.shields.io/badge/WINDOWS-10%20%7C%2011-7cf2e0?style=for-the-badge&labelColor=0b0c0e" alt="Windows 10 | 11">
 <img src="https://img.shields.io/badge/ELECTRON-45-7cf2e0?style=for-the-badge&labelColor=0b0c0e" alt="Electron 45">
@@ -62,6 +68,8 @@ Give a goal to a lead session. It plans, delegates, reviews and gates the merge,
 <br>
 
 ## Inputs
+
+<img src="docs/readme/banner.svg" alt="The Preamp faceplate: PREAMP on a square-pixel display beside three live input meters, one each for Claude Code, OpenAI Codex and Antigravity" width="100%">
 
 **Three engines, one workbench.** Every engine gets the same controls, driven through its own native interface.
 

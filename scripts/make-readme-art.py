@@ -1,4 +1,4 @@
-"""Draws the README art in docs/readme/: banner.svg, the PREAMP faceplate (the name on the icon's lit dot matrix, three
+"""Draws the README art in docs/readme/: banner.svg, the PREAMP faceplate (the name on the icon's lit square-pixel matrix, three
 channel meters that move, transport keys and silkscreen labels; colours from the Studio tokens in
 src/renderer/src/styles.css), and, given a folder of demo screenshots, the hero and tour images (cropped to what each
 caption is about, TOUR) and palettes.png, the Details meters under four display palettes side by side.
@@ -79,8 +79,11 @@ def defs():
             '</defs>')
 
 
-def circles(cells, ox, oy):
-    return ''.join(f'<circle cx="{ox + c * PITCH:g}" cy="{oy + r * PITCH:g}" r="{R}"/>' for r, c in sorted(cells))
+def cells(at, ox, oy):
+    """Square VFD pixels with softened corners, like the icon and wordmark (scripts/make-icon.py, make-brand.py)."""
+    side, rx = 2 * R, round(2 * R * 0.22, 1)
+    return ''.join(f'<rect x="{ox + c * PITCH - R:g}" y="{oy + r * PITCH - R:g}" width="{side:g}" height="{side:g}" rx="{rx:g}"/>'
+                   for r, c in sorted(at))
 
 
 def banner():
@@ -108,9 +111,9 @@ def banner():
            if bit == '1'}
     cursor = {(7, cols - 3), (7, cols - 2), (7, cols - 1)}
     unlit = {(r, c) for r in range(rows) for c in range(cols)} - lit - cursor
-    add(f'<g fill="{UNLIT}">{circles(unlit, ox, oy)}</g>')
-    add(f'<g fill="url(#dot)" filter="url(#bloom)">{circles(lit, ox, oy)}</g>')
-    add(f'<g class="cur" fill="url(#vfd)" filter="url(#bloom)">{circles(cursor, ox, oy)}</g>')
+    add(f'<g fill="{UNLIT}">{cells(unlit, ox, oy)}</g>')
+    add(f'<g fill="url(#dot)" filter="url(#bloom)">{cells(lit, ox, oy)}</g>')
+    add(f'<g class="cur" fill="url(#vfd)" filter="url(#bloom)">{cells(cursor, ox, oy)}</g>')
     add(f'<text class="lab" x="{dx + 4}" y="{dy + dh + 26}">MODEL P-1</text>')
     add(f'<text class="lab" x="{dx + dw - 4}" y="{dy + dh + 26}" text-anchor="end">AGENT WORKBENCH</text>')
 

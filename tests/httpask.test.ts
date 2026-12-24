@@ -37,5 +37,11 @@ test('asks this machine, and nothing else', async () => {
     s.closeAllConnections();
     await new Promise((r) => s.close(r));
   }
-  assert.deepEqual(await ask('/'), { error: 'Nothing is listening on that port.' });
+  // A port nothing has listened on: asking `at` again would reuse fetch's pooled connection to the closed server, which
+  // Windows reports as a reset rather than a refusal.
+  const gone = createServer();
+  await new Promise<void>((r) => gone.listen(0, '127.0.0.1', r));
+  const free = (gone.address() as AddressInfo).port;
+  await new Promise((r) => gone.close(r));
+  assert.deepEqual(await httpAsk({ method: 'GET', url: `http://127.0.0.1:${free}/`, headers: {} }, 700), { error: 'Nothing is listening on that port.' });
 });

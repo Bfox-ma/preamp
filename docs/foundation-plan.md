@@ -13,7 +13,7 @@ Order:
 5. Tooling: ESLint + Prettier, strict TS check, `npm run check` = typecheck + lint + test + build + screenshot set. `scripts/shots.sh` is already in the repo; demo fixtures still live in `seedDemo` and should move to a fixtures module.
 6. DONE 2026-12-18 (tests/, `npm test`, part of `npm run check`): fixture tests for core logic only (tool-result summaries, diff/hunk builder, schedules nextRun, session engine replayed from recorded SDK messages). No renderer component tests; screenshots cover UI.
 7. Docs: DONE 2026-11-14 (lean `CLAUDE.md`, nested folder guides, `docs/architecture.md`, `docs/systems/`, ADRs, `scripts/check-docs.ts`). When modules split, update the file map and system docs in the same change.
-8. Agent setup: DONE (`/check`, `/shots`, `/critique`, `.claude/settings.json` with push denied and a Stop hook, ADRs in `docs/decisions/`).
+8. Agent setup: DONE (CLAUDE.md hard rules, `npm run check` as the definition of done, `scripts/shots.sh` for screenshots, `scripts/stop-typecheck.mjs` for an optional Stop hook, ADRs in `docs/decisions/`).
 
 ## Multi-model design (agreed 2026-11-14)
 Goal (his words): "imagine I had an account with all the big models and wanted to be able to use all of them in ways" — a tool he can keep adding to, where several models can work on the same thing.

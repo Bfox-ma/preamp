@@ -57,9 +57,10 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | `scripts/check-server-tool.ts` | a Haiku session in default mode calls `dev_server` start (asks) and list (does not): command and folder reach the app, rows read `Server(...)` (real SDK) |
 | `scripts/check-load.ts` | resume load path: same final entries as a saved baseline, time to first entries, longest stall (no Claude; scratch copies of transcripts) ([chat-transcript](chat-transcript.md#loading-a-saved-conversation)) |
 | `scripts/check-docs.ts` | docs checker (`npm run check-docs`) |
-| `scripts/stop-typecheck.mjs` | the Stop hook's type-check |
+| `scripts/stop-typecheck.mjs` | a type-check for an optional Claude Code Stop hook (wire it in your own `.claude/settings.json`) |
 | `scripts/launch.mjs` | what `preamp.cmd` runs: rebuild if `src/` is newer than `out/`, start Electron detached |
-| `scripts/make-icon.py` | draws `build/icon.png` and `build/icon.ico` (Pillow): the app icon, design E3, a `>_` dot matrix lit like a hi-fi display |
+| `scripts/make-icon.py` | draws `build/icon.png` and `build/icon.ico` (Pillow): the app icon, a `>_` on a 9 x 7 square-pixel matrix lit like a hi-fi display |
+| `scripts/make-brand.py` | draws `docs/assets/`: the wordmark for dark and light pages (the README's header) and `social-preview.png`, the 1280 x 640 repository preview; the word stands exactly as tall as the matrix |
 | `scripts/perf.ts` | interaction-latency benchmark over CDP (demo mode, off-screen); `--app <dir>` runs a side build; results and the 2026-12 audit: `docs/perf-audit-2026-12.md` |
 | `scripts/perf/startup.ts` | startup phases (ready, window, page load, rail interactive) and memory; `--profile` for main's CPU from its first line |
 | `scripts/perf/probe-audit.ts` | Ctrl+1-9 and Alt+1-3 switch latency, heap / DOM / listener counts across many switches (`--leak <tab>`) |

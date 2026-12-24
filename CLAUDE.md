@@ -7,7 +7,7 @@ chat that behaves like the Claude Code CLI. Processes, data flow, file map and g
 
 ## Hard rules
 - **Never push unless the user explicitly tells you to.** Commit locally and stop there: no push, remote or PR of your own
-  accord, and never a force push (denied in `.claude/settings.json`). Preamp's own Git UI never pushes the user's repos (ADR 0010).
+  accord, and never a force push. Preamp's own Git UI never pushes the user's repos (ADR 0010).
 - **The chat takes its words, keys and behaviour from terminal Claude Code (the CLI wins; exceptions are ADRs) and its look from ADR 0026.**
 - **The user-visible word is "session".** Never show "lane" (code names: glossary in
   `docs/architecture.md`).
@@ -34,9 +34,10 @@ Run from the repo root. The Bash tool here is Git Bash; `npx` commands also work
 | Unit and fixture tests (zero tokens, part of check) | `npm test` |
 | Engine against the real SDK (spends tokens) | `npx tsx scripts/smoke-core.ts [folder]`, `scripts/check-rewind.ts`, `scripts/check-spawn.ts`, `scripts/check-server-tool.ts`, `scripts/check-project-tools.ts`, `scripts/check-map-context.ts`, `scripts/check-crons.ts`, `scripts/check-context.ts`, `scripts/check-codex-engine.ts` (Codex protocol), `scripts/check-codex-session.ts` (the Codex engine), `scripts/check-agy-acp.ts` (Antigravity ACP protocol), `scripts/check-agy-session.ts` (the Antigravity engine), `scripts/check-agent-extras.ts` (checkpoints, /btw, rewind on Codex and Antigravity), `scripts/check-parity.ts` (thinking, forks, /compact, added folders on both), `scripts/check-continue-on.ts` (Continue on another agent), `scripts/check-opinion.ts` (Second opinion on each engine), `scripts/check-council.ts` (a Council debate on real engines), `scripts/check-orchestration.ts` (spawn, wait and inspect as the agent sees them; no spawn_agent in a worker) |
 
-Done means `npm run check` passes; for visible changes, screenshots (`/check`); then commit
-locally. A Stop hook (`scripts/stop-typecheck.mjs`) blocks finishing while `src/` or the docs
-have changes and `npx tsc` or the docs check fails.
+Done means `npm run check` passes; for visible changes, also `bash scripts/shots.sh <outDir> [view...]` and look at
+every PNG; then commit locally. `scripts/stop-typecheck.mjs` can be wired as a Claude Code Stop hook in your own
+`.claude/settings.json` (not shipped): it blocks finishing while `src/` or the docs have changes and `npx tsc` or the
+docs check fails.
 
 ## Gotchas
 - Never launch the app over the user's running copy, and never kill Electron processes you did

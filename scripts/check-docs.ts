@@ -1,10 +1,10 @@
 // Keeps the agent docs honest. Run: npx tsx scripts/check-docs.ts  (or npm run check-docs)
 //
-// Checks every CLAUDE.md, README.md, .claude/commands/*.md and docs/**/*.md (docs/archive is
-// history and is skipped):
+// Checks every CLAUDE.md, README.md and docs/**/*.md (docs/archive is history and is skipped):
 //   1. map      every src/ .ts/.tsx file (not .d.ts) has a row in the file map table
 //               of docs/architecture.md
-//   2. paths    every backticked repo path exists
+//   2. paths    every backticked repo path exists, unless git ignores it (a file the app makes at run time, like
+//               .claude/board.md, is named in the docs but never ships)
 //   3. symbols  every backticked `name()` / `Name` / `Type.member()` in a "Key symbols" list is
 //               defined in src/; a bullet that starts with a backticked src path is
 //               checked against that file only. `name()` in fenced blocks must be defined too.
@@ -14,6 +14,7 @@
 //   7. index    every ADR in docs/decisions/ is linked from the index in docs/decisions/README.md,
 //               unless it is Superseded (then it must not be)
 // Exits 1 with one line per problem, 0 when clean.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +37,6 @@ function walk(dir: string, keep: (p: string) => boolean, out: string[] = []): st
 const docs = [
   ...walk(root, (p) => /[\\/]CLAUDE\.md$/.test(p)),
   join(root, 'README.md'),
-  ...walk(join(root, '.claude', 'commands'), (p) => p.endsWith('.md')),
   ...walk(join(root, 'docs'), (p) => p.endsWith('.md')),
 ].filter((p, i, a) => existsSync(p) && a.indexOf(p) === i);
 
@@ -64,7 +64,9 @@ for (const f of live) {
 const problems: string[] = [];
 const say = (doc: string, n: number, msg: string) => problems.push(`${rel(doc)}:${n}  ${msg}`);
 
-const TOP = new Set(readdirSync(root));
+const TOP = new Set([...readdirSync(root), '.claude']); // .claude is gitignored, so a fresh clone has none
+/** Whether git ignores a repo path: then it is made at run time and need not exist. False outside a git checkout. */
+const gitIgnored = (p: string) => spawnSync('git', ['check-ignore', '-q', '--no-index', p], { cwd: root }).status === 0;
 const PATHISH = /^[\w.@-]+(?:\/[\w.@-]+)*\/?$/;
 const EXT = /\.(ts|tsx|mjs|js|json|md|css|html|sh|cmd|py|ps1)$/;
 const IDENT = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?(?:\(\))?$/;
@@ -112,7 +114,7 @@ for (const [doc, text] of docText) {
       // 2. paths
       if (tok.includes('/') && PATHISH.test(tok) && (TOP.has(tok.split('/')[0]) || EXT.test(tok))) {
         const here = [resolve(root, tok), resolve(dirname(doc), tok)];
-        if (!here.some((p) => existsSync(p))) say(doc, n, `missing path: ${tok}`);
+        if (!here.some((p) => existsSync(p)) && !gitIgnored(tok)) say(doc, n, `missing path: ${tok}`);
         continue;
       }
       // 3. symbols in Key symbols lists
