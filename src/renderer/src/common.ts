@@ -94,6 +94,11 @@ export const COPIED_EVENT = 'quill:copied';
  */
 export const NEAR_LIMIT = 80;
 export const nearLimit = (pct?: number) => pct !== undefined && pct >= NEAR_LIMIT;
+/** A meter's class suffix (ADR 0039). A full context costs a compact, a full limit stops the session: context warns earlier. */
+export const meterTone = (pct: number | undefined, scale: 'usage' | 'context' = 'usage') => {
+  const [warm, hot] = scale === 'context' ? [60, 80] : [70, 90];
+  return pct === undefined || pct < warm ? '' : pct < hot ? ' warm' : ' hot';
+};
 
 /** New project (docs/systems/projects.md): App makes one of your projects and opens its menu on the rail. */
 export const NEW_PROJECT_EVENT = 'quill:project-new';

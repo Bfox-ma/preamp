@@ -664,7 +664,7 @@ function Badge({ r }: { r?: Risk }) {
   return (
     <span className={`dlg-badge${r.warn ? ' warn' : ''}`} title={`App extra: ${r.warn ? 'this ask leaves the machine or reaches outside the project' : 'the kind of ask'}`}>
       <span className="hf-lamp waiting" aria-hidden="true" />
-      <span className="hf-label">{r.label}</span>
+      <span className={`hf-label${r.label === 'MCP' ? ' acr' : ''}`}>{r.label}</span>
     </span>
   );
 }

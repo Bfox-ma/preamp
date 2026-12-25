@@ -21,7 +21,7 @@ import { Suggest } from './Suggest';
 import { toggleDetailsFold, useDetailsRack } from './viewPrefs';
 import { DETAILS_UNITS, type DetailsUnit } from '../../core/viewprefs';
 import { OPEN_USAGE } from './Usage';
-import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, k, splitTouched, tilde, modelLabel, ago, leftOf, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT } from './common';
+import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, k, splitTouched, tilde, modelLabel, ago, leftOf, meterTone, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT } from './common';
 import { RENAME_EVENT } from './SessionList';
 import { limitAccounts, type Limits } from './Accounts';
 import { FilesUnit, LimitsUnit, NotesUnit, OutlineUnit, syncText, useGitInfo, useScripts } from './DetailsUnits';
@@ -268,15 +268,15 @@ function paceOf(resetsAt: number | undefined, windowSec: number): number | undef
 const openUsage = () => window.dispatchEvent(new Event(OPEN_USAGE));
 
 /**
- * One of the display's meters: 30 segments lit by zone (Studio colours z0-z2), amber past 75% and coral past 90%
- * like the Ladder, an optional pace mark (a lit cap where an even burn would be by now), the value on the right.
+ * One of the display's meters: 30 steps drawn as one bar, toned by meterTone, an optional pace mark (where an even
+ * burn would be by now), the value on the right.
  */
 function SegMeter({ label, pct, pace, right, title, onClick }: { label: string; pct?: number; pace?: number; right: React.ReactNode; title: string; onClick?: () => void }) {
   const n = 30;
   const p = Math.max(0, Math.min(100, pct ?? 0));
   const lit = Math.round((p / 100) * n);
   const mark = pace === undefined ? -1 : Math.min(n - 1, Math.round((pace / 100) * n));
-  const tone = pct === undefined ? '' : p >= 90 ? ' hot' : p >= 75 ? ' warm' : '';
+  const tone = meterTone(pct, label === 'context' ? 'context' : 'usage');
   const segs: React.ReactNode[] = [];
   for (let i = 0; i < n; i++) segs.push(<i key={i} className={`${i < lit ? 'on ' : ''}z${Math.min(2, Math.floor((i * 3) / n))}${i === mark ? ' pace' : ''}`} />);
   const body = (
@@ -329,13 +329,13 @@ function StudioDisplay(p: {
         <span className={p.tool ? 'on' : undefined}>tool</span>
         <span className={p.agents > 0 ? 'on v' : undefined}>{p.agents > 0 ? `${p.agents} ${p.agents === 1 ? 'agent' : 'agents'}` : 'agents'}</span>
         <span className={p.retry ? 'on err' : undefined}>retry</span>
-        <span className={p.servers ? 'on' : undefined} title={p.servers ? `${p.servers} dev ${p.servers === 1 ? 'server' : 'servers'} running` : 'No dev server running'}>srv</span>
-        <span className={p.check && { ok: 'on ok', bad: 'on err', running: 'on v' }[p.check]} title={p.checkNote}>chk</span>
+        <span className={p.servers ? 'on' : undefined} title={p.servers ? `${p.servers} dev ${p.servers === 1 ? 'server' : 'servers'} running` : 'No dev server running'}>server</span>
+        <span className={p.check && { ok: 'on ok', bad: 'on err', running: 'on v' }[p.check]} title={p.checkNote}>check</span>
       </div>
       {!p.slim && <div className="sd-meters">
-        <SegMeter label="ctx" pct={p.ctxPct} right={p.ctxPct === undefined ? '-' : `${p.ctxPct}%`} title="Context used" />
-        {five && <SegMeter label="5h" onClick={openUsage} pct={five.pct} pace={paceOf(five.resetsAt, 5 * 3600)} right={when(five.resetsAt) || `${Math.round(five.pct)}%`} title={`5-hour window: ${Math.round(five.pct)}% used${five.resetsAt ? `, resets ${resetsPhrase(five.resetsAt)}` : ''}. The lit cap is where an even pace would be by now.\nOpen Usage`} />}
-        {week && <SegMeter label="wk" onClick={openUsage} pct={week.pct} pace={paceOf(week.resetsAt, 7 * 86400)} right={when(week.resetsAt) || `${Math.round(week.pct)}%`} title={`Weekly window: ${Math.round(week.pct)}% used${week.resetsAt ? `, resets ${resetsPhrase(week.resetsAt)}` : ''}. The lit cap is where an even pace would be by now.\nOpen Usage`} />}
+        <SegMeter label="context" pct={p.ctxPct} right={p.ctxPct === undefined ? '-' : `${p.ctxPct}%`} title="Context used" />
+        {five && <SegMeter label="5 hours" onClick={openUsage} pct={five.pct} pace={paceOf(five.resetsAt, 5 * 3600)} right={[`${Math.round(five.pct)}%`, when(five.resetsAt)].filter(Boolean).join(' · ')} title={`5-hour window: ${Math.round(five.pct)}% used${five.resetsAt ? `, resets ${resetsPhrase(five.resetsAt)}` : ''}. The lit cap is where an even pace would be by now.\nOpen Usage`} />}
+        {week && <SegMeter label="week" onClick={openUsage} pct={week.pct} pace={paceOf(week.resetsAt, 7 * 86400)} right={[`${Math.round(week.pct)}%`, when(week.resetsAt)].filter(Boolean).join(' · ')} title={`Weekly window: ${Math.round(week.pct)}% used${week.resetsAt ? `, resets ${resetsPhrase(week.resetsAt)}` : ''}. The lit cap is where an even pace would be by now.\nOpen Usage`} />}
         <div className="sd-scale" aria-hidden="true"><span /><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span><span /></div>
         {p.tasksAll > 0 && (
           <div className="sd-meter" title={`${p.tasksDone} of ${p.tasksAll} tasks done`}>
@@ -1068,7 +1068,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     git: { lamp: g && (g.changed + g.untracked > 0 || g.behind > 0) ? 'warn' : 'off', read: syncText(g) || (g && g.changed + g.untracked > 0 ? g.changed + g.untracked : undefined) },
     work: { lamp: me?.crashed?.length ? 'error' : agents.length || shells.length || runs.some((r) => r.status === 'running') ? 'working' : edited.length && s.dirty ? 'warn' : ports.length ? 'done' : 'off', read: edited.length + outside.length || undefined },
     scripts: { lamp: checking ? 'working' : last ? (last.ok ? 'done' : 'error') : 'off', read: runnable.length || undefined },
-    limits: { lamp: five === undefined ? 'off' : five >= 90 ? 'waiting' : five >= 75 ? 'warn' : 'off', read: five === undefined ? undefined : `5h ${five}%` },
+    limits: { lamp: ({ '': 'off', ' warm': 'warn', ' hot': 'error' } as const)[meterTone(five)], read: five === undefined ? undefined : `5h ${five}%` },
     files: { read: edited.length || undefined },
     outline: { read: turns.length || undefined },
     coord: { lamp: mates.some((w) => w.status === 'waiting') ? 'waiting' : mates.some((w) => w.status === 'working') ? 'working' : 'off', read: mates.length || undefined },

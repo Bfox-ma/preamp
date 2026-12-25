@@ -1,7 +1,7 @@
 // The Usage screen (docs/systems/accounts-and-limits.md; design Y2 + 6A, 2026-12-09; U1 2026-12-17). Go > Usage. In the rail's look:
 // sections stacked like Details (a side gutter with a lamp and the name), the app's pixel dots for every graph.
 // Now: each account's 5-hour % and week as glowing readouts, the range's cost. Graph: every account's 5-hour % on one
-// axis as groups of dot columns (one column per account per slot, coral past 85%), every session's dotted run under
+// axis as groups of dot columns (one column per account per slot, rose past 90%), every session's dotted run under
 // it in its account's colour with its share. List: each account's rule (its share of the window lit, where it stands
 // now, its reset), then its sessions biggest first: when, tokens, cost, share as lit dots. Hovering a row lights its
 // run; a click opens the session when it is open. Data: usage.ts in main (turns and limit samples, 35 days).
@@ -9,6 +9,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { LaneSummary, UsageRow, UsageWire } from '../../main/index';
 import type { AccountInfo } from '../../main/accounts';
 import { focusSession, useTick } from './instant';
+import { meterTone } from './common';
 import { BackToSessions, Vfd } from './ui';
 import { AccountMark } from './icons';
 import { colorSolid } from '../../core/app';
@@ -32,7 +33,7 @@ export function useUsageSwitch<V extends string>(view: V, setView: (v: V) => voi
 type Range = 'today' | '7d' | '30d';
 const RANGES: [Range, string][] = [['today', 'Today'], ['7d', '7 days'], ['30d', '30 days']];
 const FALLBACK = ['var(--hf-silver)', 'var(--work)', 'var(--done)', '#c9a0ff', '#7fb4e0'];
-const HOT = 'var(--need)';
+const HOT = 'var(--err)';
 const DOT = 3; // a dot's step: 2px dot, 1px gap
 const ROWS = 36; // the graph's height in dots (100%)
 const TOP_RUNS = 3; // sessions per account drawn under the graph
@@ -166,7 +167,7 @@ export function UsageView({ accounts, lanes }: { accounts: AccountInfo[]; lanes:
                     {label(a)}
                   </span>
                   <span className="us-pair">
-                    <span className={`us-fig${(x.now ?? 0) >= 70 ? ' hot' : ''}`}>
+                    <span className={`us-fig${meterTone(x.now)}`}>
                       <i>5 hours</i>
                       <Vfd text={x.now === undefined ? '--' : `${Math.round(x.now)}%`} />
                       <em>{x.reset ? `resets ${hm(x.reset * 1000)}` : ' '}</em>
@@ -192,7 +193,7 @@ export function UsageView({ accounts, lanes }: { accounts: AccountInfo[]; lanes:
                 {accts.map((a) => {
                   const now = u.accounts.find((y) => y.acct === a)?.now;
                   return (
-                    <span key={a} className={now === undefined ? '' : now >= 70 ? 'hot' : 'on'}>
+                    <span key={a} className={now === undefined ? '' : `on${meterTone(now)}`}>
                       {label(a)}
                       {now !== undefined && now >= 70 ? ` ${Math.round(now)}` : ''}
                     </span>
@@ -211,7 +212,7 @@ export function UsageView({ accounts, lanes }: { accounts: AccountInfo[]; lanes:
             <Rack name="Graph" lamp={lanes.some((l) => l.status === 'working') ? 'var(--work)' : undefined}>
               <div className="us-gh">
                 <b>Each account's 5-hour use</b>
-                <span>coral past 85%; under it each account's busiest {TOP_RUNS} sessions (hover a row below to add one)</span>
+                <span>rose past 90%; under it each account's busiest {TOP_RUNS} sessions (hover a row below to add one)</span>
               </div>
               <svg className="us-graph" width={shownSlots * step + 60} height={H + 18 + runH} aria-label="Each account's 5-hour use over time, and when each session ran">
                 {[25, 50, 75, 100].map((p) => (
@@ -230,7 +231,7 @@ export function UsageView({ accounts, lanes }: { accounts: AccountInfo[]; lanes:
                   lv.map((v, k) => {
                     if (v === undefined) return null;
                     const n = Math.max(1, Math.round((v / 100) * ROWS));
-                    const c = v >= 85 ? HOT : colourOf(accts[ai]);
+                    const c = meterTone(v) === ' hot' ? HOT : colourOf(accts[ai]);
                     const x = k * step + ai * (DOT + 1);
                     return (
                       <g key={`${ai}-${k}`} fill={c}>

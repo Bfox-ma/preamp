@@ -1,4 +1,4 @@
-import { leftOf } from './common';
+import { leftOf, meterTone } from './common';
 import { SNIP_ASK_EVENT } from './Snip';
 import { TuningDial, type Pulse } from './TuningDial';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1993,7 +1993,7 @@ export const Composer = React.memo(function Composer({
           </span>
         )}
         {ctxPct > 0 && (
-          <button className="pc-cell pc-ctx" tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
+          <button className={`pc-cell pc-ctx${meterTone(ctxPct, 'context')}`} tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
             <span className="hf-label">Ctx</span>
             <Ladder pct={ctxPct} n={10} />
             <Vfd className="pc-num" text={`${ctxPct}%`} />

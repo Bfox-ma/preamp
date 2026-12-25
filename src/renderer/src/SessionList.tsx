@@ -246,7 +246,7 @@ function CronMark({ crons }: { crons: NonNullable<LaneSummary['crons']> }) {
 /** A session's short name on the strip: its first word, four letters at most (a one-letter word takes the next too). */
 const stripLabel = (name: string) => {
   const w = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return ((w[0]?.length ?? 0) > 1 ? w[0]! : w.slice(0, 2).join('')).slice(0, 4).toUpperCase();
+  return ((w[0]?.length ?? 0) > 1 ? w[0]! : w.slice(0, 2).join('')).slice(0, 4);
 };
 
 /** The expanded rail's mode (right-click the rail): details shows every session's second line; compact (the default)
@@ -1212,7 +1212,7 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, onNext
           <React.Fragment key={g.key || 'none'}>
             {!g.flat && (
               <span className="sw-head" style={g.project?.color ? ({ '--proj': g.project.color } as React.CSSProperties) : undefined}>
-                {g.name.slice(0, 6)}
+                <span className="ellipsis">{g.name}</span>
                 <i />
               </span>
             )}

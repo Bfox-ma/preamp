@@ -444,7 +444,7 @@ export function FileFold({ path, line, onOpen }: { path: string; line: number; o
           <div className="rr-row rr-foot">
             <span className="rr-dim">{path}</span>
             <button className="rr-btn" onClick={onOpen}>
-              OPEN
+              Open
             </button>
           </div>
         )}
