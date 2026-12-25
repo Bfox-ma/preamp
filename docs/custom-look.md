@@ -40,11 +40,12 @@ tool rows use `--cli`, which is `--code-font`.
   A new upstream label joins all that apply.
 - Words the source types in capitals are lowercased by CSS with `--label-case`; MCP opts out with `.acr`. Edited in the source
   instead, because CSS would spoil a name or an acronym: the collapsed Details' codes (`Rails.tsx`), suggestion cards
-  (`Suggest.tsx`), the table rack's buttons (`Rich.tsx`), the collapsed rail's short names (`stripLabel`).
+  (`Suggest.tsx`), the collapsed rail's short names (`stripLabel`).
 - `::first-letter` needs a block box: it does nothing on an inline span or a flex container.
 - Meters are upstream's rows of cells with no gap inside a rounded clip. `Vfd` still draws segments; `custom.css` hides them and
   shows its `aria-label`.
-- A usage meter turns yellow at 70% and rose at 90%, a context meter at 60% and 80%.
+- A usage meter turns yellow at 70% and rose at 90%, a context meter at 60% and 80%. A percent shown without its bar takes the tone
+  itself. `meterFill` is the same for SVG.
 
 ## Rules
 

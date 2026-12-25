@@ -153,6 +153,8 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   `limitPace`; 'runs out' and the time when it would pass 100 first), the week under it, a countdown to the reset
   with its time, and how many sessions run on it; annunciators along the foot for an account near its limit and,
   then, the one with the most room (`npx tsx scripts/perf/probe-limits.ts <outDir>` shoots it).
+  This fork ([ADR 0039](../decisions/0039-calm-chrome.md)) draws the scale without ticks or numbers: a bar for 5 hours over one for
+  the week, a mark per account in its colour. The card's meters are toned by `meterTone`, not in the account colour.
 - Hitting a limit: Claude Code's own message text is the line (`apiErrorEntry()`); with none,
   `apiErrorNote()` / `limitReset()` word it; `armAutoContinue()` schedules
   "Continuing automatically at <time> · Esc to cancel" (`cancelAutoContinue()`, `continueNow()`).
@@ -176,7 +178,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   `<html data-theme="night">` before anything paints. Its colours are variables: the STUDIO VARIABLES block near the end of `styles.css`
   overrides the base values (scales the surface greys down, makes the window opaque so the acrylic no longer shows,
   and sets `--ro-glow` for readouts).
-  Its shapes are in `studio.css`, under `custom.css` on this fork, which rounds and recolours them (every rule scoped to
+  Its shapes are in `studio.css`, under `custom.css` on this fork, which rounds and recolours them (most rules scoped to
   `:root[data-theme="night"]`, loaded after `styles.css`): flush rail and Details columns split by hairlines, 3px
   corners (literal radii in `styles.css` go through `--r<N>` variables that only Studio sets), ruled lists instead
   of wells, your message as a lit left bar, the prompt as a ruled field, flush split
@@ -186,7 +188,8 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   Details drawn as VFD 7-segment digits with their unlit segments showing (`Vfd` in `ui.tsx`). Studio's Details (design R4c) opens with one display window
   (`StudioDisplay` in `Details.tsx`) in place of the meters and counts: VFD readouts for context, tokens and changed;
   annunciators (stream, think, tool, agents, retry, srv, chk) lit for what is happening now; LED meters for context and the plan's
-  5-hour and weekly windows, each with an even-pace mark (a lit cap where an even burn would be by now, from the reset
+  5-hour and weekly windows (on this fork, ADR 0039: plain digits, smooth bars with the percent printed and no 0-100 scale, only the
+  lit annunciators, no gutters), each with an even-pace mark (a lit cap where an even burn would be by now, from the reset
   time) and when it resets; then task progress, and Compact and Clear along the foot. Its units are rack units: the section's name
   (`data-name`) reads down a 24px gutter, with a lamp at the top (tasks working / done, work amber while changed). A click on the gutter folds the section to one flat line, its lamp then its name (design R1, `df-fold` / `df-folded`); folds are part of the rack ([sessions-and-panes](sessions-and-panes.md)), the same for every session. The prompt (design H1) is a recessed display window too: the card and the strip under it share dark glass and
   a hairline rim (the working colour while working), indented past a gutter that reads PROMPT with a lamp; the strip's cells are lit
@@ -256,9 +259,9 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 Go > Usage (`UsageView` in `Usage.tsx`; design Y2 + 6A, 2026-12-09; U1 2026-12-17), with the ranges as keys: Today (5-minute slots), 7 days (hourly)
 and 30 days (6-hourly):
 
-- Now: a display: per account its 5 hours (coral from 70%) and week on the display digits, its reset and cost; the
+- Now: a display: per account its 5 hours (yellow from 70%, rose from 90% on this fork: `meterTone`) and week on the display digits, its reset and cost; the
   range's cost, sessions and accounts, a lamp per account.
-- Graph: every account on one axis, each slot a group of dot columns (one per account) at its 5-hour %; under it each
+- Graph: every account on one axis, each slot a group of dot columns (one per account) at its 5-hour %, on this fork smooth and toned by `meterFill` under a tip in the account's colour; under it each
   account's busiest `TOP_RUNS` (3) sessions' dotted run (a hovered list row joins them; every session made a staircase) (the slots it finished turns in) in its account's colour, with its share.
 - List: each account's rule (its share of the window, where it stands now, its reset, its cost), then its sessions
   biggest first: when, tokens, cost, share as lit dots. Hovering a row lights its run; a click opens the session

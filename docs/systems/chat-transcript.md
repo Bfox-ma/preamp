@@ -38,6 +38,8 @@ document (ADR 0026; "The plate look" below).
 
 ## The plate look (ADR 0026)
 
+On this fork ([ADR 0039](../decisions/0039-calm-chrome.md)) silkscreen labels are sentence case at 12px and nothing reads down a gutter.
+
 The look is one commented block at the end of `src/renderer/src/styles.css` ("chat plate") plus this markup:
 - **Prompt** (`EntryView` user, `.you-turn`): `.you-head` = silkscreen YOU, the send time (`TimeRo`, Turn times on),
   a machined rule; then the prompt in the UI font (500 15px). The `❯` stays in the DOM, hidden. `!` and slash
@@ -492,7 +494,8 @@ more) forgets earlier reads. Replayed transcripts get costs but never re-reads (
 - The Context display (`Context.tsx`, `ContextPanel`): `openContext()` opens it from Details' context readout
   (Studio's CONTEXT figure, the other themes' Context meter), the collapsed Details rail's display or context tile, and
   the prompt's CTX cell; one `ContextHost` in App draws it, beside a readout on the right or above the prompt. It is the Details display's parts: VFD readouts (used, requests
-  until auto-compact at the last ten's pace, waste = unused MCP servers + re-reads), annunciators (MCP UNUSED and
+  until auto-compact at the last ten's pace, waste = unused MCP servers + re-reads; on this fork, ADR 0039, plain digits, smooth bars
+  and columns, no printed scale, and only what is in the context is named), annunciators (MCP UNUSED and
   RE-READ light rose), LED columns of the context per request on a fixed scale whose top is the auto-compact point
   (the biggest steps lit; requests and time until it compacts at the last ten's pace), what went in since the last
   compaction added up per file or command (`CtxSteps.byLabel()`: reads, re-reads, tokens), LED meters per category
