@@ -12,7 +12,7 @@
   use `useTick()` from `instant.ts` for clocks, never a standalone `setInterval`.
 - Keep re-renders local: memoised components get stable props (no inline lambdas or objects), and
   1 s clocks live in small leaf components, never in `Pane` or `Details`.
-- CSS: this fork's look is `custom.css`, loaded last (`docs/custom-look.md`); change looks there. Upstream: every style is global in `src/renderer/src/styles.css`, except the Studio theme's shapes in `studio.css` (all scoped to `:root[data-theme="night"]`). A new literal border-radius of 4px or more goes through `var(--r<N>, <N>px)` so Studio can square it. Prefix new classes by feature
+- CSS: this fork's look is `custom.css`, loaded last (`docs/custom-look.md`); change looks there. Upstream: every style is global in `src/renderer/src/styles.css`, except the Studio theme's shapes in `studio.css` (most scoped to `:root[data-theme="night"]`; newer ones such as `.st-pin-you`, `.acm-tag` and `.goal-tag` are not). A new literal border-radius of 4px or more goes through `var(--r<N>, <N>px)` so Studio can square it. Prefix new classes by feature
   (`agent-`, `cli-`, `fp-`, `cn-`); generic names have broken other screens. Use the colour
   tokens at the top; state colours only for state (ADR 0002).
 - Key layers: dialog / waiting box (`.pcard`), then `Composer`, then the app-wide handler in
