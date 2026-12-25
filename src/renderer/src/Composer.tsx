@@ -1,5 +1,6 @@
-import { leftOf } from './common';
+import { leftOf, meterTone } from './common';
 import { SNIP_ASK_EVENT } from './Snip';
+import { FIXED_LOOK } from './Themes';
 import { TuningDial, type Pulse } from './TuningDial';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1821,7 +1822,7 @@ export const Composer = React.memo(function Composer({
           dropRef.current?.(e.dataTransfer);
         }}
       >
-        <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />
+        {!FIXED_LOOK && <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />}
         {queue?.map((q, i) => (
           <div key={i} className="pc-queue" title="Up in an empty prompt takes every queued message back">
             <Ico n="return" />
@@ -1957,7 +1958,7 @@ export const Composer = React.memo(function Composer({
             {fiveLive && (
               <>
                 <Ladder pct={five!.pct} n={10} />
-                <span className="pc-acct-pct">{Math.round(five!.pct)}%</span>
+                <span className={`pc-acct-pct${meterTone(five!.pct)}`}>{Math.round(five!.pct)}%</span>
                 {five!.resetsAt ? <span className="pc-acct-left">{leftOf(five!.resetsAt)}</span> : null}
               </>
             )}
@@ -1985,7 +1986,7 @@ export const Composer = React.memo(function Composer({
         )}
         <span className="pc-grow" />
         {fiveLive && !account && (
-          <span className="pc-cell pc-five" title={five.resetsAt ? `5-hour limit ${Math.round(five.pct)}%, resets ${new Date(five.resetsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `5-hour limit ${Math.round(five.pct)}%`}>
+          <span className={`pc-cell pc-five${meterTone(five.pct)}`} title={five.resetsAt ? `5-hour limit ${Math.round(five.pct)}%, resets ${new Date(five.resetsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `5-hour limit ${Math.round(five.pct)}%`}>
             <span className="hf-label">5h</span>
             <Ladder pct={five.pct} n={6} />
             <Vfd className="pc-num" text={`${Math.round(five.pct)}%`} />
@@ -1993,7 +1994,7 @@ export const Composer = React.memo(function Composer({
           </span>
         )}
         {ctxPct > 0 && (
-          <button className="pc-cell pc-ctx" tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
+          <button className={`pc-cell pc-ctx${meterTone(ctxPct, 'context')}`} tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
             <span className="hf-label">Ctx</span>
             <Ladder pct={ctxPct} n={10} />
             <Vfd className="pc-num" text={`${ctxPct}%`} />

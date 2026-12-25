@@ -38,6 +38,9 @@ document (ADR 0026; "The plate look" below).
 
 ## The plate look (ADR 0026)
 
+On this fork ([ADR 0039](../decisions/0039-calm-chrome.md)) silkscreen labels are sentence case at 12px and nothing reads down a gutter; the table rack's buttons
+and a file fold's Open keep their capitals until the conversation is restyled.
+
 The look is one commented block at the end of `src/renderer/src/styles.css` ("chat plate") plus this markup:
 - **Prompt** (`EntryView` user, `.you-turn`): `.you-head` = silkscreen YOU, the send time (`TimeRo`, Turn times on),
   a machined rule; then the prompt in the UI font (500 15px). The `❯` stays in the DOM, hidden. `!` and slash
@@ -143,7 +146,7 @@ exactly the earlier look.
 ## Spinner and the line under it (CLI 2.1.325)
 
 - `Working`: `<frame> <Verb>… 12s · ↓ 1.2k tokens · thinking with high effort` (HiFi Round 5, ADR 0023: no
-  brackets; elapsed and tokens are readouts in the secondary ink; frame and verb in the working teal; `Tip` under
+  brackets; elapsed and tokens are readouts in the secondary ink; frame and verb in the working colour; `Tip` under
   it is a silkscreen label). The verb is the
   in-progress task's activeForm (subject fallback; `currentTask()`, `taskVerb()`), else the turn's random
   verb; `Compacting conversation` while `State.compacting`. The arrow is `↑` while `State.streamDir` is
@@ -420,7 +423,7 @@ Patterns in a reply drawn as racks with controls (`Renderers.tsx`, routed from `
 `npx tsx scripts/perf/probe-renderers.ts <outDir>` screenshots it.
 
 What each one recognises is `src/core/renderers.ts` (pure, `tests/renderers.test.ts`). Lamps and lit parts use the
-Studio tokens (`--hf-silver`, `--work`, `--need`, `--done`, `--warn`), so they follow the Display.
+Studio tokens (`--hf-silver`, `--work`, `--need`, `--done`, `--warn`), so they follow the look.
 
 - Decision forms (1A): a fenced ```choices block, one question per line as `Question? | Option | Option`. Claude is
   told to write it in its briefing (`RENDERER_NOTE` in main, part of the frozen briefing of new conversations). Drawn
@@ -439,7 +442,7 @@ Studio tokens (`--hf-silver`, `--work`, `--need`, `--done`, `--warn`), so they f
   commit's stat and patch in a window, `commitDiff`).
 - Pull request strip (6B): `#123` and github.com pull / issue links a reply names, looked up with gh in the session's
   folder (`prsInfo`, kept a minute; off in demo runs) as one Pull requests rack: a lamp by state (open green, merged
-  violet, closed grey, failing checks coral), number, title, state and checks; a row opens it in the browser.
+  violet, closed grey, failing checks rose), number, title, state and checks; a row opens it in the browser.
 - file:line fold-open (7B): Alt+click a `path:line` in a reply to fold the lines around it open right there
   (`FileFold`: coloured as in the file preview, the file's name and line down the gutter, the line marked, Open beside the chat); Ctrl+click still
   opens it.
@@ -467,7 +470,7 @@ Claude is told nothing about them. A block that does not read as its kind stays 
   dark or checked background, its size, Copy SVG.
 - Folder trees: a plain block of three lines or more drawn with ├── └── │ (`parseTree()`). A click on a file opens it
   (the path as drawn, then without the tree's first folder); a dot marks files this session edited (`EditedFiles`).
-- ```mermaid: the diagram (`MermaidRack.tsx`), in the colours of its pane (Display and Chassis), as an `<img>`; mermaid loads with the first one and
+- ```mermaid: the diagram (`MermaidRack.tsx`), in the colours of its pane, as an `<img>`; mermaid loads with the first one and
   runs with `securityLevel: 'strict'`. Diagram or Source, Copy SVG, Open wide (zoom, fit). Text it cannot read stays code
   with a dim note.
 - ```json: a valid object or list over 10 lines and under 200 KB opens as a tree with Tree | Raw in the block's head;
@@ -487,17 +490,18 @@ session in between, is a re-read (`ToolCall.reread`, requests since); a compacti
 more) forgets earlier reads. Replayed transcripts get costs but never re-reads (the file then is unknowable).
 
 - In the chat (`CtxLine` in `Transcript.tsx`): a line under a tool row, or under a folded group naming the file, when
-  one result added 15k or more (amber), or was a re-read of 3k or more (coral: "read again in full; unchanged since
+  one result added 15k or more (yellow), or was a re-read of 3k or more (rose: "read again in full; unchanged since
   N requests ago"). No line otherwise.
 - The Context display (`Context.tsx`, `ContextPanel`): `openContext()` opens it from Details' context readout
   (Studio's CONTEXT figure, the other themes' Context meter), the collapsed Details rail's display or context tile, and
   the prompt's CTX cell; one `ContextHost` in App draws it, beside a readout on the right or above the prompt. It is the Details display's parts: VFD readouts (used, requests
-  until auto-compact at the last ten's pace, waste = unused MCP servers + re-reads), annunciators (MCP UNUSED and
-  RE-READ light coral), LED columns of the context per request on a fixed scale whose top is the auto-compact point
+  until auto-compact at the last ten's pace, waste = unused MCP servers + re-reads; on this fork, ADR 0039, plain digits, smooth bars
+  and columns, no printed scale, and only what is in the context is named), annunciators (MCP UNUSED and
+  RE-READ light rose), LED columns of the context per request on a fixed scale whose top is the auto-compact point
   (the biggest steps lit; requests and time until it compacts at the last ten's pace), what went in since the last
   compaction added up per file or command (`CtxSteps.byLabel()`: reads, re-reads, tokens), LED meters per category
   as a share of what is used, each split: system by its largest tools, MCP per server (one this session never
-  called is coral), memory per file (MEMORY.md, a folder's CLAUDE.md as folder/CLAUDE.md), skills and agents by name, and messages by
+  called is rose), memory per file (MEMORY.md, a folder's CLAUDE.md as folder/CLAUDE.md), skills and agents by name, and messages by
   Claude Code's own split (tool results, Claude, you, images and files, tool calls), and the fixes: turn an unused server off for this session (`mcpAction` disable) and Compact. The breakdown
   is Claude Code's (`getContextUsage` via `Session.contextReport()`, IPC `contextReport`) and only shows while a
   Claude process is up; it never starts one. Demo runs answer with `demoContext()`;

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Ico } from './icons';
 import { useTick } from './Agents';
-import { ago, openChangeIn, openMcpIn } from './common';
+import { ago, meterTone, openChangeIn, openMcpIn } from './common';
 import { fmtDuration } from '../../core/tools';
 import { MenuGroup, MenuItem, MenuPick, RackMenu } from './RackMenu';
 import { taskItems } from './Tasks';
@@ -109,10 +109,10 @@ const Row = ({ k, children, tone, wrap }: { k: string; children: React.ReactNode
 
 const MODE_SHORT: Record<string, string> = { default: 'default', acceptEdits: 'accept edits', plan: 'plan mode', auto: 'auto mode', dontAsk: "don't ask", bypassPermissions: 'bypass permissions' };
 /** The rail's short codes: a value always fits its row. */
-const MODE_CODE: Record<string, string> = { default: 'DEF', acceptEdits: 'EDIT', plan: 'PLAN', auto: 'AUTO', dontAsk: 'DONT', bypassPermissions: 'BYP' };
-const EFFORT_CODE: Record<string, string> = { auto: 'AUTO', low: 'LOW', medium: 'MED', high: 'HIGH', xhigh: 'XHI', max: 'MAX' };
-const MODEL_CODE: [RegExp, string][] = [[/opus/i, 'OPUS'], [/sonnet/i, 'SON'], [/haiku/i, 'HAIKU'], [/fable/i, 'FABLE'], [/gpt|codex/i, 'GPT'], [/gemini/i, 'GEM']];
-const modelCode = (model?: string) => (!model || model === 'default' ? 'DEF' : (MODEL_CODE.find(([re]) => re.test(model))?.[1] ?? model.split(/[-\s]/)[0]!.slice(0, 5).toUpperCase()));
+const MODE_CODE: Record<string, string> = { default: 'Def', acceptEdits: 'Edit', plan: 'Plan', auto: 'Auto', dontAsk: 'Dont', bypassPermissions: 'Byp' };
+const EFFORT_CODE: Record<string, string> = { auto: 'Auto', low: 'Low', medium: 'Med', high: 'High', xhigh: 'Xhi', max: 'Max' };
+const MODEL_CODE: [RegExp, string][] = [[/opus/i, 'Opus'], [/sonnet/i, 'Son'], [/haiku/i, 'Haiku'], [/fable/i, 'Fable'], [/gpt|codex/i, 'GPT'], [/gemini/i, 'Gem']];
+const modelCode = (model?: string) => (!model || model === 'default' ? 'Def' : (MODEL_CODE.find(([re]) => re.test(model))?.[1] ?? model.split(/[-\s]/)[0]!.slice(0, 5)));
 /** The CLI's effort glyphs. */
 const EFFORT_GLYPH: Record<string, string> = { auto: '◌', low: '○', medium: '◐', high: '●', xhigh: '◉', max: '◉' };
 /** Studio's hover cards carry the tile's name down their gutter. */
@@ -132,15 +132,14 @@ export type DetailsRailProps = {
 
 // ---------------------------------------------------------------- Details rail (design S1a, 2026-12-09)
 
-/** A level as a row of dots, lit in proportion, coral past 85%. */
-function DotMeter({ pct }: { pct: number }) {
+/** custom.css widens the rects into one bar. */
+function DotMeter({ pct, scale }: { pct: number; scale?: 'context' }) {
   const n = 14;
   const lit = Math.round((Math.max(0, Math.min(100, pct)) / 100) * n);
-  const c = pct >= 85 ? 'var(--need)' : 'currentColor';
   return (
-    <svg className="dr-meter" width={n * 5 - 2} height={4} aria-hidden="true">
+    <svg className={`dr-meter${meterTone(pct, scale)}`} width={n * 5 - 2} height={4} aria-hidden="true">
       {Array.from({ length: n }, (_, i) => (
-        <rect key={i} x={i * 5} y={1} width={3} height={3} fill={i < lit ? c : 'var(--hf-unlit)'} />
+        <rect key={i} x={i * 5} y={1} width={3} height={3} fill={i < lit ? 'currentColor' : 'var(--hf-unlit)'} />
       ))}
     </svg>
   );
@@ -238,7 +237,7 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
   );
   const tok = kTok(s.totalTokens + (s.busy ? s.turnTokens : 0));
   const hm = (t: number) => new Date(t).toTimeString().slice(0, 5);
-  const word = (x: string, n: number) => x.split(/[-\s]/)[0].slice(0, n).toUpperCase();
+  const word = (x: string, n: number) => x.split(/[-\s]/)[0].slice(0, n);
   /** The units with something to say at this width. */
   const blocks: Partial<Record<DetailsUnit, () => React.ReactNode>> = {
     tasks: () => list.length > 0 && (
@@ -247,7 +246,7 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
           Tasks
           <i />
         </div>
-        {row('todos', 'TSK', `${listDone}/${list.length}`, () => (<>{head('Tasks')}<div className="hv-list">{list.map((t) => <div key={t.id} className="hv-item">{t.subject}</div>)}</div></>), { tone: listDone < list.length ? 'live' : '' })}
+        {row('todos', 'Tasks', `${listDone}/${list.length}`, () => (<>{head('Tasks')}<div className="hv-list">{list.map((t) => <div key={t.id} className="hv-item">{t.subject}</div>)}</div></>), { tone: listDone < list.length ? 'live' : '' })}
       </React.Fragment>
     ),
     git: () => g && (
@@ -256,7 +255,7 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
           Git
           <i />
         </div>
-        {row('git', 'GIT', syncText(g) || (g.changed + g.untracked ? `${g.changed + g.untracked}*` : 'OK'), () => (<>{head('Git')}<div className="hv-grid"><Row k="branch">{g.branch ?? 'detached'}</Row><Row k="sync">{!g.upstream ? 'local' : syncText(g) || 'in sync'}</Row><Row k="tree">{treeWords(g)}</Row>{g.stashes > 0 && <Row k="stashes">{g.stashes}</Row>}{g.commits[0] && <Row k="last" wrap>{g.commits[0].subject}</Row>}</div><div className="hv-foot">Click for Git in Details</div></>), { off: !syncText(g) && !(g.changed + g.untracked), tone: g.behind || g.changed + g.untracked ? 'amber' : '', section: 'git' })}
+        {row('git', 'Git', syncText(g) || (g.changed + g.untracked ? `${g.changed + g.untracked}*` : 'OK'), () => (<>{head('Git')}<div className="hv-grid"><Row k="branch">{g.branch ?? 'detached'}</Row><Row k="sync">{!g.upstream ? 'local' : syncText(g) || 'in sync'}</Row><Row k="tree">{treeWords(g)}</Row>{g.stashes > 0 && <Row k="stashes">{g.stashes}</Row>}{g.commits[0] && <Row k="last" wrap>{g.commits[0].subject}</Row>}</div><div className="hv-foot">Click for Git in Details</div></>), { off: !syncText(g) && !(g.changed + g.untracked), tone: g.behind || g.changed + g.untracked ? 'amber' : '', section: 'git' })}
       </React.Fragment>
     ),
     work: () => (
@@ -265,12 +264,12 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
           Work
           <i />
         </div>
-        {run && row('wf', 'RUN', `${run.agents.filter((a) => a.status === 'done' || a.status === 'error').length}/${run.agents.length}`, () => (<>{head(`Workflow ${run.name}`)}<div className="hv-dim">{run.agents.filter((a) => a.status === 'running').length} agents running</div></>), { tone: 'live', section: 'work' })}
-        {row('agents', 'AGT', agents.length, () => (<>{head('Agents')}{agents.length ? <div className="hv-list">{agents.map((a) => <div key={a.id} className="hv-item"><span className="hv-live" /> <span className="hv-name">{a.description || a.name}</span><span className="hv-dim"> {fmtDuration(Date.now() - a.startedAt)}</span></div>)}</div> : <div className="hv-dim">None running</div>}</>), { off: !agents.length, tone: agents.length ? 'live' : '', section: 'work' })}
-        {row('tasks', 'SHL', tasks.length, () => (<>{head('Background shells')}{tasks.length ? <div className="hv-list">{tasks.map((t) => <div key={t.id} className="hv-item"><span className="hv-live" /> <span className="hv-name">{t.description || t.command}</span></div>)}</div> : <div className="hv-dim">None running</div>}</>), { off: !tasks.length, tone: tasks.length ? 'live' : '', section: 'work' })}
-        {row('branch', 'CHG', edited, () => (<>{head('Repository')}<div className="hv-grid"><Row k="branch">{s.branch || 'none'}</Row><Row k="changes">{edited} {edited === 1 ? 'file' : 'files'} edited here</Row><Row k="tree">{s.dirty ? 'uncommitted changes' : 'clean'}</Row></div>{edited > 0 && <div className="hv-foot">Click for the Changes tab</div>}</>), { off: !edited, tone: edited ? 'amber' : '', section: 'work', run: edited ? () => openChangeIn(s.laneId) : undefined })}
-        {ports.length > 0 && row('ports', 'SRV', ports[0]!.port, () => (<>{head('Dev servers')}<div className="hv-grid">{ports.map((p) => <Row key={p.port} k={`:${p.port}`}>{p.name || 'listening'}</Row>)}</div><div className="hv-foot">Click to open :{ports[0]!.port} in the browser</div></>), { run: () => void window.open(`http://localhost:${ports[0]!.port}`) })}
-        {chk.check.cmd && row('check', 'CHK', { ok: 'PASS', bad: 'FAIL', running: 'RUN', none: '--' }[chk.state ?? 'none'], () => (<>{head('Check')}<div className="hv-grid"><Row k="command">{chk.check.cmd}</Row><Row k="last run">{chk.last ? `${ago(chk.last.at)}, ${(chk.last.ms / 1000).toFixed(1)}s` : 'never'}</Row></div><div className="hv-foot">{chk.checking ? 'Running now' : 'Click to run it'}</div></>), { off: !chk.state, tone: chk.state && { ok: 'ok', bad: 'hot', running: 'live' }[chk.state], run: () => void (!chk.checking && chk.run()) })}
+        {run && row('wf', 'Run', `${run.agents.filter((a) => a.status === 'done' || a.status === 'error').length}/${run.agents.length}`, () => (<>{head(`Workflow ${run.name}`)}<div className="hv-dim">{run.agents.filter((a) => a.status === 'running').length} agents running</div></>), { tone: 'live', section: 'work' })}
+        {row('agents', 'Agents', agents.length, () => (<>{head('Agents')}{agents.length ? <div className="hv-list">{agents.map((a) => <div key={a.id} className="hv-item"><span className="hv-live" /> <span className="hv-name">{a.description || a.name}</span><span className="hv-dim"> {fmtDuration(Date.now() - a.startedAt)}</span></div>)}</div> : <div className="hv-dim">None running</div>}</>), { off: !agents.length, tone: agents.length ? 'live' : '', section: 'work' })}
+        {row('tasks', 'Shells', tasks.length, () => (<>{head('Background shells')}{tasks.length ? <div className="hv-list">{tasks.map((t) => <div key={t.id} className="hv-item"><span className="hv-live" /> <span className="hv-name">{t.description || t.command}</span></div>)}</div> : <div className="hv-dim">None running</div>}</>), { off: !tasks.length, tone: tasks.length ? 'live' : '', section: 'work' })}
+        {row('branch', 'Files', edited, () => (<>{head('Repository')}<div className="hv-grid"><Row k="branch">{s.branch || 'none'}</Row><Row k="changes">{edited} {edited === 1 ? 'file' : 'files'} edited here</Row><Row k="tree">{s.dirty ? 'uncommitted changes' : 'clean'}</Row></div>{edited > 0 && <div className="hv-foot">Click for the Changes tab</div>}</>), { off: !edited, tone: edited ? 'amber' : '', section: 'work', run: edited ? () => openChangeIn(s.laneId) : undefined })}
+        {ports.length > 0 && row('ports', 'Port', ports[0]!.port, () => (<>{head('Dev servers')}<div className="hv-grid">{ports.map((p) => <Row key={p.port} k={`:${p.port}`}>{p.name || 'listening'}</Row>)}</div><div className="hv-foot">Click to open :{ports[0]!.port} in the browser</div></>), { run: () => void window.open(`http://localhost:${ports[0]!.port}`) })}
+        {chk.check.cmd && row('check', 'Check', { ok: 'Pass', bad: 'Fail', running: 'Runs', none: '--' }[chk.state ?? 'none'], () => (<>{head('Check')}<div className="hv-grid"><Row k="command">{chk.check.cmd}</Row><Row k="last run">{chk.last ? `${ago(chk.last.at)}, ${(chk.last.ms / 1000).toFixed(1)}s` : 'never'}</Row></div><div className="hv-foot">{chk.checking ? 'Running now' : 'Click to run it'}</div></>), { off: !chk.state, tone: chk.state && { ok: 'ok', bad: 'hot', running: 'live' }[chk.state], run: () => void (!chk.checking && chk.run()) })}
       </React.Fragment>
     ),
     coord: () => workers.length > 0 && (
@@ -279,7 +278,7 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
           Coord
           <i />
         </div>
-        {row('coord', 'CRD', workers.length, () => (<>{head('Coordinating')}<div className="hv-list">{workers.map((w) => <div key={w.id} className="hv-item"><span className="hv-name">{w.name}</span><span className="hv-dim"> {w.status === 'waiting' ? 'needs you' : w.status}</span></div>)}</div></>), { tone: workers.some((w) => w.status === 'waiting') ? 'hot' : workers.some((w) => w.status === 'working') ? 'live' : '', section: 'coord' })}
+        {row('coord', 'Team', workers.length, () => (<>{head('Coordinating')}<div className="hv-list">{workers.map((w) => <div key={w.id} className="hv-item"><span className="hv-name">{w.name}</span><span className="hv-dim"> {w.status === 'waiting' ? 'needs you' : w.status}</span></div>)}</div></>), { tone: workers.some((w) => w.status === 'waiting') ? 'hot' : workers.some((w) => w.status === 'working') ? 'live' : '', section: 'coord' })}
       </React.Fragment>
     ),
     session: () => (
@@ -288,9 +287,9 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
           Session
           <i />
         </div>
-        {row('model', 'MDL', modelCode(s.model), () => (<>{head('Model')}<div className="hv-grid"><Row k="model">{(s.model || 'default').replace(/^claude-/, '')}</Row><Row k="effort">{effort ?? 'auto'}</Row></div><div className="hv-foot">Alt+P to switch</div></>), { section: 'session' })}
-        {row('effort', 'EFF', EFFORT_CODE[effort ?? 'auto'] ?? word(effort!, 4), () => (<>{head('Effort')}<div className="hv-line">{effort ? `${EFFORT_GLYPH[effort] ?? ''} ${effort}` : 'auto'}</div></>), { section: 'session' })}
-        {row('mode', 'MOD', MODE_CODE[s.mode] ?? word(s.mode, 4), () => (<>{head('Permission mode')}<div className="hv-line">{MODE_SHORT[s.mode] ?? s.mode}</div><div className="hv-foot">Shift+Tab to cycle</div></>), { section: 'session', off: s.mode === 'default' })}
+        {row('model', 'Model', modelCode(s.model), () => (<>{head('Model')}<div className="hv-grid"><Row k="model">{(s.model || 'default').replace(/^claude-/, '')}</Row><Row k="effort">{effort ?? 'auto'}</Row></div><div className="hv-foot">Alt+P to switch</div></>), { section: 'session' })}
+        {row('effort', 'Effort', EFFORT_CODE[effort ?? 'auto'] ?? word(effort!, 4), () => (<>{head('Effort')}<div className="hv-line">{effort ? `${EFFORT_GLYPH[effort] ?? ''} ${effort}` : 'auto'}</div></>), { section: 'session' })}
+        {row('mode', 'Mode', MODE_CODE[s.mode] ?? word(s.mode, 4), () => (<>{head('Permission mode')}<div className="hv-line">{MODE_SHORT[s.mode] ?? s.mode}</div><div className="hv-foot">Shift+Tab to cycle</div></>), { section: 'session', off: s.mode === 'default' })}
       </React.Fragment>
     ),
     project: () => (
@@ -300,7 +299,7 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
           <i />
         </div>
         {row('mcp', 'MCP', s.mcp.length, () => (<>{head('Connectors')}{s.mcp.length ? <div className="hv-grid">{s.mcp.map((m) => <Row key={m.name} k={m.status}>{m.name}</Row>)}</div> : <div className="hv-dim">None</div>}</>), { off: !s.mcp.length, tone: failedMcp ? 'hot' : '', run: () => openMcpIn(s.laneId) })}
-        {row('conv', 'CNV', conversations, () => (<>{head('Conversations')}<div className="hv-dim">{conversations} saved in this folder</div></>), { off: !conversations, section: 'project' })}
+        {row('conv', 'Chats', conversations, () => (<>{head('Conversations')}<div className="hv-dim">{conversations} saved in this folder</div></>), { off: !conversations, section: 'project' })}
       </React.Fragment>
     ),
   };
@@ -332,17 +331,17 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
         >
           <button className="dr-disp" title="What fills the context" onClick={(e) => (ctxPct ? openContext(s.laneId, e.currentTarget) : onExpand())}>
             <span className="dr-r">
-              <i>CTX</i>
-              <b className={ctxPct >= 85 ? 'hot' : ''}>{ctxPct ? `${ctxPct}%` : '-'}</b>
+              <i>Ctx</i>
+              <b className={meterTone(ctxPct, 'context').trim()}>{ctxPct ? `${ctxPct}%` : '-'}</b>
             </span>
-            <DotMeter pct={ctxPct} />
+            <DotMeter pct={ctxPct} scale="context" />
             <span className="dr-r">
-              <i>5H</i>
-              <b className={(five ?? 0) >= 85 ? 'hot' : ''}>{five !== undefined ? `${Math.round(five)}%` : '-'}</b>
+              <i>5h</i>
+              <b className={meterTone(five).trim()}>{five !== undefined ? `${Math.round(five)}%` : '-'}</b>
             </span>
             <DotMeter pct={five ?? 0} />
             <span className="dr-r">
-              <i>TOK</i>
+              <i>Tokens</i>
               <b className="sm">{tok}</b>
             </span>
           </button>
@@ -366,7 +365,7 @@ export function DetailsRail({ s, L, edited, effort, conversations, onExpand }: D
           )}
         >
           <button className="dr-wake" onClick={() => onExpand('session')}>
-            <span>WAKES</span>
+            <span>Wakes</span>
             <b>{hm(cron.next)}</b>
           </button>
         </Hover>
