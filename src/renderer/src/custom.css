@@ -425,31 +425,30 @@
 :root[data-theme="night"] .cs-sw > span { display: inline-block; line-height: 24px; } /* ::first-letter does nothing in a flex box */
 
 :root[data-theme="night"] .hf-u { font-size: 1em; font-weight: inherit; color: inherit; }
-/* .vfd carries its text as aria-label: the digits' drawing goes, the text shows. */
+/* Vfd has no text node: its aria-label is the only copy of the number. */
 :root[data-theme="night"] .vfd { display: inline-block; height: auto; font: 600 1em/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
 :root[data-theme="night"] .vfd > * { display: none; }
 :root[data-theme="night"] .vfd::before { content: attr(aria-label); }
 :root[data-theme="night"] :is(.sd-read, .cx-reads, .acct-rd, .srv-rd, .us-fig, .us-cost, .lc-big) { font-size: 20px; }
 :root[data-theme="night"] .pc-strip .vfd { font-size: 12px; }
 
-/* Upstream's meters are rows of cells: with no gap, inside one rounded clip, they are a bar. */
-:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .sd-track, .dq-segs, .lc-segs, .cx-segs, .rf-seg, .hm-seg, .acct-tr) { gap: 0; height: 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.1); }
+/* Rows of cells upstream: no gap inside one rounded clip makes the bar. */
+:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .sd-track, .dq-segs, .lc-segs, .cx-segs, .rf-seg, .hm-seg, .acct-tr) { gap: 0; height: 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.08); }
 :root[data-theme="night"] :is(.hf-ladder, .sd-segs, .sd-track, .dq-segs, .lc-segs, .cx-segs, .rf-seg, .hm-seg) > i { height: 100%; max-width: none; border-radius: 0; background: none; box-shadow: none; }
 :root[data-theme="night"] :is(.hf-ladder, .dq-segs, .rf-seg) > i { width: 5px; }
-:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .lc-segs) > :is(i.on, i.g), :root[data-theme="night"] .dq-segs > i[class], :root[data-theme="night"] .cx-segs > :is(.z0, .z1, .z2), :root[data-theme="night"] .sd-track > i.d, :root[data-theme="night"] .hm-seg > i.l { background: var(--ink-3); }
+:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .lc-segs) > :is(i.on, i.g), :root[data-theme="night"] .dq-segs > i[class], :root[data-theme="night"] .cx-segs > :is(.z0, .z1, .z2), :root[data-theme="night"] .sd-track > i.d, :root[data-theme="night"] .hm-seg > i.l { background: var(--ink-2); }
 :root[data-theme="night"] :is(.hf-ladder, .sd-segs, .lc-segs).warm > :is(i.on, i.g), :root[data-theme="night"] .dq-segs.warm > i[class], :root[data-theme="night"] .hm-seg > i.w, :root[data-theme="night"] .rf-seg > i.l { background: var(--warn); }
 :root[data-theme="night"] :is(.hf-ladder, .sd-segs, .lc-segs).hot > :is(i.on, i.g), :root[data-theme="night"] .cx-segs > i.hot, :root[data-theme="night"] .dq-segs.hot > i[class], :root[data-theme="night"] .hm-seg > i.c, :root[data-theme="night"] .rf-seg > i.c { background: var(--err); }
 :root[data-theme="night"] .sd-segs > i.pace { background: linear-gradient(var(--ink-0), var(--ink-0)) center / 2px 100% no-repeat; }
-:root[data-theme="night"] .sd-segs > i.on.pace { background: linear-gradient(var(--card), var(--card)) center / 2px 100% no-repeat, var(--ink-3); }
-:root[data-theme="night"] .acct-tr i { background: var(--ink-3); border-radius: 2px; }
+:root[data-theme="night"] .sd-segs > i.on.pace { background: linear-gradient(var(--card), var(--card)) center / 2px 100% no-repeat, var(--ink-2); }
+:root[data-theme="night"] .acct-tr i { background: var(--ink-2); border-radius: 2px; }
 :root[data-theme="night"] .acct-meter.warm .acct-tr i { background: var(--warn); }
 :root[data-theme="night"] .acct-meter.hot .acct-tr i { background: var(--err); }
-:root[data-theme="night"] :is(.acct-meter, .acct-rd, .us-fig, .dr-r b, .pc-ctx .pc-num, .p2-meta > span).warm, :root[data-theme="night"] :is(.acct-ann, .us-ann) span.warm, :root[data-theme="night"] .pc-ctx.warm .pc-num { color: var(--warn); }
-:root[data-theme="night"] .pc-ctx.hot .pc-num { color: var(--err); }
-:root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder > i.on { background: var(--ink-3) !important; } /* upstream paints these in the account colour, with !important */
+:root[data-theme="night"] :is(.acct-meter, .acct-rd, .us-fig, .dr-r b, .p2-meta > span, .pc-acct-pct, .sd-read, .cx-reads > div, .lc-big).warm, :root[data-theme="night"] :is(.acct-ann, .us-ann) span.warm, :root[data-theme="night"] :is(.pc-ctx, .pc-five).warm .pc-num, :root[data-theme="night"] .hm-mtr :is(b, .hm-wk).w { color: var(--warn); }
+:root[data-theme="night"] :is(.pc-acct-pct, .sd-read, .cx-reads > div, .lc-big).hot, :root[data-theme="night"] :is(.pc-ctx, .pc-five).hot .pc-num { color: var(--err); }
+:root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder > i.on { background: var(--ink-2) !important; } /* upstream paints these in the account colour, with !important */
 :root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder.warm > i.on { background: var(--warn) !important; }
 :root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder.hot > i.on { background: var(--err) !important; }
-/* The dot meters are SVG: rects as wide as their step. */
 :root[data-theme="night"] :is(.dr-meter, .rr-dots) { height: 4px; border-radius: 2px; overflow: hidden; }
 :root[data-theme="night"] :is(.dr-meter, .rr-dots) rect { y: 0; width: 5px; height: 4px; }
 :root[data-theme="night"] .dr-meter.warm { color: var(--warn); }
@@ -475,7 +474,6 @@
 :root[data-theme="night"] :is(.sd-ann, .cx-ann, .srv-ann, .acct-ann, .us-ann) > span:is(.err, .hot) { color: var(--err); }
 :root[data-theme="night"] :is(.lc-ann > span, .lc-lbl > span).warn { color: var(--warn); text-shadow: none; }
 
-/* The title bar's limits: a ruler of ticks upstream; here a bar for 5 hours over one for the week, a mark per account. */
 :root[data-theme="night"] :is(.lsc-tick, .lsc-n) { display: none; }
 :root[data-theme="night"] .lsc { height: 28px; }
 :root[data-theme="night"] .lsc-k { line-height: 13px; }
@@ -487,10 +485,11 @@
 :root[data-theme="night"] :is(
   .hf-key, .kbd, .pc-kbd, .df-k, .rl-kbd, .peek-key, .pnx-key, .dlg-kbd, .dlg-cap, .dlg-hint, .st-at-foot kbd, .st-rw-foot kbd, .st-ah-back kbd, .st-ed-pos kbd, .set-nav-foot kbd, .view-back > kbd,
   .sc-picker .sc-num, .sc-picker .sc-key, .cs-key, .rk-key, .tm-help-key, .peek-n, .hm-kb, .sc-kbd
-) { border: 0; background: rgb(255 255 255 / 0.07); box-shadow: none; color: var(--ink-3); font: 500 12px/18px var(--ui-font); padding: 0 6px; }
+) { border: 0; background: rgb(255 255 255 / 0.035); box-shadow: none; color: var(--ink-3); font: 400 12px/18px var(--ui-font); padding: 0 6px; }
 :root[data-theme="night"] :is(.dlg-hint > .hf-key, .mbar-keys > .hf-key) { padding: 0; background: none; }
-:root[data-theme="night"] .dlg .cmenu-row.editing .txt::after { border: 0; background: rgb(255 255 255 / 0.07); color: var(--ink-3); font: 500 12px/18px var(--ui-font); padding: 0 6px; border-radius: var(--r6, 6px); }
+:root[data-theme="night"] .dlg .cmenu-row.editing .txt::after { border: 0; background: rgb(255 255 255 / 0.035); color: var(--ink-3); font: 400 12px/18px var(--ui-font); padding: 0 6px; border-radius: var(--r6, 6px); }
 :root[data-theme="night"] :is(.hf-keybtn, .df-btn, .peek-btn, .dlg-btn):not(.light, .primary, .pri) { border-color: transparent; background: rgb(255 255 255 / 0.07); box-shadow: none; }
+:root[data-theme="night"] :is(.hf-keybtn, .df-btn, .peek-btn, .dlg-btn):not(.light, .primary, .pri):hover:not(:disabled) { background: rgb(255 255 255 / 0.13); color: var(--ink-0); }
 
 /* Upstream runs a surface's name down a 24px gutter with a lamp on top. Gone where the surface names itself anyway. */
 :root[data-theme="night"] :is(
@@ -520,14 +519,23 @@
 :root[data-theme="night"] .set-nav-head { display: block; padding: 10px 16px 10px 12px; }
 
 /* These names are nowhere else on their surface: a heading in place of the gutter. */
-:root[data-theme="night"] .rl-unit { padding: 2px 0; background: none; }
+:root[data-theme="night"] .rl-unit { padding: 4px 0; border-radius: 0; background: none; }
+:root[data-theme="night"] .rl-unit:not(.rl-drop) { box-shadow: none; }
+:root[data-theme="night"] .rl-well > .lane + .lane { border-top-color: transparent; }
+:root[data-theme="night"] :is(.rl-unit:not(.tinted) .rl-uvt, .sw-head) { color: var(--proj, var(--ink-3)); }
 :root[data-theme="night"] .rl-unit > .rl-ugut { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 25px; padding: 0 48px 0 12px; }
 :root[data-theme="night"] .rl-unit > .rl-ugut > .hf-lamp { position: static; }
 :root[data-theme="night"] .rl-unit .rl-uvt { position: static; writing-mode: horizontal-tb; max-width: none; max-height: none; min-width: 0; line-height: 18px; }
-:root[data-theme="night"] .rl-unit .rl-ukey { left: auto; right: 8px; top: 4px; bottom: auto; width: 20px; height: 20px; }
-:root[data-theme="night"] .rl-unit .rl-unotes { position: absolute; right: 32px; top: 6px; line-height: 18px; }
-:root[data-theme="night"] .rl-unit.folded { height: 29px; }
-:root[data-theme="night"] .rl-unit.folded .rl-unote { top: 8px; line-height: 14px; }
+:root[data-theme="night"] .rl-unit .rl-ukey { left: auto; right: 8px; top: 6px; bottom: auto; width: 20px; height: 20px; }
+:root[data-theme="night"] .rl-unit .rl-unotes { position: absolute; right: 32px; top: 8px; line-height: 18px; }
+/* Folded, the status sits beside the fold button, not in it: ::after keeps the whole line clickable. */
+:root[data-theme="night"] .rl-unit.folded { display: flex; align-items: center; height: 33px; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut { position: static; flex: 1 1 0; width: auto; min-width: 0; padding-right: 8px; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut::after { content: ''; position: absolute; inset: 0; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut:hover { background: none; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut:hover::after { background: rgb(var(--tint-rgb) / 0.04); }
+:root[data-theme="night"] .rl-unit.folded .rl-ubody { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 12px; }
+:root[data-theme="night"] .rl-unit.folded :is(.rl-unote, .rl-unotes) { position: static; max-width: none; line-height: 18px; }
 :root[data-theme="night"] .rl-unit .rl-uempty { padding: 4px 12px 8px; }
 :root[data-theme="night"] .rl-well > .lane.rl-row { padding-block: 5px 7px; }
 :root[data-theme="night"] .smenu-panel::before, :root[data-theme="night"] .hv-card[data-gutter]::before { position: static; display: block; writing-mode: horizontal-tb; overflow: hidden; text-overflow: ellipsis; font: 500 12px/18px var(--ui-font); letter-spacing: normal; text-transform: none; color: var(--ink-4); }
@@ -544,8 +552,7 @@
 :root[data-theme="night"] :is(.rk-name, .rr-name) { position: static; writing-mode: horizontal-tb; line-height: 18px; }
 :root[data-theme="night"] .mbar-menu.chip-menu[data-gutter] { padding-left: 0; }
 
-/* The working state is the header's word and the card's edge. */
-:root[data-theme="night"] .pc-dial { display: none; }
+/* Room upstream leaves for the tuning dial, which Composer.tsx does not mount here. */
 :root[data-theme="night"] .dock > :is(.composer.pc-card.pc-work:not(.pc-tiered), .lt-tier) { margin-top: 0; }
 /* Upstream runs the rail's wave across five to seven cells; ADR 0024's mark is two. */
 :root[data-theme="night"] .st-glyph.sw-wave { max-width: 17px; }
@@ -560,9 +567,12 @@
   .btn, .icon-btn, .lane, .strip-item, .strip-btn, .ds-tile, .df-row, .df-btn, .df-x, .df-meter, .df-count, .df-lbl, .smenu-item, .rk-it, .scol-btn, .scus-more, .mbar-title, .mbar-item, .tabs button, .seg button, .needs-btn, .pick, .agent-pick, .chip,
   .hf-keybtn, .peek-btn, .dlg-btn, .rr-btn, .wl-key, .hm-key, .pk-k, .pk-lit, .lt-btn, .pc-cell, .set-nav-item, .sd-foot > button, .df-acts-grid > button, .cmenu-row, .change-row, .tree-row, .sc-row, .jump-latest, .view-back, .lsc
 ) { transition: background-color 0.18s var(--ease-out), color 0.18s var(--ease-out), border-color 0.18s var(--ease-out), scale 0.18s var(--ease-out); }
-:root[data-theme="night"] :is(
-  .btn, .icon-btn, .strip-btn, .df-btn, .df-x, .scol-btn, .tabs button, .seg button, .needs-btn, .chip, .hf-keybtn, .peek-btn, .dlg-btn, .rr-btn, .wl-key, .hm-key, .pk-lit, .lt-btn, .sd-foot > button, .df-acts-grid > button, .jump-latest, .view-back
-):active:not(:disabled, [aria-disabled='true']) { scale: 0.97; }
+/* Reduced motion drops the transition, not the scale: it would jump. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme="night"] :is(
+    .btn, .icon-btn, .strip-btn, .df-btn, .df-x, .scol-btn, .tabs button, .seg button, .needs-btn, .chip, .hf-keybtn, .peek-btn, .dlg-btn, .rr-btn, .wl-key, .hm-key, .pk-lit, .lt-btn, .sd-foot > button, .df-acts-grid > button, .jump-latest, .view-back
+  ):active:not(:disabled, [aria-disabled='true']) { scale: 0.97; }
+}
 
 :root[data-theme="night"] :is(
   .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .peek, .rk-menu, .rf-menu, .rl-fly, .cn-menu, .sc-sheet, .cx-panel, .tour-card, .toast.toast-float, .tx-find, .st-turn-pop, .modal, .modal.wl, .modal.feat, .modal.pal, .modal.set-win
@@ -584,7 +594,13 @@
 :root[data-theme="night"] .pc-strip .pc-cell > :not(.pc-lamp, svg) { line-height: 16px; }
 :root[data-theme="night"] .peek-acct { border-radius: var(--r6, 6px); }
 :root[data-theme="night"] .set-nav-item::after { content: none; }
-:root[data-theme="night"] .acct-row { grid-template-columns: 14px 14px minmax(130px, 1fr) 78px 100px 100px 54px 122px; }
+:root[data-theme="night"] .acct-row { grid-template-columns: 14px 14px minmax(130px, 1fr) 78px 100px 100px 54px 122px; row-gap: 3px; }
+/* The description takes the row under the meters, to the end. */
+:root[data-theme="night"] .acct-row > .acct-id { display: contents; }
+:root[data-theme="night"] .acct-row > * { grid-row: 1; }
+:root[data-theme="night"] .acct-row > :is(.acct-mark, .acct-sq) { grid-row: 1 / 3; }
+:root[data-theme="night"] .acct-id > :first-child { grid-column: 3; grid-row: 1; justify-self: start; }
+:root[data-theme="night"] .acct-id > .who { grid-column: 3 / -1; grid-row: 2; }
 :root[data-theme="night"] :is(.chg-fold, .chg-where, .chg-sum) { font-family: var(--ui-font); }
 /* A turning point is not a state. */
 :root[data-theme="night"] .rc-disp b { color: var(--ink-1); font-size: 16px; font-weight: 600; text-shadow: none; }
@@ -612,3 +628,7 @@
 :root[data-theme="night"] .cx-panel { max-height: calc(100vh - 16px); overflow-y: auto; }
 :root[data-theme="night"] .cx-mtr { padding: 1px 0; }
 :root[data-theme="night"] .pal-label { line-height: 18px; }
+
+:root[data-theme="night"] .sc-sheet .sc-row + .sc-row:not(.sc-sel) { box-shadow: none; }
+:root[data-theme="night"] :is(.sd-k, .lsc-k, .lc-lbl, .cx-mtr:not(.sub, .hot) > .cx-k, .dlg-keys, .dlg-box .dlg-foot, .sc-foot, .sc-picker .sc-foot, .hm-foot, .st-at-foot, .st-rw-foot, .st-ed-pos, .tm-foot, .set-nav-foot, .agent-back.st-ah-back, .foot-keys, .wl-hint) { color: var(--ink-3); }
+:root[data-theme="night"] :is(.cs-sw > span.lit, .cs-keys > button.on, .wd-from button.on, .seg button.on, .rk-seg button[aria-checked='true']) { background: rgb(255 255 255 / 0.13); box-shadow: none; color: var(--ink-0); text-shadow: none; }
