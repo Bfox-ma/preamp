@@ -116,7 +116,7 @@ function LimitCard({ L, shown, cur, at }: { L: LanesWire; shown: LanesWire['acco
               </span>
             </div>
             <div className="lc-band">
-              <div className="lc-big">{f ? <Vfd text={`${Math.round(f.pct)}%`} /> : <span className="lc-dash">-</span>}</div>
+              <div className={`lc-big${meterTone(f?.pct)}`}>{f ? <Vfd text={`${Math.round(f.pct)}%`} /> : <span className="lc-dash">-</span>}</div>
               <div className="lc-meters">
                 <div className="lc-lbl">
                   <span>5 hours</span>
@@ -318,7 +318,7 @@ export function Settings({ L, onClose, tab: first = 'accounts' }: { L: LanesWire
             </button>
           ))}
           <div className="set-nav-foot" aria-hidden="true">
-            <kbd>Ctrl ,</kbd> opens
+            <kbd>Ctrl ,</kbd> opens Settings
           </div>
         </nav>
         <div className="set-page" role="tabpanel" aria-label={page.label}>
@@ -377,7 +377,7 @@ function AccountsReadout({ L }: { L: LanesWire }) {
       </span>
       <span className={`acct-rd${meterTone(busiest?.lim!.pct)}`}>
         <span className="hf-label">most used 5h</span>
-        <Vfd text={busiest ? String(Math.round(busiest.lim!.pct)) : '-'} />
+        <Vfd text={busiest ? `${Math.round(busiest.lim!.pct)}%` : '-'} />
         <span className="acct-rd-sub">{busiest ? [shortAccount(busiest.a.label), resets].filter(Boolean).join(' · ') : 'no limits read yet'}</span>
       </span>
       <span className="acct-rd">

@@ -268,8 +268,7 @@ function paceOf(resetsAt: number | undefined, windowSec: number): number | undef
 const openUsage = () => window.dispatchEvent(new Event(OPEN_USAGE));
 
 /**
- * One of the display's meters: 30 steps drawn as one bar, toned by meterTone, an optional pace mark (where an even
- * burn would be by now), the value on the right.
+ * One of the display's meters: an optional pace mark (where an even burn would be by now), the value on the right.
  */
 function SegMeter({ label, pct, pace, right, title, onClick }: { label: string; pct?: number; pace?: number; right: React.ReactNode; title: string; onClick?: () => void }) {
   const n = 30;
@@ -307,7 +306,7 @@ function StudioDisplay(p: {
   return (
     <div className="sd">
       <div className="sd-reads">
-        <button className="sd-read" title="What fills the context" onClick={(e) => p.onContext(e.currentTarget)} disabled={p.ctxPct === undefined}>
+        <button className={`sd-read${meterTone(p.ctxPct, 'context')}`} title="What fills the context" onClick={(e) => p.onContext(e.currentTarget)} disabled={p.ctxPct === undefined}>
           <span className="sd-k">context</span>
           {p.ctxPct === undefined ? <span className="sd-dash">-</span> : <Vfd text={`${p.ctxPct}%`} />}
           <span className="sd-sub">{p.ctxNote}</span>

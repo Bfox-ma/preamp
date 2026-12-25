@@ -420,7 +420,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
           {acct.pct !== undefined && (
             <>
               <Ladder pct={acct.pct} n={10} />
-              <span className="pc-acct-pct">{Math.round(acct.pct)}%</span>
+              <span className={`pc-acct-pct${meterTone(acct.pct)}`}>{Math.round(acct.pct)}%</span>
             </>
           )}
         </div>

@@ -69,7 +69,7 @@ export function Sigil({ seed, size = 14, color = 'var(--ink-2)', title }: { seed
 // key and lamp are CSS classes (.hf-label, .hf-rule, .hf-key / .hf-keybtn, .hf-lamp); these two need markup.
 
 /**
- * A usage limit's meter: n steps that custom.css draws as one smooth bar (ADR 0039), toned by meterTone. Lengths: 16
+ * A usage limit's meter (ADR 0039: custom.css closes the segments into one bar). Lengths: 16
  * title bar / preview card, 12 Details tiles, 10 prompt-card context, 8 hint row.
  */
 export const Ladder = React.memo(function Ladder({ pct, n }: { pct?: number; n: number }) {

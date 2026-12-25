@@ -4,7 +4,7 @@
 // you (asks, questions, finished sessions) is the title bar's and Ctrl+J's job, not this card's. Dots page through
 // several; x hides one until it changes.
 import { ghMismatch } from './GitHub';
-import { NEAR_LIMIT, repoOf } from './common';
+import { meterFill, NEAR_LIMIT, repoOf } from './common';
 import React, { useState } from 'react';
 import type { LaneSummary, LanesWire, WireState } from '../../main/index';
 import { useTick } from './instant';
@@ -42,7 +42,7 @@ function cardsFor(s: WireState, L: LanesWire, all: LaneSummary[]): Card[] {
           </div>
           <Countdown to={lim.resetsAt * 1000} />
           <div className="sg-s">until it resets · {other.label} has room</div>
-          <Dots pct={lim.pct} n={20} color={lim.pct >= 95 ? 'var(--need)' : 'var(--warn)'} />
+          <Dots pct={lim.pct} n={20} color={meterFill(lim.pct, 'var(--warn)')} />
         </>
       ),
       acts: [{ label: `Switch to ${other.label}`, run: () => window.quill.setLaneAccount(s.laneId, other.id) }],

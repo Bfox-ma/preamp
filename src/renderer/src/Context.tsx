@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ContextReport } from '../../core/session';
+import { meterTone } from './common';
 import { Vfd } from './ui';
 
 const k = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
@@ -191,7 +192,7 @@ export function ContextPanel({ laneId, at, onClose }: { laneId: string; at: DOMR
       ) : (
         <>
           <div className="cx-reads">
-            <div>
+            <div className={meterTone(pct, 'context').trim()}>
               <span className="cx-k">used</span>
               <Vfd text={`${pct}%`} />
               <span className="cx-sub">

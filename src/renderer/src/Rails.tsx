@@ -132,7 +132,7 @@ export type DetailsRailProps = {
 
 // ---------------------------------------------------------------- Details rail (design S1a, 2026-12-09)
 
-/** A level as 14 steps, drawn as one bar and toned by its scale. */
+/** custom.css widens the rects into one bar. */
 function DotMeter({ pct, scale }: { pct: number; scale?: 'context' }) {
   const n = 14;
   const lit = Math.round((Math.max(0, Math.min(100, pct)) / 100) * n);
