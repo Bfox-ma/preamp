@@ -139,7 +139,8 @@ reset to the tag `before-prompt-card`.
   `ChipSelect`, only with more than one account), AGENTS (click moves into the agents list, as Down), then on the
   right 5H (this account's 5-hour window: ladder, %, time left) and CTX (10-segment `Ladder` + %; click opens the Context display above it, `openContext()`; typing `/context` still prints the CLI's grid) and attach (a file picker; files go through `addFiles`) and snip (Ctrl+Shift+X, `SNIP_ASK_EVENT`). With an account cell the 5-hour
   window lives there (ladder, %, time left) and there is no 5H cell of its own.
-  This fork (ADR 0039): the labels are sentence case, the ladder is a smooth bar, and the 5-hour and context percents turn yellow,
+  This fork (ADR 0039): the labels are sentence case, a ladder where Studio draws one is a smooth bar (with one account, and for
+  context, only the percent shows), and the 5-hour and context percents turn yellow,
   then rose, by `meterTone`; in a narrow pane that percent is the only sign left.
   All of them keep the keyboard in the prompt (`tabIndex -1`, mousedown prevented): every one has a key.
 - **Later** (prompt design L1, `LaterTier` in `Later.tsx`): prompts saved in this session without sending.

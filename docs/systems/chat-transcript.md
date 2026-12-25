@@ -38,7 +38,8 @@ document (ADR 0026; "The plate look" below).
 
 ## The plate look (ADR 0026)
 
-On this fork ([ADR 0039](../decisions/0039-calm-chrome.md)) silkscreen labels are sentence case at 12px and nothing reads down a gutter.
+On this fork ([ADR 0039](../decisions/0039-calm-chrome.md)) silkscreen labels are sentence case at 12px and nothing reads down a gutter; the table rack's buttons
+and a file fold's Open keep their capitals until the conversation is restyled.
 
 The look is one commented block at the end of `src/renderer/src/styles.css` ("chat plate") plus this markup:
 - **Prompt** (`EntryView` user, `.you-turn`): `.you-head` = silkscreen YOU, the send time (`TimeRo`, Turn times on),

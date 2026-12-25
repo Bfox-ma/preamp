@@ -600,6 +600,7 @@
 :root[data-theme="night"] .acct-row > * { grid-row: 1; }
 :root[data-theme="night"] .acct-row > :is(.acct-mark, .acct-sq) { grid-row: 1 / 3; }
 :root[data-theme="night"] .acct-id > :first-child { grid-column: 3; grid-row: 1; justify-self: start; }
+:root[data-theme="night"] .acct-id > .name-edit { justify-self: stretch; min-width: 0; }
 :root[data-theme="night"] .acct-id > .who { grid-column: 3 / -1; grid-row: 2; }
 :root[data-theme="night"] :is(.chg-fold, .chg-where, .chg-sum) { font-family: var(--ui-font); }
 /* A turning point is not a state. */
