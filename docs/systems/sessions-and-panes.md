@@ -70,9 +70,9 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   ratios are remembered per machine (`PANE_SPLIT_KEY`, `quill.paneSplit`).
 - Drag a session from the rail, the strip or a tab (`sessionDrag()`) onto the windows (`paneDrop()`, `dropAt()` in `App`). Over a lone
   window: left half 'Open as a tab', right half 'Split right', bottom strip 'Split below'. Split: over a window's own quadrant
-  'Open as a tab' ('Move here as a tab' from another window), and its bottom band (`SWAP_FROM`) is 'Swap places': the two
+  'Open as a tab' ('Move here as a tab' from another window), and the band across the bottom of the whole window (`SWAP_FROM`) is 'Swap places' for one from another window: the two
   windows trade quadrants, tabs and all. An empty quadrant splits the window spanning it ('Add below / right of <name>', or 'Move ...').
-  No zone over the window it is in. The last tab dragged out takes its window with it. Tabs cannot be reordered in a strip.
+  No zone over the window it is in, nor for a drag that did not start in the app or whose session has closed (`canDrop()`). The last tab dragged out takes its window with it. Tabs cannot be reordered in a strip.
 - Ctrl+\ folds every window's tabs into one window with the focused session in view (`changeLayout()`), and brings the same layout back
   (`unfold()`: without tabs closed meanwhile, tabs opened meanwhile in the window that had the focus). With nothing to bring back it splits: a session in no window first, else a tab moves out.
   Alt+Left / Right / Up / Down move to the window on that side
@@ -83,8 +83,9 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   sessions in no window (needs you, then working, then the rail's order), then tabs from the fullest window.
 - Header on this fork, one 40px line: the tabs and + (`WindowTabs`), at least 28px of empty header (`.pnx-pad`, never a control), the state word, clock and step
   with folder · branch (`.pnx-info`: what does not fit is not shown), Chat / Changes / Terminal, the Ctrl key, split, close window. A tab is its swatch, a mark while it works, needs you or has stopped
-  (`markKind()`), and its name; under 88px wide only the swatch (or two letters) in a ring of the state's colour. The tab in view keeps its width longest. A click shows a tab, a double-click on the one in view renames, a middle click or
-  Delete takes it out; Left / Right move the keyboard along the strip, Enter shows. + lists New session and the sessions not in this window. The views are icons under 700px, 900px with several tabs; under 300px split and close window go (Ctrl+\, or take the tabs out). Tabs that do not fit scroll, with a fade at the edge. The strip reads
+  (`markKind()`), and its name; under 88px wide only the swatch (or two letters) in a ring of the state's colour, with a dot when it needs you.
+  The tab in view keeps about 12 characters until the others are squares, then trades its mark for the ring, and is never without letters. A click shows a tab, a double-click on the one in view renames, a middle click or
+  Delete takes it out; Left / Right move the keyboard along the strip, Enter shows. + lists New session, sessions in no window (Open), those in another (Move here), then Split and Close window. After a tab, window or menu goes, `focusTab()` puts the keyboard in the prompt or box of the tab in view, else on that tab. The views are icons under 700px, 900px with several tabs; under 400px the split and close buttons go (they are in +). Tabs that do not fit scroll, with a fade at the edge. The strip reads
   `WindowTabsCtx`, not `Pane`'s props, so a push for another session does not re-render the pane. The next three entries are upstream's header; its states, clock and step rules still hold.
 - Pane header, two rows on the left (2026-12-22): the name over folder · branch, so the state, clock and step (`PaneNow`)
   keep their room; the step gives way first, the title next. No port chips: the tabs carry lamps (`TabLamp`): Terminal amber while a command runs
@@ -108,7 +109,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   keyboard has the brighter inner line), a coral ring on one that needs you without it. The inactive pane stays live; only its prompt card and hint row dim, its placeholder
   reads `click or Ctrl+N to type here`, and a waiting box there is dimmed and capped in height with `❯ click or
   Ctrl+N to answer here` under it (a click focuses the pane and the box takes keys).
-  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a light 1px ring, and a waiting box keeps the capped height and the hint.
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a lavender ring (ADR 0043), and a waiting box keeps the capped height and the hint.
 - Small panes (container `pnx` under 760px): the step goes from the header, the status line keeps
   its first line and the prompt card sheds hints (composer-and-keys, Prompt card); under 680px the Ctrl key goes, under 600px the clock, under 560px the state word.
 - Ctrl+1-9 and Ctrl+Tab follow the rail's displayed order (`railOrder()`: grouped by project, see below); Ctrl+J walks every blocker in that order (in
@@ -369,9 +370,9 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/main/ports.ts`: `writePids()`, `scanPorts()`
 - `src/main/conflicts.ts`: `conflictsOf()`
 - `src/main/trust.ts`: `scanTrust()`, `checkTrust()`, `trustNoteFor()`
-- `src/core/panes.ts`: `Panes`, `MAX_PANES`, `settle()`, `follow()`, `beside()`, `pair()`, `changeLayout()`, `unfold()`, `closeWindow()`, `focusAfterClose()`, `paneDrop()`, `packSlots()`, `slotCells()`, `quadArea()`
+- `src/core/panes.ts`: `Panes`, `MAX_PANES`, `settle()`, `follow()`, `beside()`, `pair()`, `changeLayout()`, `unfold()`, `closeWindow()`, `focusAfterClose()`, `paneDrop()`, `canDrop()`, `SWAP_FROM`, `packSlots()`, `slotCells()`, `quadArea()`
 - `src/renderer/src/WindowTabs.tsx`: `WindowTabs`, `WindowTabsCtx`
-- `src/renderer/src/App.tsx`: `App`, `STRIP_BELOW`, `SWAP_FROM`, `PANE_SPLIT_KEY`, `RAIL_KEY`
+- `src/renderer/src/App.tsx`: `App`, `STRIP_BELOW`, `PANE_SPLIT_KEY`, `RAIL_KEY`
 - `src/renderer/src/Pane.tsx`: `Pane`, `PaneLamp`, `PaneNow`, `useSteady()`, `clock()`, `TabLamp`
 - `src/renderer/src/DetailsUnits.tsx`: `useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`
 - `src/main/ipc-git.ts`: laneGitInfo, laneGitAction, laneScripts
@@ -387,6 +388,8 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 ## Traps
 - Demo and snapshot runs must never call `save()` or `writePids()` for real; both return early
   on `DEMO` / `SNAPSHOT`.
+- A hidden tab's pane stays mounted: a window-level listener or a portal menu inside a pane checks its session's id, `active` or `TickPause`,
+  or it acts for a session you cannot see.
 - Action handlers use `byId`, never `focused()` (ADR 0006).
 - Port scanning uses netstat because `Get-NetTCPConnection` is far too slow here.
 

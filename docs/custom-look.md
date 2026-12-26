@@ -63,7 +63,9 @@ tool rows use `--cli`, which is `--code-font`.
 
 - `.wt-*` is the strip of sessions; upstream's `.pnx-head .tabs` is Chat / Changes / Terminal.
 - A tab has a `width`, not a flex-basis: it is a size container (`wt`), so its content counts for nothing in the strip's own width.
+- The tab in view has a `min-width` that counts the others (`--n`) as squares: they collapse first. Fill, ring and dot each mean one thing (ADR 0043).
 - Shrink is 8 for a tab, 1 for the one in view. They must add up to 1 or more, or the strip overflows instead of shrinking.
+- `.pnx-swap`'s height is the rest of `SWAP_FROM` (`src/core/panes.ts`): change both.
 - `.pnx-pad` keeps 28px of the header free of tabs and buttons at every width. `.pnx-info` wraps what does not fit out of sight: DOM order is the priority.
 - Nothing in the header may appear or change width when a window gets the focus: a second click would land on it.
 
