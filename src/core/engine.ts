@@ -46,6 +46,8 @@ export interface Engine {
   readonly cwd: string;
   /** Everything the UI shows; the engine mutates it and calls its subscribers. */
   state: State;
+  /** Bumped by every reset(): two conversations without an id yet are told apart by it. */
+  readonly resets: number;
   subscribe(fn: () => void): () => void;
 
   // ---- conversation

@@ -15,6 +15,7 @@ mkdirSync(pdir, { recursive: true });
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const { Session } = await import('../src/core/session');
+const { sameConversation } = await import('../src/core/title');
 const { TitleTail } = await import('../src/core/titletail');
 const uuid = (n: number) => `0b5c1e8a-1d3e-4f2a-9c7b-${String(n).padStart(12, '0')}`;
 const file = (id: string) => join(pdir, `${id}.jsonl`);
@@ -150,5 +151,26 @@ test('a resume replaces the inherited title once bound, and a restart hands it b
   assert.equal(s.state.inheritedTitle, 'Demo | Saved');
   await s.load(id, 0, undefined, Promise.reject(new Error('unreadable'))).catch(() => {});
   assert.equal(s.state.inheritedTitle, 'Demo | Saved', 'failed: kept');
+  s.dispose();
+});
+
+test('a /clear between two conversations without an id is another conversation', () => {
+  const s = new Session(cwd);
+  const same = sameConversation(s);
+  assert.equal(same(), true);
+  s.reset();
+  assert.equal(s.state.sessionId, undefined);
+  assert.equal(same(), false);
+  s.dispose();
+});
+
+test('an inherited title is stored tidied; a blank one does not replace it', async () => {
+  const s = await loaded(uuid(11));
+  s.state.title = ' Demo |\n  First ';
+  init(s, uuid(12));
+  assert.equal(s.state.inheritedTitle, 'Demo | First');
+  s.state.title = ' \n';
+  init(s, uuid(13));
+  assert.equal(s.state.inheritedTitle, 'Demo | First');
   s.dispose();
 });

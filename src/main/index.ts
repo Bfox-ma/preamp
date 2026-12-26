@@ -195,6 +195,8 @@ export type Lane = {
   /** Generated title (refineName) or one the app gave; name and customTitle() win over it. */
   autoName?: string;
   titling?: boolean;
+  /** Engine.resets when last saved. */
+  resets: number;
   /** How many transcript entries you had seen when you last looked at this lane. */
   seen?: number;
   recap?: Recap;
@@ -1014,6 +1016,10 @@ function onLaneChange(l: Lane) {
     l.heldId = s.sessionId;
   }
   l.heldOwn = !s.follow;
+  if (l.session.resets !== l.resets) {
+    l.resets = l.session.resets;
+    save(); // a /clear, typed or from a menu: a restart must not bring the old conversation or its title back
+  }
   if (s.pending?.id !== l.pendingId) {
     l.pendingId = s.pending?.id;
     l.waitingSince = s.pending ? Date.now() : undefined;
@@ -1254,6 +1260,7 @@ export function addLane(
     unseen: false,
     lastStatus: 'idle',
     wasBusy: false,
+    resets: session.resets,
     unsub: () => {},
     ports: [],
     trust: [],

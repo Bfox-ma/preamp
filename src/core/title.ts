@@ -1,8 +1,17 @@
 import { cleanPrompt } from './lines.js';
 
+export const tidyTitle = (t?: string): string | undefined => t?.replace(/\s+/g, ' ').trim() || undefined;
+
 /** state.title is yours or your hook's on Claude only; other engines generate theirs. inherited: from the conversation this one continues. */
 export const customTitleFor = (engine: string | undefined, stateTitle?: string, inherited?: string): string | undefined =>
-  (engine ? undefined : stateTitle?.replace(/\s+/g, ' ').trim()) || inherited || undefined;
+  (engine ? undefined : tidyTitle(stateTitle)) ?? inherited;
+
+/** Whether the engine is still in the conversation it was in at the call. */
+export function sameConversation(s: { readonly resets: number; state: { sessionId?: string } }): () => boolean {
+  const { resets } = s;
+  const { sessionId } = s.state; // not the state object: Codex and Antigravity replace it on every emit
+  return () => s.resets === resets && s.state.sessionId === sessionId;
+}
 
 /** A generated name, or undefined once wanted() fails: checked on a fresh title read, before asking and again before use. */
 export async function askName(read: () => Promise<void>, wanted: () => boolean, ask: () => Promise<string>): Promise<string | undefined> {

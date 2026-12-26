@@ -967,7 +967,9 @@ export class AcpEngine implements Engine {
     }
   }
 
+  resets = 0;
   reset() {
+    this.resets++;
     this.interrupt();
     this.clearPrompts();
     this.auto.cancel(true);

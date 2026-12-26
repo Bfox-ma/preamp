@@ -1,7 +1,7 @@
 /** Project tools for agents (projectTool), map purposes, claims, session records and refined names (docs/systems/projects.md). */
 import { requestEnv } from './secrets';
 import { repoRootOf, DEMO, folderKey, type Lane, laneName, lanes, noClaude, customTitle, projectsDir, push, save, SNAPSHOT, storedTitle, win } from './index';
-import { askName } from '../core/title';
+import { askName, sameConversation } from '../core/title';
 import { claudeExecutable, cleanPrompt, type Entry, Session, transcriptFile } from '../core/session';
 import { freshMap, type MapData, mapSlice, recall } from './projecttools';
 import type { ProjectAsk, ToolReply } from '../core/walkthrough';
@@ -345,9 +345,8 @@ export async function refineName(l: Lane) {
   if (l.name || l.autoName || l.titling || customTitle(l) || storedTitle(l) || users.length < 1 || noClaude()) return;
   l.titling = true;
   // A /clear or another conversation loaded during an await: this one's title must not name it.
-  // By id: Codex and Antigravity replace the state object on every emit.
-  const sid = l.session.state.sessionId;
-  const wanted = () => !l.name && !customTitle(l) && lanes.includes(l) && l.session.state.sessionId === sid;
+  const same = sameConversation(l.session);
+  const wanted = () => !l.name && !customTitle(l) && lanes.includes(l) && same();
   const asks = users.slice(0, 3).map((e) => ('text' in e ? e.text : '').slice(0, 400));
   const lastReply = [...l.session.state.entries].reverse().find((e) => e.kind === 'assistant');
   const prompt =

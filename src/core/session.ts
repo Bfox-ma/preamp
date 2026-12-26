@@ -18,6 +18,7 @@ import { thoughtPreview } from './turns.js';
 import { SYNTHETIC, noteTag, COMPACT_MARK, cleanPrompt, notTyped, queuedPrompt, type TaskNotice, noticeText, queueOp, dropQueued, shownQueue, noticeOf, INTERRUPT_MARK, REJECTED, AUTO_DENIED, RULE_DENIED, type Verdict, verdictOf, TASK_TOOLS, NOTICE_MS, INTERRUPTED_NOTE, INTERRUPTED, pathsIn, quote } from './lines.js';
 import { BASH_TAG, SHELL_CONTEXT_CAP, ANSI, capText, shellEnv, killTree } from './shell.js';
 import { slicer, transcriptExtras, agentLogsOf, AGENT_QUIET_MS, metaFinished, mtimeOf, ownDir, transcriptFile, locateTranscript, readLines, peerEntry, sysEntry, attachEntry, recallEntry, LIVE_TAIL_MS, LIVE_TAIL_IDLE_MS, liveAttachLine, attachIndex, type LiveTail, type Usage, type Block } from './transcript.js';
+import { tidyTitle } from './title.js';
 import { TitleTail } from './titletail.js';
 import { IDLE_MS, WAIT_MS, FOLLOW_POLL_MS, NO_ASK, ALWAYS_ASK, EDIT_TOOLS, type FollowSig, sigOf, FOLLOW_NOTE, SAFE_CUT, type Follower } from './follow.js';
 import { limitReset, apiErrorNote, apiErrorEntry, AUTO_CONTINUE_HORIZON, endNote } from './limits.js';
@@ -135,6 +136,9 @@ export class Session implements Engine {
   private readonly titles: TitleTail;
   /** Bumped by reset(): a load that yielded and finds it changed was overtaken (a /clear, another conversation). */
   private loadGen = 0;
+  get resets() {
+    return this.loadGen;
+  }
   /** Feeds user messages into the long-lived Claude process. */
   private inbox?: { push: (m: SDKUserMessage) => void; close: () => void };
   /** Resolves the promise send() returned when its turn ends. */
@@ -1037,7 +1041,7 @@ export class Session implements Engine {
   private bindId(id: string | undefined, readTo = 0) {
     if (this.state.sessionId === id) return;
     this.state.sessionId = id;
-    this.state.inheritedTitle = this.state.title ?? this.state.inheritedTitle;
+    this.state.inheritedTitle = tidyTitle(this.state.title) ?? this.state.inheritedTitle;
     this.state.title = undefined;
     if (id) this.titles.bind(id, readTo);
     else this.titles.unbind();
