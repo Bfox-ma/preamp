@@ -173,19 +173,19 @@ add-dir, thinking, hooks, copy (`DIALOG_VIEWS` in Pane.tsx).
 
 ## Compact: the wrap-up (ADR 0049)
 
-The Compact keys (`CompactKey`, Details, the palette) do not send `/compact`. They call the `wrapup` IPC, which runs the session's `Wrapup` (`src/core/wrapup.ts`):
+The Compact keys (`CompactKey`, Details, the palette) do not send `/compact`. They call the `wrapup` IPC, which runs the session's `Wrapup` (`src/core/wrapup.ts`), or sends the bare `/compact` where the session's turn ends are watched (`completionWatched()` in `src/main/index.ts`):
 
 1. `press()` looks at the session again (`allowed`) and sends `HANDOFF` with `Engine.send`'s `turn` option. Busy, or a box waiting: the engine queues it.
-2. The engine's `OwnTurn` keeps it apart in the queue (`takeQueued()`, `Session.drain()`) and reports that turn alone: `turnStarted`, `turnEnded` with ok, stopped or failed, or `turnDropped` when it never became one.
-3. `reduceWrapup()` answers a note that ended well with `compactCommand()`, sent the same way, ahead of the queue. For it, ok means that the engine saw the conversation compacted (Claude's `compact_boundary`, Codex's `contextCompaction` item, agy's end of its `/compact`).
-4. `stopTurn()` calls `Wrapup.stop()` before `interrupt()`. `/clear`, closing and an account change call `reset()`.
+2. The engine's `OwnTurn` keeps it apart in the queue (`takeQueued()`, `Session.drain()`) and reports that turn alone: `turnStarted`, `turnEnded` with ok, stopped or failed, `turnDropped` when it never became one, `reset` when its conversation is gone.
+3. `reduceWrapup()` answers a note that ended well with `compactCommand()`, sent the same way, ahead of the queue. For it, ok means that the engine saw the conversation compacted (Claude's `compact_boundary`, Codex's `contextCompaction` item, a smaller `usage_update` from agy).
+4. `stopTurn()` calls `Wrapup.stop()` before `interrupt()`; the queued row's Cancel calls `cancel()` (`wrapupCancel` IPC). A rewind, `/clear`, a load and `dispose()` reach it through `OwnTurn.forget()`: a new path that drops a conversation must call that, or Compact stays off.
 
 What Stop does to a running compaction: Claude Code and Codex end it, and the conversation stays as it was (both seen in a real run). Antigravity gets `session/cancel`, as for its own `/compact` (tests only).
 
 `HANDOFF` in plan mode is sent without the ask for a plan, and raises no plan box. Tests: `tests/wrapup.test.ts` (the reducer), `tests/wrapup-engines.test.ts` (the three engines against stand-ins). Real check: `npx tsx scripts/check-wrapup.ts claude|codex`.
 
 ## Key symbols
-- `src/core/wrapup.ts`: `HANDOFF`, `KEEP`, `CODEX_COMPACT_PROMPT`, `compactCommand()`, `reduceWrapup()`, `statusLine()`, `endNote()`, `Wrapup`
+- `src/core/wrapup.ts`: `HANDOFF`, `KEEP`, `compactCommand()`, `reduceWrapup()`, `statusLine()`, `endNote()`, `Wrapup`, `WrapupWire`
 - `src/core/ownturn.ts`: `OwnTurn`, `TurnEvent`
 - `src/renderer/src/Commands.tsx`: `LOCAL`, `TERMINAL_ONLY`, `mergeCommands()`, `sourceOf()`, `matchCommands()`, `slashRows()`, `recentCommands()`, `noteCommand()`, `pinnedCommands()`, `togglePin()`, `findCommand()`, `SlashMenu`, `runLocalCommand()`, `parseCommand()`, `CommandCtx`, `DialogReq`, `ModelPicker`, `resumeCommand()`, `effectiveEffort()`
 - `src/renderer/src/Dialogs.tsx`: `SettingsDialog`, `HelpDialog`, `ShortcutsGrid`, `PermissionsDialog`, `AddDirDialog`, `ContextGridView`, `McpDialog`, `TasksDialog`, `ResumePane`, `MemoryDialog`, `EffortDialog`, `ExportDialog`, `CopyPicker`, `ThinkingDialog`, `HooksDialog`, `HOOK_EVENTS`, `cfgKind()`, `CFG_COMPARE`, `amItems()`, `hookWhere()`

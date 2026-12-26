@@ -17,7 +17,7 @@ everything a Preamp session needs:
 | permission boxes | server requests: item/commandExecution/requestApproval, item/fileChange/requestApproval, item/permissions/requestApproval, item/tool/requestUserInput (questions), mcpServer/elicitation/request |
 | modes | approval policy (untrusted, on-request, never, granular) and sandbox (read-only, workspace-write, full access) |
 | resume, fork, rewind | thread/list, thread/read, thread/resume, thread/fork, thread/revert |
-| /compact, context | thread/compact/start, thread/tokenUsage/updated (a total, no per-category breakdown); `config.compact_prompt` has no effect with an OpenAI login (ADR 0049) |
+| /compact, context | thread/compact/start, thread/tokenUsage/updated (a total, no per-category breakdown); no `config.compact_prompt` is sent: with an OpenAI login it has no effect (ADR 0049) |
 | models, effort | model/list; effort per turn |
 | limits | account/rateLimits/read and account/rateLimits/updated: windows with used %, length and reset (the ChatGPT plan's 5-hour and weekly) |
 | the app's own tools (recall, code map, dev_server, pin_card) | dynamic tools: the client declares them, Codex calls back with item/tool/call |
