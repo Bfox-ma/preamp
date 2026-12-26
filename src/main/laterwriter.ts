@@ -6,9 +6,9 @@ import { writeFile } from 'node:fs/promises';
 const pause = (ms: number) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
- * A small state file written off the main thread: debounced (delay ms after the last change), atomically (temp file,
- * then rename), one write at a time. flush() writes what is pending synchronously (on quit). A rename is refused while a
- * reader has the file open: then a plain write, which a crash can cut short, or with whole: true another try later.
+ * delay: ms after the last change. One write at a time, by temp file and rename. flush(): what is pending, synchronously
+ * (on quit). A rename is refused while a reader has the file open: then a plain write, which a crash can cut short, or
+ * with whole: true another try later.
  */
 export function laterWriter(file: () => string, body: () => string, delay: number, { whole = false } = {}) {
   let timer: NodeJS.Timeout | undefined;

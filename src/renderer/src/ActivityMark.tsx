@@ -10,9 +10,8 @@ export type RailKind = 'working' | 'background' | 'compacting' | 'waiting' | 'li
 const TIDE_MS = 2400;
 
 /**
- * One wavelength is the box's width, so a whole wave shows whatever the phase; the drawing is two of them and moves by
- * one (custom.css, am-tide). h less the stroke is the wave's full height. k: how far a cubic's handles overshoot the
- * crest of a half sine.
+ * One wavelength is the box's width, so a whole wave shows at any phase; two are drawn and am-tide (custom.css) moves by
+ * one. k: how far a cubic's handles overshoot the crest of a half sine.
  */
 function tide(w: number, h: number, stroke: number) {
   const half = w / 2;

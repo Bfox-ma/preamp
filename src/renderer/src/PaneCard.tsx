@@ -15,7 +15,6 @@ import { askAnswers, bgLive, DiffLines } from './SessionRail';
 
 type Kind = 'working' | 'needs' | 'done' | 'idle' | 'error';
 const WORD: Record<Kind, string> = { working: 'Working', needs: 'Needs you', done: 'Finished', idle: 'Idle', error: 'Error' };
-/** Agents a card lists by name. */
 const AGENTS = 2;
 /** Its own clock, so the card does not re-render each second. */
 function Since({ kind, me }: { kind: Kind; me: LaneSummary }) {

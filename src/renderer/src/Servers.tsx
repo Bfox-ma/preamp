@@ -12,7 +12,7 @@ const SHOW_SERVERS = 'quill:servers-show';
 let shown = false;
 export const serversShown = () => shown;
 
-/** App's center switch for the Servers screen, like the Queue's: More > Servers and Go > Servers toggle it. */
+/** More > Servers and Go > Servers toggle it. */
 export function useServersSwitch<V extends string>(view: V, setView: (v: V) => void) {
   const live = useRef({ view, setView });
   live.current = { view, setView };

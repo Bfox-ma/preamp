@@ -1,11 +1,10 @@
 type Listed = { name: string; description?: string; builtin?: boolean; plugin?: string };
 
 /**
- * Where a listed command comes from. SlashCommand only marks built-ins, but Claude Code's
- * formatDescriptionWithSource() appends the rest to the description: ' (user)', ' (project)',
- * ' (project, gitignored)', ' (managed)', ' (plugin)' or '(Plugin name) ...', ' (dynamic workflow)'. MCP prompts
- * are named mcp__server__prompt; plugin commands plugin:name; bundled skills carry no suffix. The Codex engine
- * writes ' (skill)' itself; Antigravity does not say which of its commands are skills.
+ * SlashCommand marks only built-ins; Claude Code's formatDescriptionWithSource() puts the rest in the description:
+ * ' (user)', ' (project)', ' (project, gitignored)', ' (managed)', ' (plugin)' or '(Plugin name) ...', ' (dynamic workflow)'.
+ * MCP prompts are mcp__server__prompt, plugin commands plugin:name; bundled skills have no mark. The Codex engine
+ * writes ' (skill)' itself; Antigravity's say nothing.
  */
 export function sourceOf(c: Listed, engine?: 'codex' | 'antigravity'): { source: string; blurb: string } {
   const name = c.name.replace(/^\//, '');

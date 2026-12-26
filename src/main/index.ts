@@ -1117,7 +1117,7 @@ function askText(p: State['pending']): string {
   return `Wants to use ${mcpName(p.tool)}`;
 }
 
-/** Toasts only while the app isn't focused (inside it, the rail's button does the job). Sound and
+/** Toasts only while the app isn't focused (inside it, the sidebar's rows and the tabs say it). Sound and
  *  taskbar flash only for what blocks you: needs you and errors; finished is silent. */
 function alert(l: Lane, status: LaneStatus) {
   if (!win || win.isFocused()) return;

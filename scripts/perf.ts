@@ -354,7 +354,7 @@ const GROUPS: Record<Group, (c0: Partial<Ctx>) => Promise<void>> = {
     }
   },
 
-  /** 4. Each menu, from the list the rail's Menu key opens: pointerdown until it shows; Esc until it is gone. */
+  /** 4. Each menu, from the list the sidebar's More key opens: pointerdown until it shows; Esc until it is gone. */
   async menus(c0) {
     await withApp('menus', c0, async (c) => {
       const titles = await c.page.eval<string[]>(`[...document.querySelectorAll('.mbar-title')].map((b) => b.textContent.trim())`);

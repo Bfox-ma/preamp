@@ -54,7 +54,6 @@ await run('quiet', async (d, app) => {
   await d.type('go');
   check('1 click held 90 ms, then type at once', (await d.value(LONG)) === 'go', await d.value(LONG));
 
-  // 2. Keys.
   await d.key('alt+ArrowUp');
   await d.type('a');
   check('2 Alt+Up, then type', (await d.value(ATLAS)) === 'a' && (await d.active()) === ATLAS, await d.active());
@@ -69,7 +68,6 @@ await run('quiet', async (d, app) => {
   check('2 Ctrl+Tab, then type', now !== before && (await d.value(now))?.endsWith('t') === true, { now, value: await d.value(now) });
   check('2 a new tab from Ctrl+Tab keeps the four windows', Object.keys(await d.boxes()).length === 4);
 
-  // 3. A draft, its caret and its mark.
   await d.key(`ctrl+${await d.nth(NOTES)}`);
   for (let i = 0; i < 2; i++) await d.key('ArrowLeft');
   await d.key(`ctrl+${await d.nth(ATLAS)}`);
@@ -113,7 +111,6 @@ await run('quiet', async (d, app) => {
   const drift = await d.js<number[]>(`(() => { const out = []; for (let e = document.activeElement; e; e = e.parentElement) if (e.scrollTop) out.push(e.className + ' ' + e.scrollTop); return out; })()`);
   check('5 typing while it rises leaves nothing scrolled', drift.length === 0 && (await d.value(LONG)).endsWith('quick'), drift);
 
-  // 4. The click that focuses still does its thing.
   await d.key(`ctrl+${await d.nth(ATLAS)}`);
   await d.js(`(() => { const el = ${d.P(LONG)}.querySelector('.transcript.tx-rows'); el.scrollTop = el.scrollHeight; return 1; })()`);
   await sleep(300);
@@ -152,7 +149,6 @@ await run('quiet', async (d, app) => {
   got = await answers(app);
   check('6 and by keyboard: Alt+Left, 1', got.length === 2, got.length);
 
-  // 10. Tab.
   await d.key(`ctrl+${await d.nth(NOTES)}`);
   await sleep(250);
   const seen: string[] = [];
@@ -165,7 +161,6 @@ await run('quiet', async (d, app) => {
   }
   check('10 Tab, 90 times: never in a hidden prompt or pane', bad === 0, `${new Set(seen).size} stops`);
 
-  // From the sidebar.
   await d.key(`ctrl+${await d.nth(LONG)}`);
   await d.click((await d.at(`[...document.querySelectorAll('.sb-tile')].find((r) => r.getAttribute('aria-label').includes(${JSON.stringify(NOTES)}))`))!);
   await sleep(300);
@@ -201,7 +196,6 @@ await run('quiet', async (d, app) => {
   await sleep(200);
   const mine = await d.boxes();
   const stored = await d.js<string>(`localStorage.getItem('quill.paneSplit')`);
-  // 7. The header.
   for (const [name, w, h] of [[REACH, 0.66, 0.68], [ATLAS, 0.66, 0.68], [NOTES, 0.66, 0.68], [LONG, 0.66, 0.68]] as const) {
     await d.click(await d.inside(name, '.pnx-pad'), 2, 30);
     await sleep(500);
@@ -226,7 +220,6 @@ await run('quiet', async (d, app) => {
   await d.key('alt+1');
   await sleep(200);
 
-  // The other ways in and out.
   await d.key('ctrl+shift+m');
   await sleep(400);
   check('Ctrl+Shift+M: on', (await large()) === NOTES);
@@ -253,7 +246,6 @@ await run('quiet', async (d, app) => {
   await sleep(500);
   check('double-click on a card: it becomes the large one, and stays', (await large()) === LONG);
 
-  // 9. Answers on a card.
   const at0 = (await answers(app)).length;
   await d.click(await d.inside(REACH, '.pcd-btn', 'Allow once'), 1, 60);
   await sleep(200);
@@ -289,7 +281,6 @@ await run('quiet', async (d, app) => {
   // [2] and [3]: just before and just after the turn. Between frames the step is as large as the machine is slow.
   check('turned round in mid-flight: from where it was, and back to the start', flip[2]! > flip.at(-1)! + 5 && Math.abs(flip[3]! - flip[2]!) < 40 && flip.at(-1) === Math.round((await d.boxes())[LONG]![2]!), flip.slice(0, 14).join(' '));
 
-  // A tab that comes and goes.
   await d.key(`ctrl+${await d.nth(LONG)}`);
   await sleep(300);
   const watch = (sel: string) => d.js(`(() => { window.__w = []; const t0 = performance.now(); const go = () => { const e = document.querySelector('.pane.active ${sel}'); window.__w.push(e ? Math.round(e.getBoundingClientRect().width) : -1); if (performance.now() - t0 < 450) requestAnimationFrame(go); }; requestAnimationFrame(go); return 1; })()`);
@@ -314,7 +305,6 @@ await run('quiet', async (d, app) => {
     check(`the + menu: ${want ? 'on' : 'off'}, and the caret is in the prompt`, (await large()) === want && (await d.focusIn(LONG)));
   }
 
-  // Layout changes.
   await d.key(`ctrl+${await d.nth(NOTES)}`);
   await d.key('ctrl+shift+m');
   await sleep(400);
@@ -322,7 +312,6 @@ await run('quiet', async (d, app) => {
   await sleep(500);
   check('closing the large window ends focus mode', !(await large()) && Object.keys(await d.boxes()).length === 3, Object.keys(await d.boxes()));
 
-  // Ctrl+backtick there and back.
   const view = () => d.js<string>(`document.querySelector('.pane.active .tabs [aria-selected="true"]').dataset.tab`);
   await d.key('ctrl+`');
   await sleep(300);
@@ -331,7 +320,6 @@ await run('quiet', async (d, app) => {
   await sleep(300);
   check('Ctrl+backtick: Terminal, and back to Chat', v1 === 'terminal' && (await view()) === 'chat', [v1, await view()]);
 
-  // 12. Reduced motion.
   await app.page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const running = (act: string) => d.js<number>(`await (async () => { ${act}; let n = 0; for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); n = Math.max(n, document.getAnimations().filter((a) => a.playState === 'running').length); } return n; })()`);
   const press = (k: string, code: string, shift = false) => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, code: ${JSON.stringify(code)}, ctrlKey: true, shiftKey: ${shift}, bubbles: true, cancelable: true }))`;
@@ -381,7 +369,6 @@ await run('quiet', async (d, app) => {
   const end = `(() => { const el = ${d.P(REACH)}.querySelector('.transcript.tx-rows'); el.scrollTop = el.scrollHeight; return 1; })()`;
   const option = (text: string) => d.inside(REACH, '.pcard .cmenu-row', text);
 
-  // --- the box in the window
   await bash(11, 'npm test');
   await d.js(end);
   await sleep(80);
@@ -490,7 +477,6 @@ await run('quiet', async (d, app) => {
   await sleep(100);
   check('4 a fresh click approves the ticked ones', (await n()) === was + 2, (await n()) - was);
 
-  // --- keys
   await bash(41, 'npm run lint');
   await d.key(`ctrl+${await d.nth(ATLAS)}`);
   await d.key('alt+ArrowLeft');
@@ -505,7 +491,6 @@ await run('quiet', async (d, app) => {
   await sleep(100);
   check('A6 a pressed one: an answer', (await n()) === was + 1);
 
-  // --- the card
   await d.key(`ctrl+${await d.nth(ATLAS)}`);
   await sleep(300);
   await bash(51, 'npm test -- card');
@@ -612,7 +597,6 @@ await run('quiet', async (d, app) => {
 
 await run('quiet', async (d, app) => {
   const foc = () => d.js<string>(`(() => { const a = document.activeElement; return (a.closest('.xterm') ? 'terminal' : a.closest('.rc-files') ? 'files' : a.matches('.tabs button') ? 'tab ' + a.dataset.tab : a.matches('.composer textarea') ? 'prompt' : a.tagName) + ' in ' + (${NAME})(a.closest('.pane')); })()`);
-  // B9.
   await d.key(`ctrl+${await d.nth(NOTES)}`);
   await d.type('wait');
   await d.key(`ctrl+${await d.nth(ATLAS)}`);
@@ -642,7 +626,6 @@ await run('quiet', async (d, app) => {
   await d.js(`(() => { const t = document.activeElement; t.setSelectionRange(4, 6); document.execCommand('delete'); return 1; })()`);
   await d.key(`ctrl+${await d.nth(ATLAS)}`);
   await sleep(300);
-  // B8.
   const at: Record<string, string> = {};
   await d.key('alt+2');
   await sleep(500);
@@ -710,7 +693,6 @@ await run('quiet', async (d, app) => {
   await sleep(700);
   check('C11 six toggles at once, scrolled up: where it was', (await d.js<number>('window.__on')) === 3 && Math.abs((await top()) - t0) <= 2, [t0, await top(), await d.js('window.__on')]);
 
-  // A session dragged from the sidebar onto a card.
   await d.key('ctrl+shift+m');
   await sleep(500);
   await d.page.send('Input.setInterceptDrags', { enabled: true });

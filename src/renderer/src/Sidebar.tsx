@@ -808,7 +808,6 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
 type FootProps = {
   L: LanesWire;
   onAccounts: () => void;
-  /** Windows on screen. */
   windows: number;
   onWindows: (n: number) => void;
 };

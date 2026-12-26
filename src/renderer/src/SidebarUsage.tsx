@@ -10,9 +10,8 @@ import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { motion, subscribeMoves, TickPause, useTick } from './instant';
 
 /**
- * A card beside the sidebar or under a window's meters. Esc, a press outside it and its anchor, the keyboard leaving it,
- * a hidden pane and a change of `until` close it; the anchor's own press is left to its click, which toggles.
- * `within`: what the anchor stands in; the windows moving, or its width changing, closes the card too.
+ * Closed by Esc, a press outside it, the keyboard leaving it, a hidden pane or a change of `until`; a press on the anchor
+ * is left to its click, which toggles. `within`: what the anchor stands in; the windows moving, or its width, closes it too.
  */
 export function SidePopover({ anchor, place, label, until, within, onClose, className = '', children }: {
   anchor: HTMLElement;

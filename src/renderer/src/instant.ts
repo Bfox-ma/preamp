@@ -136,7 +136,6 @@ export function useSteady<T>(v: T, ms = 1000): T {
   return shown;
 }
 
-// ---- answers: a permission box and a summary card say yes only to a press that was made on what it answers.
 /** An ask is answerable once it, and the windows, have stood still for this long. */
 const ANSWER_MS = 450;
 let moves = 0;
@@ -146,9 +145,8 @@ export const stampMove = () => (moves++, moveSubs.forEach((f) => f()));
 export const subscribeMoves = (fn: () => void) => (moveSubs.add(fn), () => void moveSubs.delete(fn));
 export type AnswerGuard = { armed: boolean; ready: () => boolean; may: (e: React.MouseEvent) => boolean };
 /**
- * what: names everything the answer would cover (request id, every id of a batch and the ticked ones, the page of a
- * question); a change arms it anew, one back to what was armed before too. may(): the press began while armed for this very `what`, and is no second click of a double-click: a
- * press held from before, or let go on another request, answers nothing.
+ * what: all the answer would cover (request id, a batch's ids and ticks, a question's page); any change arms it anew.
+ * may(): the press began while armed for this very `what`, and is no second click of a double-click.
  */
 export function useAnswerGuard(what: string, on = true): AnswerGuard {
   const now = `${on}#${what}#${useSyncExternalStore(subscribeMoves, () => moves)}`;

@@ -172,9 +172,8 @@ export function resultText(entries: readonly ({ kind: string; text?: string } | 
 /** As main cuts LaneAsk.body (askOf). */
 export const ASK_BODY_MAX = 600;
 /**
- * Whether a card that draws `ask` shows all that a yes would allow; else it only leads to the full box. An MCP tool's
- * line has three of its arguments, a notebook edit none of its text, a fetch not what it asks of the page. Lookups that
- * only read here pass on their line.
+ * Whether a card that draws `ask` shows all a yes would allow; else it only leads to the box. Never for an MCP tool (its
+ * line has three arguments), a notebook edit (no text) or a fetch (not its prompt). Lookups that only read pass.
  */
 export function showsAll(tool: string, input: Record<string, unknown>, ask: { body?: string; hunks?: readonly unknown[]; cut: number }): boolean {
   switch (tool) {

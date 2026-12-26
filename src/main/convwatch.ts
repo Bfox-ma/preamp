@@ -10,9 +10,8 @@ export const matters = (type: string, name: string | null): boolean =>
   !name || ARCHIVE.test(name) || (type === 'rename' && (TRANSCRIPT.test(name) || !/[\\/]/.test(name)));
 
 /**
- * Calls changed 300 ms after an event and at most every 2 s, so a steady stream neither holds it off nor runs it all
- * the time; the last event always has a call after it. A root that is not there yet, or is another folder by the same
- * name since, is looked for every `retry` ms.
+ * changed: `settle` ms after an event, at most every `gap` ms, always once after the last one; a steady stream does not
+ * hold it off. A root that is not there yet, or was replaced, is looked for every `retry` ms.
  */
 export function watchConversations(root: string, changed: () => void, { settle = 300, gap = 2_000, retry = 15_000 } = {}) {
   let watcher: FSWatcher | undefined;

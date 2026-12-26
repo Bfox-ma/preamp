@@ -173,7 +173,7 @@ async function pingUsage(id: string): Promise<State['limits'] | undefined> {
   }
   return Object.keys(out).length ? out : undefined;
 }
-/** The rail head's Sync: the default login by the usage endpoint, every saved account by pingUsage(). */
+/** The usage card's Sync: the default login by the usage endpoint, every saved account by pingUsage(). */
 async function syncUsage() {
   await Promise.all([
     ...listAccounts().accounts.map(async (a) => {

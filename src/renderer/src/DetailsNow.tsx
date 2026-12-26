@@ -427,7 +427,6 @@ export function NowBlock({ s, me, data, needs, suggest, server, onServer, usage 
   s: WireState;
   me?: LaneSummary;
   data: NowData;
-  /** Undefined when nothing waits. */
   needs?: React.ReactNode;
   suggest: React.ReactNode;
   server?: string;
