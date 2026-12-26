@@ -8,6 +8,7 @@ import type { ProjectScript } from '../core/scripts';
 import type { HttpAsk } from '../core/renderers';
 import type { HttpReply } from '../main/httpask';
 import type { RailMode, UserProject } from '../main/userprojects';
+import type { PastReply, ReopenReply } from '../core/pastlist';
 import type { ChangeStat, OutsideChange, DirEntry, EntriesPatch, FileDiff, FileView, LanesWire, RevertRequest, RevertResult, SaveResult, RecentProject, ResumeScope, SessionInfo, SessionSummary, PermBehavior, PermRules, PermSource, StatusInfo, UsageStats, HookRow, PlanInfo, PreviewRow, OutputStyleRow, AutoModeInfo, AutoOp, MemoryToggles, ModelSuccessor, WinAction, WinInfo } from '../main/index';
 import type { ServersOverview, LaneCheck, RecordWire, UsageWire, CommitInfo, PrInfo } from '../main/index';
 import type { LimitPace } from '../main/usage';
@@ -172,8 +173,10 @@ export interface Invoke {
   rewindChat: (laneId: string, entryId: number) => Promise<string | undefined>;
   forkLane: (laneId: string, entryId: number) => Promise<{ laneId: string; text: string } | undefined>;
   listSessions: (laneId?: string, scope?: ResumeScope) => Promise<SessionSummary[]>;
-  /** Every saved conversation on this PC, for the sidebar, newest first. others: Codex's and Antigravity's too (each starts its agent, so they are asked for after the first paint). defaultFolder belongs to no project. */
-  pastConversations: (others: boolean) => Promise<{ list: SessionSummary[]; defaultFolder: string }>;
+  /** Every saved conversation, for the sidebar. others: Codex's and Antigravity's too (each starts its agent, so they are asked for after the first paint). defaultFolder belongs to no project; rev: `pastChanged`. */
+  pastConversations: (others: boolean) => Promise<PastReply<SessionSummary>>;
+  /** One of those as a new session, asked for from laneId: on the conversation's own agent, on that session's account when it is one of that agent's. */
+  reopenConversation: (laneId: string, conversationId: string) => Promise<ReopenReply>;
   archiveSession: (laneId: string, sessionId: string, archived: boolean, dir?: string) => Promise<boolean>;
   renameSession: (laneId: string, sessionId: string, title: string, dir?: string) => Promise<boolean>;
   sessionPreview: (laneId: string, sessionId: string, dir?: string) => Promise<{ rows: PreviewRow[]; count: number } | null>;
@@ -334,6 +337,8 @@ export interface Push {
   entries: [p: EntriesPatch];
   /** Every session's summary, for the rail. */
   lanes: [l: LanesWire];
+  /** The saved conversations changed: rev goes up each time. closedLane: because this session closed. */
+  pastChanged: [rev: number, closedLane?: string];
   /** A short status-bar line (e.g. a server started). */
   notice: [text: string];
   /** A session's record changed (by conversation id): the Changes tab re-reads it. */
@@ -372,6 +377,7 @@ export interface Events {
   onLanes: (cb: (l: LanesWire) => void) => () => void;
   onNotice: (cb: (text: string) => void) => () => void;
   onRecord: (cb: (sessionId: string) => void) => () => void;
+  onPastChanged: (cb: (rev: number, closedLane?: string) => void) => () => void;
   onGhLogin: (cb: (data: string) => void, done: (r: GhLoginDone) => void) => () => void;
   onSetupToken: (cb: (data: string) => void, done: (r: SetupTokenDone) => void) => () => void;
   onTermData: (cb: (laneId: string, data: string) => void) => () => void;

@@ -145,8 +145,8 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   conversation is not read again in full. A new briefing is made only for a new conversation.
 - `SidebarUsage` is the sidebar's foot ([ADR 0046](../decisions/0046-sidebar-recents-and-projects.md)): a line per AI that has an account (Claude, Codex, Antigravity), with the highest 5-hour and week reading of its
   accounts, toned by `meterTone`. No reading, or a window that has reset (`liveWindow()`): a dash. Collapsed, the AI's mark with a bar for 5 hours over one for the week.
-- A click on any of them opens the card (`UsageCard`, in `SidePopover`: Esc, a press outside, another session or the keyboard leaving closes it): every account (`limitAccounts()`) with both windows as a bar, a percent and
-  its reset ('3:40p' within a day, else the weekday), the time left, how many sessions run on it, the focused session's in bold. The 5-hour bar runs faintly on to where this pace lands by the reset
+- A click on any of them opens the card (`UsageCard`, in `SidePopover`: Esc, a press outside, another session or the keyboard leaving closes it): a line for every account (`limitAccounts()`) with both windows as a bar, a percent and
+  its reset ('3:40p' within a day, else the weekday), the focused session's in bold. Details adds the time left, how many sessions run on it and its pace: the 5-hour bar runs faintly on to where this pace lands by the reset
   (`limitPace()` in `src/main/usage.ts`: the rise over the last hour of samples in this window, IPC `limitPace`), in words 'pace 62%', or 'runs out' and when. Below, an account near its limit and the one with the most room.
   Sync and Accounts (Settings) are in its head (`npx tsx scripts/perf/probe-limits.ts <outDir>` shoots it).
 - Hitting a limit: Claude Code's own message text is the line (`apiErrorEntry()`); with none,

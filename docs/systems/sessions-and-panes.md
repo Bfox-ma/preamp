@@ -127,29 +127,35 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 
 [ADR 0046](../decisions/0046-sidebar-recents-and-projects.md). `Rail` is the open form (256px by default, `--rail-w`), `RailStrip` the collapsed one (56px), `StripPeek` the open form over the windows; code says rail where the UI says sidebar.
 
-- What it lists comes from one pure model, `sidebarModel()` in `src/core/recents.ts`: `open`, `closed` (the last four, more with "N earlier"), each project's `history`, `loose` (no
+- What it lists comes from one pure model, `sidebarModel()` in `src/core/recents.ts`: `open`, `closed` (the last four, fewer in a short window (`closedRoom()`), more with "N earlier"), each project's `history`, `loose` (no
   project). A conversation is in exactly one of them. `useSidebarModel()` in `past.ts` feeds it.
 - Order: `openOrder()`. Main's `lanes` array turned round: the last opened is on top, pinned ones first (Session menu, Pin to top / Unpin, `lanePin`), a worker under the session that
-  started it. Nothing moves on a state change. The strip, Ctrl+1-9, Ctrl+Tab and Ctrl+J use the same order (`displayOrder` in `App`). While Ctrl is held, Ctrl+Tab walks the order it started with (`tabRing`).
-- Closed conversations: the `pastConversations` channel (`ipc-servers.ts`): Claude Code's first, then with Codex's threads and Antigravity's conversations, whose lists start
-  those agents (kept ten minutes unless one of theirs closed). Read when a session opens, closes or gets a conversation, and when the window comes back after a minute.
-- Names of closed ones: `named()` in `closednames.ts` puts the app's rename or generated name over the transcript's, in `pickName()`'s order; `closeLane()` records them.
-- A click on a closed one is `reopen()`: `openSessionIn`, the same call as the start screen's Resume, so it is a new tab of the window with the focus. `reopenMoves()` lifts its row into Recents
-  at once, with the activity mark, until the session is on the wire. While it loads, `LaneSummary.sessionId` already names the conversation, so it is not listed twice. A folder that is gone says so.
-- Row (`SessionRow`): its lead (`Lead`: emoji, tab colour, quiet dot), its name, its state (`StateMark` of `railKind()`), and under it the ask (`askLine()`) while it needs you. Double-click or F2 renames, a middle click or Delete
+  started it, a step in. Nothing moves on a state change. The strip, Ctrl+1-9, Ctrl+Tab and Ctrl+J use the same order (`displayOrder` in `App`). While Ctrl is held, Ctrl+Tab walks the order it started with (`tabRing`).
+- Closed conversations: `PastList` (`src/core/pastlist.ts`, no DOM; `past.ts` binds it) asks the `pastConversations` channel (`ipc-servers.ts`): Claude Code's first, then with Codex's threads and
+  Antigravity's conversations, whose lists start those agents. It asks again when main says so and never on a clock: `pastChanged()` pushes a revision on a close, a rename and an archive, and when a
+  transcript appears or goes on disk (`watchConversations()`), so what the CLI deletes goes too. An answer to an older question is dropped.
+- Which are the last closed: `lastHad()`, the later of its last turn and when its session closed. The window dates a close itself, so the row is on top in the same frame.
+- Closed records: `src/core/closed.ts` (rules) and `closednames.ts` (disk): the app's rename and generated name and the close time of the last 500. `named()` puts the names over the transcript's, in `pickName()`'s
+  order. Checked entry by entry when read, merged with the file at every write (another window may have written), and pruned of deleted transcripts, but not when it knows none of the transcripts there are: that is another `CLAUDE_CONFIG_DIR`.
+- A click on a closed one is `reopen()`: `reopenConversation(laneId, conversationId)`. Main takes the folder and the agent from the list it sent, not from the window: the conversation's own agent, on the asking session's
+  account only when that is one of the same agent's (`agentOf()`). It is a new tab of the window with the focus. `reopenMoves()` lifts its row at once, until the session main named is on the wire or has closed again. While it loads,
+  `LaneSummary.sessionId` already names the conversation, so it is not listed twice. A folder that is gone and a transcript that cannot be read say so, each in its words.
+- Row (`SessionRow`): its lead (`Lead`: emoji, tab colour, quiet dot), its name, its state (`StateMark` of `railKind()`), and under it the ask (`askOf()`, cut in the middle so a file keeps its extension) while it needs you. Double-click or F2 renames, a middle click or Delete
   closes, Alt+click opens it in another window (`openBeside`), right-click has the rest (Retry, an overlap, Pin, Split). `data-lane` and `.rl-row` are what scripts look for.
 - Marks (`ActivityMark.tsx`): the Tide while it works or compacts, dimmed while its turn is over and what it started still runs (`bgLive()`); a bell when it needs you; a clock at a usage limit; a warning sign when
   it stopped; a check when it finished and you have not looked. Idle and seen have none. The tabs show the same ones but the check.
-- Projects (`Projects`): a folder per project in your order, then Unsorted. A click folds it (`useOpenProjects()`, `quill.railOpen`, per machine; closed by default), its figure is what is inside.
+- Projects (`Projects`): a folder per project in your order, then Unsorted. A click folds it (`useOpenProjects()`, `quill.railOpen`, per machine; closed by default), its figure is what is inside; opened, 30 rows and then "N more". Its heading sticks to the list's foot while the folders are below (a click goes there).
   Right-click for its menu; drag it to reorder; drop a session on it to move the session there ([projects](projects.md)).
 - Drag an open row above or below another (`useRowDrop()`): a line shows where it lands, the drop sends the whole order (`laneOrder`). No line where it could not stay (`canDropBeside()`).
-- Find (Ctrl+P, or the glass in the head): name, folder or branch of the open ones, title or folder of the closed ones; Enter opens the first; All / Needs you / Working / Errors narrow the open ones. Esc clears the
+- Find (Ctrl+P, or the glass in the head): name, folder or branch of the open ones, title or folder of the closed ones; Enter opens the first; past 60 closed ones it says how many there are; All / Needs you / Working / Errors narrow the open ones. Esc clears the
   text, then the state, then closes it. The strip opens first.
-- Keyboard: each list is one Tab stop (`useNav()`), arrows, Home and End walk what is drawn, Left / Right fold a project, Right on an open row goes into its card.
-- Limits and their card: [accounts-and-limits](accounts-and-limits.md). Foot: Layout (one to four windows, `setWindows()` in `App`) and More, which carries the count of dev servers running, red when one crashed.
+- Keyboard: each list is one Tab stop (`useNav()`), arrows, Home and End walk what is drawn, Left / Right fold a project, Right on an open row goes into its card. When the row you are on goes (Delete, a reopen), the keyboard goes to the one in its place,
+  or to the reopened session's.
+- Limits and their card: [accounts-and-limits](accounts-and-limits.md). Foot: Layout (one to four windows, `setWindows()` in `App`) and More, with a rose dot when a dev server crashed (the running count is beside Servers in it).
 - Files (Ctrl+Shift+E, More > Files): the tree between the lists and the limits, closed by default (`quill.railFiles`), its share by the divider (`RAIL_FILES_KEY`); over the windows beside the strip (`FilesOverlay`).
 - Strip: below `STRIP_BELOW` (1440px) or with two windows or more; a pick (Ctrl+Shift+L, the panel key; `railPick`, `RAIL_KEY`) wins until the window's state comes round to it. Only a real change of the automatic state clears it: not
-  the first render, nor the panes filling in at startup. Per session its emoji, else a letter (`monogram()`), ringed in its tab colour if it has one; its state at the corner. The folder key opens `Projects` in a card.
+  the first render, nor the panes filling in at startup. Per session its emoji, else a letter (`monogram()`), tinted with its tab colour if it has one; its state at the corner. It starts at its first session; one that needs you and is scrolled out has a yellow edge at that end
+  (`useHiddenAsks()`, a click goes to it). The folder key opens `Projects` in a card, without the ones the open sidebar has under Recents.
 - Peek (`StripPeek`): 180 ms on the strip slides the open sidebar over the windows; it goes 100 ms after the pointer leaves both, not while a menu or card opened from it is up or you type in it (`held()`). A press on the strip first
   cancels it. A click within 300 ms of it arriving goes to the tile that was under the pointer. In strip mode F2 renames in the window's tab.
 - Preview card (`PreviewCard` in `SessionRail.tsx`, opened by `usePeek()`): hovering a sidebar row
@@ -230,7 +236,7 @@ expect it on either side. New rail controls follow them too.
 |---|---|---|
 | `lanes.json` | `save()` (300 ms debounce, async temp-file-and-rename via `laterWriter()`; a pending change is written synchronously on quit) / `restore()` | open sessions: cwd, conversation id, resume plan, names, account, seed, follow flag, team links (`savedId`, orchestrator, peers, role, team note, allow orchestration); focus; last limits |
 | `lane-pids.json` | `writePids()` (150 ms debounce, same `laterWriter()`) | Claude process pid per session, read by the user's `ports.ps1` |
-| `closed-names.json` | `keepClosedName()` (300 ms debounce) | the app's rename and generated name of the last 500 closed conversations |
+| `closed-names.json` | `keepClosed()` (300 ms debounce) | the app's rename, generated name and close time of the last 500 closed conversations |
 | `trusted-folders.json` | `trustFolder` channel | folders whose third-party settings were accepted |
 
 Each session runs the user's installed `claude.exe` when present (`claudeExecutable()`).
@@ -312,8 +318,11 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/renderer/src/DetailsNow.tsx`: `NowBlock`, `useNow()`, `DetailsToggle`, `detailsNext`, `revealInDetails()`, `askWords()`
 - `src/core/now.ts`: `nowSummary()`, `planLine()`, `diffLine()`
 - `src/renderer/src/Start.tsx`: `Start`
-- `src/core/recents.ts`: `sidebarModel()`, `reopenMoves()`, `openOrder()`, `asOpened()`, `laneOrderOf()`, `closedWhen()`, `historyWhen()`, `monogram()`
-- `src/main/closednames.ts`: `keepClosedName()`, `closedName()`, `named()`
+- `src/core/recents.ts`: `sidebarModel()`, `reopenMoves()`, `openOrder()`, `asOpened()`, `laneOrderOf()`, `closedRoom()`, `lastHad()`, `closedWhen()`, `historyWhen()`, `monogram()`
+- `src/core/pastlist.ts`: `PastList`
+- `src/core/closed.ts`: `readClosed()`, `mergeClosed()`, `pruneClosed()`
+- `src/main/closednames.ts`: `keepClosed()`, `closedName()`, `named()`
+- `src/main/ipc-servers.ts`: `pastChanged()`
 - `src/renderer/src/Sidebar.tsx`: `Rail`, `RailStrip`, `StripPeek`, `SessionRow`, `PastRow`, `Projects`, `Lists`, `Foot`
 - `src/renderer/src/past.ts`: `useSidebarModel()`, `reopen()`
 - `src/renderer/src/ActivityMark.tsx`: `ActivityMark`, `StateMark`, `railKind()`, `markKind()`, `TideDefs`

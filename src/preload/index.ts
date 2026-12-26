@@ -21,6 +21,7 @@ const events: Events = {
   onEntries: (cb) => listen('entries', cb),
   onLanes: (cb) => listen('lanes', cb),
   onNotice: (cb) => listen('notice', cb),
+  onPastChanged: (cb) => listen('pastChanged', cb),
   onRecord: (cb) => listen('record', cb),
   onGhLogin(cb, done) {
     const a = listen('ghLoginData', cb);
@@ -224,6 +225,7 @@ const api: QuillApi = {
   forkLane: invoke('forkLane'),
   listSessions: invoke('listSessions'),
   pastConversations: invoke('pastConversations'),
+  reopenConversation: invoke('reopenConversation'),
   archiveSession: invoke('archiveSession'),
   renameSession: invoke('renameSession'),
   sessionPreview: invoke('sessionPreview'),

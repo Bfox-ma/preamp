@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asOpened, closedWhen, historyWhen, laneOrderOf, monogram, openOrder, reopenMoves, sidebarModel, type SidebarInput } from '../src/core/recents';
+import { asOpened, closedRoom, closedWhen, historyWhen, laneOrderOf, monogram, openOrder, reopenMoves, sidebarModel, type SidebarInput } from '../src/core/recents';
 
 type Open = SidebarInput['open'][number];
 type Past = SidebarInput['past'][number];
@@ -42,6 +42,11 @@ test('closed defaults to four and earlier counts the eligible remainder', () => 
   assert.deepEqual(ids(result.closed), ['f', 'd', 'b', 'e']);
   assert.equal(result.earlier, 2);
   assert.deepEqual(ids(result.loose), ['c', 'a']);
+});
+
+test('a session closed just now is first, however old its last turn', () => {
+  const rows = [past('a', 5), past('b', 9), past('c', 1, { closedAt: 20 }), past('d', 8, { closedAt: 7 })];
+  assert.deepEqual(ids(model({ past: rows }).closed), ['c', 'b', 'd', 'a']);
 });
 
 test('project history uses the closest folder with Windows normalization and path boundaries', () => {
@@ -160,4 +165,9 @@ test('closedWhen and historyWhen', () => {
   assert.equal(closedWhen(new Date(2025, 10, 3).getTime(), now), 'Nov 3, 2025');
   assert.equal(historyWhen(back(60), now), 'Today');
   assert.equal(historyWhen(back(24 * 60), now), 'Dec 25');
+});
+
+test('a short window gives up closed rows first: 4, then 2, then none', () => {
+  // 9 open, one of them asking: 92 + 9 * 32 + 14 = 394 before any closed row.
+  assert.deepEqual([522, 521, 458, 457, 100].map((h) => closedRoom(h, 9, 1)), [4, 2, 2, 0, 0]);
 });

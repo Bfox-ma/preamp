@@ -49,11 +49,10 @@ const PAST: [number, string, string, number?][] = [
 let demoPast: SessionSummary[] = [];
 /** What listSessions and pastConversations answer in a demo run, which never reads this PC's conversations. */
 export const demoConversations = (cwd?: string) => demoPast.filter((x) => cwd === undefined || x.cwd === cwd);
-/** Reopening one of them: a short transcript, as there is no file behind it. False when id is not one. */
-export function reopenDemo(cwd: string, id: string): boolean {
-  const x = demoPast.find((p) => p.id === id);
-  if (!x) return false;
-  const l = addLane(cwd, { name: x.title });
+/** Reopening one of them: a short transcript, as there is no file behind it. */
+export function reopenDemo(x: SessionSummary, agent: { engine?: 'codex' | 'antigravity'; accountId?: string }): string {
+  const l = addLane(x.cwd ?? DEV, { name: x.title, ...agent });
+  const { id } = x;
   const s = l.session.state;
   s.entries.push(
     { kind: 'user', id: 1, at: new Date(x.modified - 60_000), text: 'Where did we leave this?', uuid: `${id}-u` },
@@ -61,7 +60,7 @@ export function reopenDemo(cwd: string, id: string): boolean {
   );
   l.session.state = { ...s, sessionId: id, model: 'claude-opus-5-5' };
   l.finishedAt = x.modified;
-  return true;
+  return l.id;
 }
 
 export function seedDemo() {

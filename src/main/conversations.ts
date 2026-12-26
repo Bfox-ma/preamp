@@ -2,10 +2,11 @@
 // (~/.claude/projects, cached per folder and scope) and the prompt history (~/.claude/history.jsonl, read
 // incrementally). No Electron imports, so scripts can time it.
 import { listSessions } from '@anthropic-ai/claude-agent-sdk';
+import { watch } from 'node:fs';
 import { open as openFile, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
-export type SessionSummary = { id: string; title: string; modified: number; branch?: string; cwd?: string; size?: number; archived?: boolean; /** title is one you or your hook set, not a summary or the first prompt. */ custom?: boolean; /** The emoji that opens title (pastConversations only). */ swatch?: string; /** Set on a Codex thread or an Antigravity conversation (Home lists all three). */ engine?: 'codex' | 'antigravity' };
+export type SessionSummary = { id: string; title: string; modified: number; branch?: string; cwd?: string; size?: number; archived?: boolean; /** title is one you or your hook set, not a summary or the first prompt. */ custom?: boolean; /** The emoji that opens title, and when its session closed in the app (pastConversations only). */ swatch?: string; closedAt?: number; /** Set on a Codex thread or an Antigravity conversation (Home lists all three). */ engine?: 'codex' | 'antigravity' };
 /** Which saved conversations /resume lists: this folder, this repo with its worktrees, or every project. */
 export type ResumeScope = 'folder' | 'repo' | 'all';
 
@@ -104,6 +105,29 @@ function projectIndex(root: string): Promise<Map<string, string>> {
   })();
   indexCache = { root, at: Date.now(), index };
   return index;
+}
+
+/** Every transcript's id, as it is now. */
+export const transcriptIds = (root: string): Promise<{ has(id: string): boolean }> => ((indexCache = undefined), projectIndex(root));
+
+/**
+ * Calls changed when a transcript appears or goes, or an archive record is written, whoever did it: the CLI deletes and
+ * renames too. Not when one grows, which a running turn does many times a second. False when there is no folder yet.
+ */
+export function watchConversations(root: string, changed: () => void): boolean {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const w = watch(root, { recursive: true }, (type, name) => {
+      if (!name || !(type === 'rename' ? /\.jsonl$/i : /[\\/]archived\.json$/i).test(name)) return;
+      clearTimeout(timer);
+      timer = setTimeout(changed, 300);
+    });
+    w.on('error', () => w.close());
+    w.unref();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const slug = (cwd: string) => cwd.replace(/[^A-Za-z0-9]/g, '-');

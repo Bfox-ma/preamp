@@ -1,12 +1,13 @@
 /** IPC: the Servers screen and server rows, renaming, archiving, listing and previewing conversations. */
 import { AcpEngine } from '../core/acpEngine';
 import { CodexEngine } from '../core/codexEngine';
-import { addLane, byId, DEMO, DEV, engineOf, isDir, type Lane, laneName, laneOr, lanes, projectsDir, push, pushNow, save, SNAPSHOT, win } from './index';
+import { addLane, byId, DEMO, DEV, engineFor, focusLane, isDir, type Lane, laneName, laneOr, lanes, OWN_PROFILE, projectsDir, push, pushNow, save, SNAPSHOT, win } from './index';
 import { allServers, type DevServer, restartServer, serverLog, serverLogFile } from './devservers';
-import { closedName, keepClosedName, named } from './closednames';
+import { closedMissing, closedName, dropClosedName, named, pruneClosedNames } from './closednames';
 import { demoConversations, reopenDemo } from './demo';
-import { conversations, invalidateConversations, type ResumeScope, type SessionSummary } from './conversations';
-import { cleanPrompt, transcriptFile } from '../core/session';
+import { conversations, invalidateConversations, type ResumeScope, type SessionSummary, transcriptIds, watchConversations } from './conversations';
+import type { ReopenReply } from '../core/pastlist';
+import { cleanPrompt, locateTranscript, transcriptFile } from '../core/session';
 import { dirname, join } from 'node:path';
 import { getSessionMessages, renameSession } from '@anthropic-ai/claude-agent-sdk';
 import { handle, on, push as pushTo } from './ipc';
@@ -111,14 +112,14 @@ handle('archiveSession', async (laneId: string, sessionId: string, archived: boo
   if (!byId(laneId) || typeof sessionId !== 'string' || !/^[\w-]+$/.test(sessionId) || typeof archived !== 'boolean') return false;
   if (DEMO || SNAPSHOT) return true;
   const codexLane = byId(laneId)?.session;
-  if (codexLane instanceof CodexEngine) return codexLane.archiveThread(sessionId, archived);
+  if (codexLane instanceof CodexEngine) return codexLane.archiveThread(sessionId, archived).finally(() => pastChanged({ others: true }));
   const file = transcriptFile(sessionId, typeof dir === 'string' ? dir : undefined);
   if (!file) return false;
   try {
     const folder = join(dirname(file), sessionId);
     await mkdir(folder, { recursive: true, mode: 0o700 });
     await writeFile(join(folder, 'archived.json'), JSON.stringify({ archived, at: new Date().toISOString(), by: 'cli' }), { mode: 0o600 });
-    invalidateConversations();
+    pastChanged();
     return true;
   } catch {
     return false;
@@ -139,26 +140,42 @@ handle('listSessions', (laneId?: string, scope: ResumeScope = 'folder'): Promise
   if (scope !== 'all') return claude;
   return Promise.all([claude, otherConversations()]).then(([a, b]) => [...a, ...b].sort((x, y) => y.modified - x.modified));
 });
-/** The open Codex and Antigravity conversations at the sidebar's last read: one that closed since is in no list read before it. */
-let openOthers = '';
+/** What the sidebar was last sent, by id: reopenConversation takes the folder and the agent from here, not from the window. */
+const known = new Map<string, SessionSummary>();
+let pastRev = 0;
+let watching = false;
+/** The saved conversations changed: the window reads them again. others: one of Codex's or Antigravity's did. */
+export function pastChanged({ closedLane, others }: { closedLane?: string; others?: boolean } = {}) {
+  invalidateConversations();
+  if (others) otherConvs = undefined;
+  pushTo(win, 'pastChanged', ++pastRev, closedLane);
+}
 handle('pastConversations', async (others: boolean) => {
-  if (DEMO || SNAPSHOT) return { list: DEMO ? demoConversations() : [], defaultFolder: DEV };
-  const claude = conversations(projectsDir(), DEV, 'all', true).catch(() => [] as SessionSummary[]);
-  if (!others) return { list: named(await claude), defaultFolder: DEV };
-  const now = lanes.filter((l) => engineOf(l)).map((l) => l.session.state.sessionId).join();
-  const age = now === openOthers ? 600_000 : 3_000;
-  openOthers = now;
-  const list = (await Promise.all([claude, otherConversations(age)])).flat().sort((a, b) => b.modified - a.modified);
-  return { list: named(list), defaultFolder: DEV };
+  const rev = pastRev;
+  const send = (list: SessionSummary[]) => {
+    if (others) known.clear();
+    for (const x of list) known.set(x.id, x);
+    return { list, defaultFolder: DEV, rev };
+  };
+  if (DEMO || SNAPSHOT) return send(DEMO ? named(demoConversations()) : []);
+  const root = projectsDir();
+  watching ||= watchConversations(root, () => pastChanged());
+  const claude = await conversations(root, DEV, 'all', true).catch(() => [] as SessionSummary[]);
+  if (!others) return send(named(claude));
+  if (closedMissing(claude)) pruneClosedNames(await transcriptIds(root));
+  return send(named([...claude, ...(await otherConversations(600_000))]));
 });
+/** Codex's and Antigravity's homes are not under CLAUDE_CONFIG_DIR: a named profile asks them only when theirs is named too. */
+const asksCodex = () => !OWN_PROFILE || !!process.env.CODEX_HOME;
+const asksAgy = () => !OWN_PROFILE;
 /** Codex threads and Antigravity conversations, read at most once a minute (each list starts or asks an agent). */
 let otherConvs: { at: number; list: Promise<SessionSummary[]> } | undefined;
 function otherConversations(maxAge = 60_000): Promise<SessionSummary[]> {
   if (otherConvs && Date.now() - otherConvs.at < maxAge) return otherConvs.list;
   const tag = (engine: 'codex' | 'antigravity') => (xs: { id: string; title: string; modified: number; cwd?: string }[]) => xs.map((x) => ({ ...x, engine }));
   const list = Promise.all([
-    listCodexConversations().then(tag('codex'), () => []),
-    listAgyConversations().then(tag('antigravity'), () => []),
+    asksCodex() ? listCodexConversations().then(tag('codex'), () => []) : [],
+    asksAgy() ? listAgyConversations().then(tag('antigravity'), () => []) : [],
   ]).then((xs) => xs.flat() as SessionSummary[]);
   otherConvs = { at: Date.now(), list };
   return list;
@@ -168,11 +185,11 @@ handle('renameSession', async (laneId: string, sessionId: string, title: string,
   if (!byId(laneId) || typeof sessionId !== 'string' || !/^[\w-]+$/.test(sessionId) || typeof title !== 'string' || !title.trim()) return false;
   if (DEMO || SNAPSHOT) return true;
   const codexLane = byId(laneId)?.session;
-  if (codexLane instanceof CodexEngine) return codexLane.renameThread(sessionId, title.trim().slice(0, 200));
+  if (codexLane instanceof CodexEngine) return codexLane.renameThread(sessionId, title.trim().slice(0, 200)).finally(() => (dropClosedName(sessionId), pastChanged({ others: true })));
   try {
     await renameSession(sessionId, title.trim().slice(0, 200), typeof dir === 'string' && dir ? { dir } : undefined);
-    keepClosedName(sessionId, {}); // the newer name wins over the one it closed with
-    invalidateConversations();
+    dropClosedName(sessionId);
+    pastChanged();
     return true;
   } catch {
     return false;
@@ -207,14 +224,38 @@ handle('sessionPreview', async (laneId: string, sessionId: string, dir?: string)
  *  its own way from the next prompt, the original left as it is (every engine's load() takes the plan). */
 handle('openSessionIn', (cwd: string, id: string, accountFrom?: string, engine?: string, fork?: boolean) => {
   if (!cwd || !isDir(cwd)) return false;
-  if (DEMO && reopenDemo(cwd, id)) return true;
   // A Codex thread or an Antigravity conversation opens on its own engine.
   const other = engine === 'codex' || engine === 'antigravity' ? engine : undefined;
   const from = fork === true ? { plan: { sessionId: id, fork: true } } : other ? { sessionId: id } : { sessionId: id, follow: 'pick' as const };
   const { name, autoName } = fork === true ? {} : closedName(id);
-  addLane(cwd, { ...from, name, autoName, ...(other ? { engine: other } : { accountId: byId(accountFrom)?.meta.accountId }), focus: true });
+  addLane(cwd, { ...from, name, autoName, ...agentOf(other, byId(accountFrom)), focus: true });
   pushNow();
   return true;
+});
+/**
+ * A conversation runs on its own agent: addLane() would take the agent from the account, so the asking session's is
+ * passed on only when it is one of Claude Code's and so is the conversation.
+ */
+const agentOf = (engine: 'codex' | 'antigravity' | undefined, from?: Lane) => (engine ? { engine } : { accountId: from && !engineFor(from.meta.accountId) ? from.meta.accountId : undefined });
+handle('reopenConversation', async (laneId: string, id: string): Promise<ReopenReply> => {
+  const from = byId(laneId);
+  const x = known.get(id);
+  if (!from || !x) return { ok: false, why: 'load' };
+  const open = lanes.find((l) => (l.session.state.sessionId ?? l.session.state.loading?.sessionId) === id);
+  if (open) return focusLane(open.id), { ok: true, laneId: open.id };
+  const cwd = x.cwd || DEV;
+  if (!isDir(cwd)) return { ok: false, why: 'folder' };
+  const agent = agentOf(x.engine, from);
+  if (DEMO) return { ok: true, laneId: reopenDemo(x, agent) };
+  if (!x.engine && !(await locateTranscript(id, cwd))) {
+    pastChanged();
+    return { ok: false, why: 'load' };
+  }
+  const { name, autoName } = closedName(id);
+  // Codex and Antigravity say in the transcript why a conversation of theirs did not open.
+  const l = addLane(cwd, { sessionId: id, ...(x.engine ? {} : { follow: 'pick' as const }), name, autoName, ...agent, focus: true, onLoadError: () => notice(`Could not read ${JSON.stringify(x.title)}`) });
+  pushNow();
+  return { ok: true, laneId: l.id };
 });
 
 /** A short line in the window's status bar. */

@@ -78,9 +78,9 @@ tool rows use `--cli`, which is `--code-font`.
 - `--gap-top` is the gutter along the top, wider than `--gap` so that part of it is left to drag after Windows' resize border. `--cap-w` and `--cap-h` are the
   size of Windows' own buttons. Nothing goes under them: `--cap-over` is how far they reach past Details.
 - `.mbar` takes no transform, filter or backdrop-filter: its menus are `position: fixed` inside it.
-- Its rows are 36px, 55px with an ask; names 14px in `--ink-1`. A closed conversation's name is 13.5px in `--ink-3`: at 14px that tone is under ADR 0045's floor.
-- Its colours are states only: bell yellow, check green, stopped rose. The one exception is the dot or ring of a tab colour you picked.
-- The Tide (`.am`) is one svg twice as wide as its window, moved by exactly one wavelength (16px, 2.4s). Its gradient (`#am-tide`, `TideDefs`) repeats over the same 16px: change one and the loop jumps.
+- Its rows are 32px, 46px with an ask, its headings 30px: `closedRoom()` (`src/core/recents.ts`) counts on these. Names 14px in `--ink-1`. A closed conversation's name is 13.5px in `--ink-3`: at 14px that tone is under ADR 0045's floor.
+- Its colours are states only: bell yellow, check green, stopped rose. The one exception is a tab colour you picked: a square, or the tint of a letter in the strip, never a dot.
+- The Tide (`.am`) shows exactly one wavelength: its box is one wide (`--w`, 14px; 12px in the strip), the svg two, moved by one in 2.4s. Its path and its gradient (`tide()`, `TideDefs`) have the same length: change one and the loop jumps.
 - `sb-open` clips the sidebar as it opens; the grid's columns never animate. `.sb-moved` keeps it off the first paint. A folder opens by `grid-template-rows` (`.sb-fold`).
 
 ## Window header and tabs

@@ -5,8 +5,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import type { LaneSummary, LanesWire, SessionSummary, UserProject } from '../../main/index';
 import { whenText } from '../../core/cron';
 import { linkInfo } from '../../core/orchestration';
-import { canDropBeside, movedBeside, shownStatus } from '../../core/railorder';
-import { closedWhen, historyWhen, laneOrderOf, monogram, openOrder, type SidebarModel } from '../../core/recents';
+import { canDropBeside, movedBeside, shownStatus, workerRows } from '../../core/railorder';
+import { closedRoom, closedWhen, historyWhen, lastHad, laneOrderOf, monogram, openOrder, type SidebarModel } from '../../core/recents';
 import { rowText } from '../../core/rowname';
 import { engineLabel } from '../../core/tools';
 import { limitAccounts } from './Accounts';
@@ -17,7 +17,7 @@ import { goalsByLead, goalTitle } from './Goals';
 import { titleOf } from './Home';
 import { useTick } from './instant';
 import { OPEN_MENUS } from './MenuBar';
-import { openingOf, pastById, reopen, useSidebarModel } from './past';
+import { openingId, openingOf, pastById, reopen, useSidebarModel } from './past';
 import { ProjectMenu, type ProjectMenuAt } from './ProjectMenu';
 import { MenuGroup, MenuItem, RackMenu } from './RackMenu';
 import { draggedId, PROJECT_MENU_EVENT, RAIL_FILTER_EVENT, RAIL_TOGGLE_EVENT, RENAME_EVENT, sessionDrag, useSessionMenu } from './SessionList';
@@ -28,9 +28,10 @@ import { useTeamHover } from './Team';
 import { toolName } from './ui';
 import { setOpenProjects, setProjectOpen, toggleRailAutoHide, useOpenProjects, useRailAutoHide } from './viewPrefs';
 
-/** Closed conversations under Recents, and how many more each press on "N earlier" adds. */
-const CLOSED = 4;
+/** How many closed conversations each press on "N earlier" adds. */
 const MORE = 10;
+/** An open project draws this many, and as many again with each press on "N more". */
+const HISTORY = 30;
 /** Rows a filter shows of the closed ones. */
 const FOUND = 60;
 
@@ -89,6 +90,10 @@ function Fold({ open, enter, children }: { open: boolean; enter?: boolean; child
 function useNav(focused: string) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<string>();
+  /** The row you are on by keyboard, for when it goes. A pressed one has the focus too, and nobody looking for it there. */
+  const had = useRef<{ key: string; i: number }>(undefined);
+  /** A row that is to have the keyboard once it is drawn. */
+  const wanted = useRef<string>(undefined);
   const rows = () => [...(box.current?.querySelectorAll<HTMLElement>('[data-nav]') ?? [])].filter((x) => !x.closest('[inert]'));
   useEffect(() => {
     if (!box.current?.contains(document.activeElement)) setAt(undefined);
@@ -97,12 +102,33 @@ function useNav(focused: string) {
   useEffect(() => {
     const all = rows();
     if (all.length && !all.some((x) => x.dataset.nav === stop)) setAt(all[0].dataset.nav);
+    const lost = document.activeElement === document.body || !document.activeElement;
+    const want = wanted.current && all.find((x) => x.dataset.nav === wanted.current);
+    if (want) want.focus({ preventScroll: true });
+    // Its row went (closed, reopened, filtered out): the one in its place, never the page, where keys do nothing.
+    else if (lost && had.current && !all.some((x) => x.dataset.nav === had.current!.key)) all[Math.min(had.current.i, all.length - 1)]?.focus({ preventScroll: true });
   });
+  const note = (el: HTMLElement) => {
+    const i = rows().indexOf(el);
+    had.current = i < 0 ? undefined : { key: el.dataset.nav!, i };
+  };
   const bind = {
     ref: box,
+    onPointerDown: () => void (had.current = undefined),
+    onKeyDownCapture: (e: React.KeyboardEvent) => note(e.target as HTMLElement),
     onFocus: (e: React.FocusEvent) => {
       const n = (e.target as HTMLElement).closest<HTMLElement>('[data-nav]')?.dataset.nav;
-      if (n) setAt(n);
+      if (!n) return;
+      setAt(n);
+      if ((e.target as HTMLElement).matches(':focus-visible')) note(e.target as HTMLElement);
+      if (wanted.current !== n) wanted.current = undefined;
+    },
+    onBlur: (e: React.FocusEvent) => {
+      const el = e.target as HTMLElement;
+      // Left on purpose. A row that is taken off the page is not connected by then, and a window switch keeps the focus.
+      setTimeout(() => {
+        if (el.isConnected && document.activeElement !== el && !box.current?.contains(document.activeElement)) had.current = undefined;
+      });
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       const all = rows();
@@ -115,14 +141,16 @@ function useNav(focused: string) {
       all[to].focus();
     },
   };
-  return { stop, bind, box };
+  const want = (key: string) => {
+    wanted.current = key;
+    rows().find((x) => x.dataset.nav === key)?.focus({ preventScroll: true });
+  };
+  return { stop, bind, box, want };
 }
 
-// ---------------------------------------------------------------- rows
-
 const isFileTool = (t?: string) => !!t && /^(Edit|Write|MultiEdit|Read|NotebookEdit|NotebookRead)$/.test(t);
-/** The one second line a row can have: what the session asks you. */
-function askLine(l: LaneSummary): string | undefined {
+/** The one second line a row can have: what the session asks you. end: the part that stays whole when it does not fit. */
+function askOf(l: LaneSummary): { text: string; end?: string } | undefined {
   if (l.status !== 'waiting') return undefined;
   const tool = l.waitingTool ?? '';
   const what = l.waitingSummary && (isFileTool(tool) ? base(l.waitingSummary) : l.waitingSummary);
@@ -134,12 +162,18 @@ function askLine(l: LaneSummary): string | undefined {
         : tool === 'AskUserQuestion'
           ? `${engineLabel(l.engine ?? 'claude')} has a question`
           : l.now ?? 'Waiting for you';
-  return l.waitingMore > 0 ? `${ask} · ${l.waitingMore} more` : ask;
+  if (l.waitingMore > 0) return { text: ask, end: ` · ${l.waitingMore} more` };
+  // Cut in the middle, so a file keeps its extension.
+  return what && tool && l.waitingPlain && isFileTool(tool) && what.length > 12 ? { text: ask.slice(0, -10), end: ask.slice(-10) } : { text: ask };
 }
+const askWordsOf = (l: LaneSummary) => {
+  const a = askOf(l);
+  return a && a.text + (a.end ?? '');
+};
 
-/** The title's emoji, else the tab colour, else a quiet dot. */
+/** The title's emoji, else the tab colour as a square, else a quiet dot. Round and coloured is a state, at the other end. */
 const Lead = ({ swatch, color }: { swatch?: string; color?: string }) => (
-  <span className="sb-mk" aria-hidden="true">{swatch || <i style={color ? { background: color, opacity: 1 } : undefined} />}</span>
+  <span className="sb-mk" aria-hidden="true">{swatch || <i className={color ? 'tab' : undefined} style={color ? { background: color } : undefined} />}</span>
 );
 
 /** Its name; while a reopened conversation loads, the one it had when it closed. */
@@ -165,10 +199,12 @@ type RowProps = RowActions & {
   /** What only the card says: project, goal, links. One value, so a row redraws only when it changes. */
   notes: string;
   linkIds?: string;
+  /** Right under the session that started it. */
+  worker?: boolean;
   line?: RowLine;
 };
 
-const SessionRow = React.memo(function SessionRow({ l, on, shown, stop, index, open, beside, close, acct, notes, linkIds = '', line }: RowProps) {
+const SessionRow = React.memo(function SessionRow({ l, on, shown, stop, index, open, beside, close, acct, notes, linkIds = '', worker, line }: RowProps) {
   const [editing, setEditing] = useState(false);
   const cancelled = useRef(false);
   const row = useRef<HTMLDivElement>(null);
@@ -178,7 +214,7 @@ const SessionRow = React.memo(function SessionRow({ l, on, shown, stop, index, o
   const unsaved = useUnsaved(l.id).length;
   const { name, swatch } = nameOf(l);
   const kind = railKind(l, bgLive(l));
-  const ask = askLine(l);
+  const ask = askOf(l);
   useEffect(() => {
     const fn = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== l.id) return;
@@ -211,7 +247,7 @@ const SessionRow = React.memo(function SessionRow({ l, on, shown, stop, index, o
   return (
     <div
       ref={row}
-      className={`rl-row sb-row${ask ? ' two' : ''}${on ? ' on' : ''}${menu.openId || peek.isOpen ? ' lit' : ''}${mates.on ? ' mate' : ''}${line ? ` line-${line}` : ''}`}
+      className={`rl-row sb-row${ask ? ' two' : ''}${worker ? ' worker' : ''}${on ? ' on' : ''}${menu.openId || peek.isOpen ? ' lit' : ''}${mates.on ? ' mate' : ''}${line ? ` line-${line}` : ''}`}
       data-lane={l.id}
       data-nav={l.id}
       data-state={shownStatus(l)}
@@ -220,7 +256,7 @@ const SessionRow = React.memo(function SessionRow({ l, on, shown, stop, index, o
       role="button"
       tabIndex={stop ? 0 : -1}
       aria-current={on ? 'true' : undefined}
-      aria-label={`${name}, ${KIND_WORD[kind]}${l.unread ? ', unread' : ''}${ask ? `, ${ask}` : ''}${l.pinned ? ', pinned' : ''}${index < 9 ? `, Ctrl ${index + 1}` : ''}`}
+      aria-label={`${name}, ${KIND_WORD[kind]}${l.unread ? ', unread' : ''}${ask ? `, ${askWordsOf(l)}` : ''}${l.pinned ? ', pinned' : ''}${index < 9 ? `, Ctrl ${index + 1}` : ''}`}
       aria-haspopup="dialog"
       draggable={!editing}
       {...sessionDrag(l.id)}
@@ -285,15 +321,25 @@ const SessionRow = React.memo(function SessionRow({ l, on, shown, stop, index, o
         <span className="sb-nm" onDoubleClick={() => setEditing(true)}>{name}</span>
       )}
       <span className="sb-st"><StateMark kind={kind} /></span>
-      {ask && <span className="sb-ask">{ask}</span>}
+      {ask && (
+        <span className="sb-ask">
+          <span>{ask.text}</span>
+          {ask.end && <span>{ask.end}</span>}
+        </span>
+      )}
     </div>
   );
 });
 
-const PastRow = React.memo(function PastRow({ x, stop, when, kid, onOpen }: { x: SessionSummary; stop: boolean; when: string; kid?: boolean; onOpen: (x: SessionSummary) => void }) {
+type OpenPast = (x: SessionSummary, byKey: boolean) => void;
+/** clock: the minute under Recents, the day in a project. It is all that makes a drawn row format its date again. */
+const PastRow = React.memo(function PastRow({ x, stop, clock, kid, onOpen }: { x: SessionSummary; stop: boolean; clock: number; kid?: boolean; onOpen: OpenPast }) {
   const name = rowText(titleOf(x.title), x.swatch);
+  const at = lastHad(x);
+  const when = useMemo(() => (kid ? historyWhen(at) : closedWhen(at)), [at, kid, clock]);
+  const tip = useMemo(() => `${name}\n${x.cwd ?? ''}\n${new Date(at).toLocaleString()}\nClick to reopen it`, [name, x.cwd, at]);
   return (
-    <button className={`sb-row past${kid ? ' kid' : ''}`} data-nav={`past:${x.id}`} tabIndex={stop ? 0 : -1} title={`${name}\n${x.cwd ?? ''}\n${new Date(x.modified).toLocaleString()}\nClick to reopen it`} aria-label={`${name}, closed, ${when}. Reopen`} onClick={() => onOpen(x)}>
+    <button className={`sb-row past${kid ? ' kid' : ''}`} data-nav={`past:${x.id}`} tabIndex={stop ? 0 : -1} title={tip} aria-label={`${name}, closed, ${when}. Reopen`} onClick={(e) => onOpen(x, e.detail === 0)}>
       {!kid && <Lead swatch={x.swatch} />}
       <span className="sb-nm">{name}</span>
       <span className="sb-st">{when}</span>
@@ -340,16 +386,33 @@ const lineAt = (e: React.DragEvent, el: Element): RowLine => {
   return e.clientY > r.top + r.height / 2 ? 'below' : 'above';
 };
 
-// ---------------------------------------------------------------- projects
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
+/** A project's closed conversations, a page at a time. */
+function History({ id, items, stop, onOpen }: { id: string; items: SessionSummary[]; stop: string; onOpen: OpenPast }) {
+  const [n, setN] = useState(HISTORY);
+  const day = today();
+  if (!items.length) return <div className="sb-none kid">Nothing earlier here</div>;
+  return (
+    <>
+      {items.slice(0, n).map((x) => <PastRow key={x.id} x={x} kid stop={stop === `past:${x.id}`} clock={day} onOpen={onOpen} />)}
+      {items.length > n && (
+        <button className="sb-more" data-nav={`more:${id}`} tabIndex={stop === `more:${id}` ? 0 : -1} onClick={() => setN(n + HISTORY)}>
+          {items.length - n} more
+        </button>
+      )}
+    </>
+  );
+}
 
 /** The project being dragged, and its own type: never taken for a session by the panes or the rows. */
 let draggedProject = '';
 const PROJECT_DRAG = 'text/x-quill-project';
 /** The fold key of the conversations in no project. Not a project's id, which starts with p. */
 const LOOSE = 'none';
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PROJECT_VIEWS = ['projects-open', 'usage-card', 'strip-projects'];
 
-function Projects({ L, model, stop, onOpen, events }: { L: LanesWire; model: SidebarModel; stop: string; onOpen: (x: SessionSummary) => void; /** This copy answers PROJECT_MENU_EVENT. */ events?: boolean }) {
+function Projects({ L, model, stop, onOpen, events }: { L: LanesWire; model: SidebarModel; stop: string; onOpen: OpenPast; /** This copy answers PROJECT_MENU_EVENT. */ events?: boolean }) {
   const list = L.userProjects ?? [];
   const ids = list.map((p) => p.id);
   const opened = useOpenProjects();
@@ -457,15 +520,15 @@ function Projects({ L, model, stop, onOpen, events }: { L: LanesWire; model: Sid
           <span className="sb-st">{history.length || ''}</span>
         </button>
         <Fold open={open}>
-          {history.map((x) => <PastRow key={x.id} x={x} kid stop={stop === `past:${x.id}`} when={historyWhen(x.modified)} onOpen={onOpen} />)}
-          {!history.length && <div className="sb-none kid">Nothing earlier here</div>}
+          <History id={id} items={history} stop={stop} onOpen={onOpen} />
         </Fold>
       </React.Fragment>
     );
   };
   return (
-    <section aria-label="Projects" ref={box}>
-      <div className="sb-sec">
+    <section className="sb-projs" aria-label="Projects" ref={box}>
+      {/* Stuck to the list's foot while its folders are below it. */}
+      <div className="sb-sec stick" onClick={(e) => e.target === e.currentTarget.firstChild && e.currentTarget.nextElementSibling?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' })}>
         <h2>Projects</h2>
         <button className="sb-add" aria-label="New project" title="New project: a name, and any folders you like" onClick={openNewProject}>
           <Glyph n="plus" size={16} />
@@ -490,8 +553,6 @@ function Projects({ L, model, stop, onOpen, events }: { L: LanesWire; model: Sid
   );
 }
 
-// ---------------------------------------------------------------- the lists
-
 type StateFilter = 'all' | 'waiting' | 'working' | 'error';
 const STATE_PILLS: [StateFilter, string][] = [['all', 'All'], ['waiting', 'Needs you'], ['working', 'Working'], ['error', 'Errors']];
 
@@ -512,20 +573,46 @@ function RailMenu({ at, onClose, strip, projects }: { at: { x: number; y: number
 
 type ListProps = RowActions & { L: LanesWire; say: (text: string) => void };
 
-/** Reopens a closed conversation; says so when its folder is gone. */
-const useReopen = (L: LanesWire, say: (text: string) => void) => {
-  const from = useRef(L.focused);
-  from.current = L.focused;
-  return useCallback((x: SessionSummary) => void reopen(x, from.current).then((ok) => !ok && say(`The folder of this conversation is gone${x.cwd ? `: ${x.cwd}` : ''}`)), [say]);
+/** Reopens a closed conversation, or says why not. By key, the keyboard goes along: to its row while it opens, then to its session's. */
+const useReopen = (L: LanesWire, say: (text: string) => void, want: (key: string) => void): OpenPast => {
+  const live = useRef({ from: L.focused, want });
+  live.current = { from: L.focused, want };
+  return useCallback(
+    (x, byKey) => {
+      if (byKey) live.current.want(openingId(x.id));
+      void reopen(x.id, live.current.from).then((r) => {
+        if (r && !r.ok) say(r.why === 'folder' ? `Not reopened: its folder is gone${x.cwd ? ` (${x.cwd})` : ''}` : 'Not reopened: its transcript could not be read. It may have been deleted');
+        else if (r && byKey) live.current.want(r.laneId);
+      });
+    },
+    [say],
+  );
+};
+
+/** How many closed ones have room under Recents. height: of the list; without it, what the window leaves for one. */
+const roomFor = (L: LanesWire, height?: number) => {
+  const ais = 1 + (L.codexAccount ? 1 : 0) + (L.agyAccount ? 1 : 0);
+  return closedRoom(height ?? window.innerHeight - 124 - ais * 24, L.lanes.length, L.lanes.filter((l) => l.status === 'waiting').length);
 };
 
 const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn, setFilterOn }: ListProps & { filterOn: boolean; setFilterOn: (on: boolean) => void }) {
   useTick(true, 60_000); // the closed rows' times
-  const [extra, setExtra] = useState(0);
-  const model = useSidebarModel(L, CLOSED + extra);
+  const minute = Math.floor(Date.now() / 60_000);
   const nav = useNav(L.focused);
+  const [height, setHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const el = nav.box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHeight(el.clientHeight));
+    ro.observe(el);
+    setHeight(el.clientHeight);
+    return () => ro.disconnect();
+  }, []);
+  const room = roomFor(L, height);
+  const [extra, setExtra] = useState(0);
+  const model = useSidebarModel(L, room + extra);
   const field = useRef<HTMLInputElement>(null);
-  const reopenRow = useReopen(L, say);
+  const reopenRow = useReopen(L, say, nav.want);
   const byId = useMemo(() => new Map(L.lanes.map((l) => [l.id, l])), [L.lanes]);
   const shown = useMemo(() => openOrder(L.lanes), [L.lanes]);
   const drop = useRowDrop(shown);
@@ -562,14 +649,15 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
   }, []);
   const has = (...texts: (string | undefined)[]) => !q || texts.some((t) => t?.toLowerCase().includes(q));
   const hits = filtering ? shown.filter((l) => (only === 'all' || shownStatus(l) === only) && has(l.name, base(l.root), l.branch)) : [];
-  const found = q && only === 'all' ? [...model.closed, ...model.projects.flatMap((p) => p.history), ...model.loose].filter((x) => has(x.title, x.cwd && base(x.cwd))).sort((a, b) => b.modified - a.modified).slice(0, FOUND) : [];
+  const found = q && only === 'all' ? [...model.closed, ...model.projects.flatMap((p) => p.history), ...model.loose].filter((x) => has(x.title, x.cwd && base(x.cwd))).sort((a, b) => lastHad(b) - lastHad(a)) : [];
+  const workers = useMemo(() => workerRows(shown), [shown]);
 
   const row = (id: string) => {
     const l = byId.get(id);
     if (!l) {
       const x = pastById(openingOf(id));
       return x && (
-        <div key={id} className="sb-row" aria-busy="true">
+        <div key={id} className="sb-row" data-nav={id} tabIndex={-1} aria-busy="true">
           <Lead swatch={x.swatch} />
           <span className="sb-nm">{rowText(titleOf(x.title), x.swatch)}</span>
           <span className="sb-st"><StateMark kind="working" /></span>
@@ -593,13 +681,14 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
         acct={accts.get(l.accountId)}
         notes={[project && project !== base(l.root) && `In ${project}`, goal && goalTitle(goal).replace('\n', ', '), link?.title].filter(Boolean).join('\n')}
         linkIds={link?.ids.join(' ')}
+        worker={workers.has(id)}
         line={drop.lineOf(id)}
       />
     );
   };
-  const past = (x: SessionSummary) => <PastRow key={x.id} x={x} stop={nav.stop === `past:${x.id}`} when={closedWhen(x.modified)} onOpen={reopenRow} />;
+  const past = (x: SessionSummary) => <PastRow key={x.id} x={x} stop={nav.stop === `past:${x.id}`} clock={minute} onOpen={reopenRow} />;
   const closed = model.closed as SessionSummary[];
-  const more = closed.slice(CLOSED);
+  const more = closed.slice(room);
   const counts = stateCounts(L.lanes);
   return (
     <>
@@ -631,7 +720,7 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
                 if (e.key === 'Enter' && (hits[0] || found[0])) {
                   e.preventDefault();
                   if (hits[0]) open(hits[0].id);
-                  else reopenRow(found[0]);
+                  else reopenRow(found[0] as SessionSummary, true);
                   setQuery('');
                 } else if (e.key === 'ArrowDown') {
                   e.preventDefault();
@@ -658,7 +747,8 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
           <section aria-label="Found">
             {hits.map((l) => row(l.id))}
             {hits.length > 0 && found.length > 0 && <div className="sb-gap" />}
-            {found.map((x) => past(x as SessionSummary))}
+            {found.slice(0, FOUND).map((x) => past(x as SessionSummary))}
+            {found.length > FOUND && <div className="sb-none">Showing {FOUND} of {found.length} closed ones. Type more to narrow it</div>}
             {!hits.length && !found.length && <div className="sb-none">No session matches</div>}
           </section>
         ) : (
@@ -666,8 +756,8 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
             <section aria-label="Recents">
               <div className="sb-sec"><h2>Recents</h2></div>
               <div {...drop.bind}>{model.open.map(row)}</div>
-              {closed.length > 0 && <div className="sb-gap" />}
-              {closed.slice(0, CLOSED).map(past)}
+              {(closed.length > 0 || model.earlier > 0) && <div className="sb-gap" />}
+              {closed.slice(0, room).map(past)}
               <Fold open={more.length > 0}>
                 {Array.from({ length: Math.ceil(more.length / MORE) }, (_, i) => (
                   <Fold key={i} open enter={i > 0}>{more.slice(i * MORE, (i + 1) * MORE).map(past)}</Fold>
@@ -684,7 +774,6 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
                 </button>
               )}
             </section>
-            <div className="sb-gap" />
             <Projects L={L} model={model} stop={nav.stop} onOpen={reopenRow} events />
           </>
         )}
@@ -692,8 +781,6 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
     </>
   );
 });
-
-// ---------------------------------------------------------------- the foot
 
 type FootProps = {
   L: LanesWire;
@@ -732,9 +819,8 @@ function Foot({ L, windows, onWindows, strip }: FootProps & { strip?: boolean })
     setAt(undefined);
     key.current?.focus({ preventScroll: true });
   };
-  const running = L.lanes.reduce((n, l) => n + l.ports.length, 0);
   const crashed = L.lanes.reduce((n, l) => n + (l.crashed?.length ?? 0), 0);
-  const servers = crashed ? `${crashed} dev ${crashed === 1 ? 'server' : 'servers'} crashed` : running ? `${running} dev ${running === 1 ? 'server' : 'servers'} running` : '';
+  const servers = crashed ? `${crashed} dev ${crashed === 1 ? 'server' : 'servers'} crashed` : '';
   return (
     <div className="sb-foot" ref={box}>
       <button
@@ -762,8 +848,8 @@ function Foot({ L, windows, onWindows, strip }: FootProps & { strip?: boolean })
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => window.dispatchEvent(new Event(OPEN_MENUS))}
       >
-        {servers && <span className={`sb-srv${crashed ? ' bad' : ''}`} aria-hidden="true">{crashed || running}</span>}
         <Glyph n="more" />
+        {crashed > 0 && <i className="sb-crash" aria-hidden="true" />}
       </button>
       {at && (
         <RackMenu at={at} name="Windows" label="Layout" row onClose={shut}>
@@ -788,8 +874,6 @@ function Foot({ L, windows, onWindows, strip }: FootProps & { strip?: boolean })
     </div>
   );
 }
-
-// ---------------------------------------------------------------- open
 
 /** Share of the sidebar the file tree takes (remembered); 2/5 unless you drag it. */
 const RAIL_FILES_KEY = 'quill.railFilesShare';
@@ -870,7 +954,36 @@ export const Rail = React.memo(function Rail({ L, open, beside, close, say, file
   );
 });
 
-// ---------------------------------------------------------------- collapsed
+/** Sessions that need you and are scrolled out of the strip, by the end they are past. */
+function useHiddenAsks(box: React.RefObject<HTMLDivElement | null>, lanes: LaneSummary[]) {
+  const [at, setAt] = useState({ up: false, down: false });
+  const asking = lanes.filter((l) => l.status === 'waiting').map((l) => l.id);
+  const past = (end: 'up' | 'down') => {
+    const el = box.current;
+    if (!el) return [];
+    const r = el.getBoundingClientRect();
+    return asking.flatMap((id) => {
+      const t = el.querySelector<HTMLElement>(`[data-lane="${id}"]`);
+      const b = t?.getBoundingClientRect();
+      const middle = b && (b.top + b.bottom) / 2;
+      return t && middle !== undefined && (end === 'up' ? middle < r.top : middle > r.bottom) ? [t] : [];
+    });
+  };
+  const look = () => {
+    const next = { up: past('up').length > 0, down: past('down').length > 0 };
+    setAt((v) => (v.up === next.up && v.down === next.down ? v : next));
+  };
+  const latest = useRef(look);
+  latest.current = look;
+  useLayoutEffect(look, [asking.join(), lanes.length]);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => latest.current());
+    if (box.current) ro.observe(box.current);
+    return () => ro.disconnect();
+  }, []);
+  // The nearest one first.
+  return { ...at, look, show: (end: 'up' | 'down') => past(end).at(end === 'up' ? -1 : 0)?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }) };
+}
 
 /** The sidebar as a 56px strip (window under STRIP_BELOW, two windows or more, or your pick). The same order and drags. */
 export const RailStrip = React.memo(function RailStrip({ L, open, beside, close, say, onToggle, onAccounts, windows, onWindows }: ListProps & FootProps & { onToggle: () => void }) {
@@ -891,9 +1004,13 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
     open(l.id);
     setTimeout(() => window.dispatchEvent(new CustomEvent(RENAME_EVENT, { detail: l.id })), 60);
   };
+  const started = useRef(false);
   useEffect(() => {
-    nav.box.current?.querySelector(`[data-lane="${L.focused}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [L.focused, L.lanes.length]);
+    // Not on the first draw: the strip starts at its first session.
+    if (started.current) nav.box.current?.querySelector(`[data-lane="${L.focused}"]`)?.scrollIntoView({ block: 'nearest' });
+    started.current = true;
+  }, [L.focused]);
+  const edge = useHiddenAsks(nav.box, shown);
   return (
     <nav
       className="rail rail-strip sb-strip"
@@ -911,13 +1028,15 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
         <Glyph n="plus" />
       </button>
       <i className="sb-hr" />
-      <div className="sb-tiles" {...nav.bind} {...drop.bind}>
+      <div className="sb-tilebox">
+      {edge.up && <button className="sb-edge up" aria-label="A session above needs you" title="A session above needs you" onClick={() => edge.show('up')} />}
+      <div className="sb-tiles" onScroll={edge.look} {...nav.bind} {...drop.bind}>
         {shown.map((l, i) => {
           const { name, swatch } = nameOf(l);
           const kind = railKind(l, bgLive(l));
           const on = l.id === L.focused;
           const line = drop.lineOf(l.id);
-          const words = `${name}\n${KIND_WORD[kind][0].toUpperCase()}${KIND_WORD[kind].slice(1)}${l.status === 'waiting' ? `: ${askLine(l)}` : ''}`;
+          const words = `${name}\n${KIND_WORD[kind][0].toUpperCase()}${KIND_WORD[kind].slice(1)}${l.status === 'waiting' ? `: ${askWordsOf(l)}` : ''}`;
           return (
             <button
               key={l.id}
@@ -953,13 +1072,15 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
                 }
               }}
             >
-              {swatch ? <span aria-hidden="true">{swatch}</span> : <span className="sb-mono" style={l.color ? { boxShadow: `inset 0 0 0 1.5px ${l.color}` } : undefined} aria-hidden="true">{monogram(name)}</span>}
+              {swatch ? <span aria-hidden="true">{swatch}</span> : <span className="sb-mono" style={l.color ? { background: `color-mix(in srgb, ${l.color} 24%, transparent)` } : undefined} aria-hidden="true">{monogram(name)}</span>}
               {kind !== 'seen' && kind !== 'idle' && (
-                <span className="sb-bd" data-kind={kind} aria-hidden="true">{kind === 'working' || kind === 'compacting' || kind === 'background' ? <StateMark kind={kind} /> : <i />}</span>
+                <span className="sb-bd" data-kind={kind} aria-hidden="true">{kind === 'working' || kind === 'compacting' || kind === 'background' ? <StateMark kind={kind} size="strip" /> : <i />}</span>
               )}
             </button>
           );
         })}
+      </div>
+      {edge.down && <button className="sb-edge down" aria-label="A session below needs you" title="A session below needs you" onClick={() => edge.show('down')} />}
       </div>
       <i className="sb-hr" />
       <button ref={folder} className="sb-ib" aria-label="Projects" aria-haspopup="dialog" aria-expanded={projects} title="Projects and their earlier sessions" onMouseDown={(e) => e.preventDefault()} onClick={() => setProjects((v) => !v)}>
@@ -970,7 +1091,7 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
       <Foot L={L} onAccounts={onAccounts} windows={windows} onWindows={onWindows} strip />
       {projects && folder.current && (
         <SidePopover anchor={folder.current} place="right" label="Projects" until={L.focused} onClose={() => setProjects(false)} className="sb-projects">
-          <ProjectsCard L={L} say={say} />
+          <ProjectsCard L={L} say={say} want={nav.want} />
         </SidePopover>
       )}
       {menu && <RailMenu at={menu} strip projects={[]} onClose={() => setMenu(undefined)} />}
@@ -979,11 +1100,11 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
   );
 });
 
-/** The strip's Projects: the same folders. Nothing else lists the last closed ones here, so none are held back. */
-function ProjectsCard({ L, say }: { L: LanesWire; say: (text: string) => void }) {
-  const model = useSidebarModel(L, 0);
+/** The strip's Projects: what the open sidebar has in them, so the ones it lists under Recents are not here either. */
+function ProjectsCard({ L, say, want }: { L: LanesWire; say: (text: string) => void; want: (key: string) => void }) {
+  const model = useSidebarModel(L, roomFor(L));
   const nav = useNav('');
-  const onOpen = useReopen(L, say);
+  const onOpen = useReopen(L, say, want);
   return <div {...nav.bind}><Projects L={L} model={model} stop={nav.stop} onOpen={onOpen} /></div>;
 }
 

@@ -23,6 +23,20 @@ user's running app. The closed conversations in the sidebar, the start screen, `
 from `demoConversations()` (`PAST` in `demo.ts`); `listSessions` and `pastConversations` read no transcript in these runs. Details shows the temp path: before sharing a
 shot, set `TEMP` / `TMP` to a neutral folder, and `CLAUDE_CONFIG_DIR` to an empty one.
 
+### An isolated run
+
+What keeps a run away from this PC's conversations and app data:
+
+| Run | Its app data | Conversations |
+|---|---|---|
+| `QUILL_DEMO=1` | `DEMO_PROFILE`, removed on quit | `demoConversations()`; nothing is read |
+| `QUILL_SNAPSHOT=<png>` without demo | the same | none listed |
+| neither: `--user-data-dir=<folder>` | that folder, never an older install's (`OWN_PROFILE`) | what `CLAUDE_CONFIG_DIR` has. **Without it, the real ones** |
+
+So a throwaway run that is not a demo needs both `--user-data-dir=<folder>` and `CLAUDE_CONFIG_DIR=<an empty folder that exists>`. Codex's conversations are listed there only when `CODEX_HOME` is set as well, Antigravity's never.
+It still reads Codex's limits and gh's logins of this PC unless `CODEX_HOME` and `GH_CONFIG_DIR` point elsewhere, and may refresh the Start-menu shortcut (`ensureShortcut()`; `scripts/perf/launch.ts` stops that: `args` and `env` make this run).
+`closed-names.json` is in the app data of the run, like `lanes.json`.
+
 Safety rules (keep them when adding a path that could start Claude or touch the system):
 - No Claude process, ever: every session gets `noClaude` (`noClaude()` in `src/main/index.ts`), so
   `Session.startSoon()` refuses and the transcript says 'Demo run: Claude is not started'. That covers a

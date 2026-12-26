@@ -178,6 +178,7 @@ function UsageCard({ L, onAccounts }: { L: LanesWire; onAccounts: () => void }) 
   useTick(true, 30_000);
   const [pace, setPace] = useState<Record<string, LimitPace>>({});
   const [syncing, setSyncing] = useState(false);
+  const [more, setMore] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -211,26 +212,28 @@ function UsageCard({ L, onAccounts }: { L: LanesWire; onAccounts: () => void }) 
         <span className="uc-hd">Week</span>
         {rows.map(({ a, five, week, p, sessions }) => (
           <React.Fragment key={a.id}>
-            <span className={`uc-ac${a.id === cur ? ' cur' : ''}`} title={a.label}>{nameOf(a)}</span>
-            <Meter w={five} ghost={p?.pace} />
+            <span className={`uc-ac${a.id === cur ? ' cur' : ''}`} title={`${a.label}${a.id === cur ? '\nThis session runs on it' : ''}`}>{nameOf(a)}</span>
+            <Meter w={five} ghost={more ? p?.pace : undefined} />
             <Meter w={week} week />
-            <span className="uc-sub">
-              {a.id === cur ? `This session${sessions > 1 ? ` + ${sessions - 1}` : ''}` : `${sessions || 'No'} ${sessions === 1 ? 'session' : 'sessions'}`}
-            </span>
-            <span className="uc-sub">
-              {inTime(five)}
-              {p && five && (p.pace > 100 ? <span className="warn">, runs out {p.outAt ? resetShort(p.outAt / 1000) : 'first'}</span> : <span title={`At this pace it reads ${p.pace}% when it resets`}>, pace {p.pace}%</span>)}
-            </span>
-            <span className="uc-sub">{inTime(week)}</span>
+            {more && (
+              <>
+                <span className="uc-sub">{a.id === cur ? `This session${sessions > 1 ? ` + ${sessions - 1}` : ''}` : `${sessions || 'No'} ${sessions === 1 ? 'session' : 'sessions'}`}</span>
+                <span className="uc-sub">
+                  {inTime(five)}
+                  {p && five && (p.pace > 100 ? <span className="warn">, runs out {p.outAt ? resetShort(p.outAt / 1000) : 'first'}</span> : <span title={`At this pace it reads ${p.pace}% when it resets`}>, pace {p.pace}%</span>)}
+                </span>
+                <span className="uc-sub">{inTime(week)}</span>
+              </>
+            )}
           </React.Fragment>
         ))}
       </div>
-      {near.length > 0 && (
-        <p className="uc-note">
-          {near.map((r) => nameOf(r.a)).join(', ')} {near.length === 1 ? 'is' : 'are'} near the limit.
-          {roomy ? ` ${nameOf(roomy.a)} has room.` : ''}
+      <div className="uc-foot">
+        <p>
+          {near.length > 0 && `${near.map((r) => nameOf(r.a)).join(', ')} ${near.length === 1 ? 'is' : 'are'} near the limit.${roomy ? ` ${nameOf(roomy.a)} has room.` : ''}`}
         </p>
-      )}
+        <button className="uc-key" aria-expanded={more} title="Time left, pace and sessions of each account" onClick={() => setMore((v) => !v)}>{more ? 'Less' : 'Details'}</button>
+      </div>
     </>
   );
 }

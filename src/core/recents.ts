@@ -14,6 +14,8 @@ type Conversation = {
   id: string;
   title: string;
   modified: number;
+  /** When its session closed in the app: that is when you last had it, however old its last turn. */
+  closedAt?: number;
   cwd?: string;
   engine?: 'codex' | 'antigravity';
   archived?: boolean;
@@ -45,6 +47,8 @@ export type SidebarModel = {
   loose: Conversation[];
   readonly [reopenState]: ReopenState;
 };
+
+export const lastHad = (c: Pick<Conversation, 'modified' | 'closedAt'>) => Math.max(c.modified, c.closedAt ?? 0);
 
 const norm = (folder: string) => folder.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 
@@ -89,7 +93,7 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
   const seen = new Set(input.open.map(({ conversationId }) => conversationId));
   const candidates: Candidate[] = [];
   const defaultFolder = norm(input.defaultFolder ?? 'C:/dev');
-  for (const conversation of [...input.past].sort((a, b) => b.modified - a.modified)) {
+  for (const conversation of [...input.past].sort((a, b) => lastHad(b) - lastHad(a))) {
     if (conversation.archived || seen.has(conversation.id)) continue;
     seen.add(conversation.id);
     candidates.push({ conversation, projectId: projectForFolder(conversation.cwd, input.projects, defaultFolder) });
@@ -119,6 +123,21 @@ export function openOrder<T extends { id: string; pinned?: boolean; orchestrator
 
 /** Newest first with openedAt filled in. sidebarModel() keeps the input order of pinned sessions, so theirs is turned here too. */
 export const asOpened = (lanes: readonly Omit<OpenSession, 'openedAt'>[]): OpenSession[] => lanes.map((l, openedAt) => ({ ...l, openedAt })).reverse();
+
+/** The sidebar's heights in px, as custom.css has them. */
+const ROW = 32;
+const ASKING_ROW = 46;
+const HEADING = 30;
+const MORE_ROW = 26;
+const GAP = 6;
+/**
+ * How many closed conversations fit under the open ones: 4, 2 or none, so a short window still shows every open session
+ * and the Projects heading. The rest is behind "N earlier".
+ */
+export function closedRoom(height: number, open: number, asking: number): number {
+  const left = height - HEADING - open * ROW - asking * (ASKING_ROW - ROW) - GAP - MORE_ROW - HEADING;
+  return left >= 4 * ROW ? 4 : left >= 2 * ROW ? 2 : 0;
+}
 
 /** A drag: the order on screen after the move, turned back into main's array. */
 export const laneOrderOf = (shown: readonly string[]): string[] => [...shown].reverse();

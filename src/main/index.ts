@@ -21,7 +21,8 @@ import { waveFrame, WAVE_STILL } from '../core/wave';
 import { runStatusLine, statusCommand } from './statusline';
 import { execOff } from './exec';
 import { invalidateConversations, pool, promptHistory } from './conversations';
-import { closedNamesWriter, keepClosedName } from './closednames';
+import { closedNamesWriter, keepClosed } from './closednames';
+import { pastChanged } from './ipc-servers';
 import { customTitleFor, pickName, splitSwatch } from '../core/title';
 import { transcriptFile, heldByTerminal, LIVE_MS, liveElsewhere, Session, type FollowSource, type Entry, type Hunk, type Pending, type PromptImage, type ResumePlan, type State, type WorkflowRun } from '../core/session';
 import type { Engine } from '../core/engine';
@@ -65,7 +66,6 @@ import './ipc-changes';
 import './ipc-git';
 import './ipc-plans';
 import './ipc-review';
-import './ipc-servers';
 import './ipc-start';
 import { cancelOpinion } from './opinions';
 import { closeCouncil } from './council';
@@ -104,10 +104,13 @@ if (DEMO_PROFILE) {
   });
 }
 
+/** A profile named on the command line (--user-data-dir): a throwaway one, or a second one on purpose. */
+export const OWN_PROFILE = app.commandLine.getSwitchValue('user-data-dir') || undefined;
+if (OWN_PROFILE && !DEMO_PROFILE) app.setPath('userData', resolve(OWN_PROFILE));
 // Accounts, saved secrets and open sessions of an install from before the rename stay where they are: Electron would
-// otherwise take the new package name's folder and start empty.
+// otherwise take the new package name's folder and start empty. Never from a named profile: it would write into yours.
 const OLD_DATA = join(app.getPath('appData'), 'quill');
-if (!DEMO_PROFILE && ['lanes.json', 'accounts.json'].some((f) => existsSync(join(OLD_DATA, f)))) app.setPath('userData', OLD_DATA);
+if (!DEMO_PROFILE && !OWN_PROFILE && ['lanes.json', 'accounts.json'].some((f) => existsSync(join(OLD_DATA, f)))) app.setPath('userData', OLD_DATA);
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -1182,6 +1185,8 @@ export function addLane(
     worker?: boolean;
     /** The conversation it continues (Continue on...): your note on that one comes along. */
     noteFrom?: string;
+    /** sessionId could not be read. */
+    onLoadError?: () => void;
   } = {},
 ): Lane {
   const id = `l${nextLane++}`;
@@ -1291,7 +1296,7 @@ export function addLane(
     void session.load(from, undefined, opts.plan ? { ...opts.plan, detached: !opts.sessionId } : undefined, follow, opts.inheritedTitle).then(() => {
       setRoot(l, inferRoot(l));
       pushNow();
-    }, () => {});
+    }, () => opts.onLoadError?.());
   }
   if (opts.at !== undefined && opts.at < lanes.length - 1) lanes.splice(opts.at, 0, lanes.pop()!);
   if (opts.focus !== false) focusLane(l.id);
@@ -1403,7 +1408,7 @@ export function closeLane(id: string, opts: { remember?: boolean } = {}) {
   killSessionTerminals(l.id);
   const sid = l.session.state.sessionId;
   if (sid && !l.session.state.follow) released.set(sid, Date.now());
-  keepClosedName(sid, l);
+  keepClosed(sid, { name: l.name, autoName: l.autoName, engine: engineOf(l) });
   if (opts.remember !== false) lastClosed = { at: i, cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, pinned: l.pinned, links: { id: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration } };
   l.unsub();
   moveLinks(l.id);
@@ -1421,6 +1426,7 @@ export function closeLane(id: string, opts: { remember?: boolean } = {}) {
   else if (focusedId === id) focusLane(visible.find((x) => x !== id && lanes.some((y) => y.id === x)) ?? lanes[Math.min(i, lanes.length - 1)].id);
   save();
   pushNow();
+  pastChanged({ closedLane: id, others: !!engineOf(l) });
 }
 
 // Sessions on screen or active in the last 2 minutes get their branch / dirty dot every 15 s; the rest every
