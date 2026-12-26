@@ -17,7 +17,7 @@ astigmatism, so body text sits at Lc 75 to 90; the typeface matters less than si
 - **Five inks** (values and uses: [custom-look](../custom-look.md)). The dimmest is never for text someone has to read. Upstream uses `--ink-4` for just
   that, in hundreds of rules, so `body` points `--ink-4` and `--ink-5` at `--ink-3`; the dim step is `--ink-hint`.
 - **Disabled is an ink, not an opacity**: opacity takes the text down with its ground, to a level nobody chose. An icon without words keeps the opacity.
-- **Sizes**: replies stay at 0040's 15px / 1.6 and prompts at 15px / 1.55, in every layout (14px / 1.5 in the dense transcript); plans 14px / 1.55; code and diffs 13px / 1.6; tool rows 12.5 to 13px; labels, times and
+- **Sizes**: replies stay at 0040's 15px / 1.6 and prompts at 15px / 1.55, in every layout (14px / 1.5 in the dense transcript); plans 14px / 1.55; code 13px / 1.6 and diff text 12.5px on a 21px line (a larger diff face would move its wraps); tool rows 12.5 to 13px; labels, times and
   keys 12px, and nothing smaller.
 - **Weights**: 400 to read, 500 for emphasis and labels, 600 for a title of one line.
 - **Lines** of prose stop at about 76 characters (`64ch`: a `0` is wider than an average letter): the cap is on paragraphs, headings and list items. Code, tables and diffs use the width, also inside a list or a quote.

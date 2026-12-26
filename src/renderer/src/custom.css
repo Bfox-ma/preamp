@@ -1341,8 +1341,6 @@
 :root[data-theme="night"] :is(.dlg-doc-body, .pane .cbox.dlg .cbox-inner.plan) .md { font: 400 14px/1.55 var(--font); color: var(--ink-0); }
 :root[data-theme="night"] :is(.preview-body, .chg-review) :is(.cdl, .chg-cell, .code-line) { line-height: 21px; }
 :root[data-theme="night"] :is(.preview-body, .chg-review) .code-line { font-size: 13px; }
-/* 13px letters on 12.5px's advance (Cascadia Mono, 0.586em), and only on .tx: a diff line wraps where it did upstream. */
-:root[data-theme="night"] :is(.cdl, .chg-cell) .tx { font-size: 13px; letter-spacing: -0.3px; }
 /* Fills lighter than --st-float: --ink-3 is under Lc 60 there. */
 :root[data-theme="night"] :is(.dlg-cap, .dlg-hint-key, .tabs button[aria-selected='true'], .tree-row.on, .st-ah-back, .mbar-title.open, .mbar-item.hl, .rk-it:hover, .cmenu-row.on, .dlg-batch-row.on, .dlg-btn:not(.pri), .sc-row:is(.sc-sel, :hover), .plan .cmenu-row) { --ink-3: var(--ink-2); --ink-4: var(--ink-2); --ink-5: var(--ink-2); }
 :root[data-theme="night"] .pane .cbox.dlg .cmenu-row .txt { color: var(--ink-1); }

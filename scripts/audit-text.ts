@@ -99,7 +99,7 @@ const COLLECT = String.raw`await (async () => {
   // The app's own state and syntax tokens, then the colours the user picks; a :root token follows the element's own scope (.hot, .ok).
   const STATE = ['--work', '--work-text', '--need', '--need-text', '--warn', '--err', '--err-text', '--success', '--action', '--action-hi', '--accent', '--accent-hi', '--t-green', '--t-red', '--t-warn', '--t-green-text', '--t-red-text'];
   const USER = ['--acct', '--tab', '--proj'];
-  const NORD = ['#81a1c1', '#8b93a6', '#8fbcbb', '#88c0d0', '#a3be8c', '#ebcb8b', '#d08770', '#bf616a', '#5e81ac'];
+  const NORD = ['#81a1c1', '#8fafce', '#8b93a6', '#a3aabb', '#8fbcbb', '#88c0d0', '#a3be8c', '#ebcb8b', '#d08770', '#bf616a', '#5e81ac'];
   const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
   const kindOf = (el, c) => {
     const s = getComputedStyle(el), has = (names) => names.some((n) => { const v = s.getPropertyValue(n).trim(); return v && same(rgba(v), c); });
