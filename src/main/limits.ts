@@ -2,7 +2,7 @@
 import { AGY_ID, refreshAgy } from './agyAccount';
 import { accountEnv, accountExists, type AccountInfo, accountLabel, fetchUsage, listAccounts, setSwitchPlan, switchPlan } from './accounts';
 import { CODEX_ID, type CodexWindows, refreshCodex } from './codexAccount';
-import { addLane, byId, DEMO, engineFor, engineOf, focusLane, gitRun, type Lane, laneName, lanes, limitsSeen, push, sampleLimits, save, setLaneAccount, setRoot, SNAPSHOT } from './index';
+import { addLane, byId, customTitle, DEMO, engineFor, engineOf, focusLane, gitRun, type Lane, laneName, lanes, limitsSeen, push, sampleLimits, save, setLaneAccount, setRoot, SNAPSHOT } from './index';
 import { workSoFar } from '../core/engine';
 import { planReset } from '../core/limits';
 import { isAbsolute } from 'node:path';
@@ -103,10 +103,12 @@ export async function continueOn(l: Lane, accountId: string): Promise<Lane | und
     color: l.color,
     // A name you gave stays yours (autoName would be replaced by a title of its own).
     name: l.name,
-    autoName: l.autoName ?? laneName(l),
+    autoName: l.autoName ?? (customTitle(l) ? undefined : laneName(l)),
+    inheritedTitle: customTitle(l),
     projectId: l.projectId,
     pinned: l.pinned,
     noteFrom: l.session.state.sessionId ?? l.noteFrom,
+    continues: l.id,
     at: lanes.indexOf(l) + 1,
   });
   n.session.carryFrom({ name: laneName(l), agent: agentName(l), work: workSoFar([...new Set(files)], stat) }, l.session.state.entries);
@@ -171,7 +173,7 @@ async function pingUsage(id: string): Promise<State['limits'] | undefined> {
   }
   return Object.keys(out).length ? out : undefined;
 }
-/** The title bar's Sync: the default login by the usage endpoint, every saved account by pingUsage(). */
+/** The rail head's Sync: the default login by the usage endpoint, every saved account by pingUsage(). */
 async function syncUsage() {
   await Promise.all([
     ...listAccounts().accounts.map(async (a) => {

@@ -107,7 +107,7 @@ export type { ResumeScope, SessionSummary } from './conversations';
 export type LaneStatus = 'working' | 'waiting' | 'done' | 'error' | 'idle';
 /** A card a session pinned to the suggestions widget (pin_card): a countdown (until), progress (percent) or a note. */
 export type LanePin = { title: string; detail?: string; until?: number; percent?: number; at: number; expires: number };
-/** The title bar menus' window and edit actions (`winAction` channel). */
+/** The menus' window and edit actions (`winAction` channel). */
 export type WinAction = 'info' | 'minimize' | 'maximize' | 'reload' | 'devtools' | 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll';
 export type WinInfo = { maximized: boolean; version: string; electron: string; dev: boolean };
 /** A prompt saved for later in one session (Later, Alt+L): its text and when it was saved. */
@@ -115,6 +115,8 @@ export type LaterItem = { id: string; text: string; at: number };
 export type LaneSummary = {
   id: string;
   name: string;
+  /** The emoji that opens name, when you or your hook set that name (ADR 0041). name still has it. */
+  swatch?: string;
   root: string;
   /** The project you put it in (userprojects.ts); undefined = Unsorted. */
   projectId?: string;
@@ -151,6 +153,8 @@ export type LaneSummary = {
   handoff?: { from: string; options: { id: string; label: string; pct?: number; color?: string }[] };
   /** The conversation it continues (Continue on...): your note on that one is copied to this session. */
   noteFrom?: string;
+  /** The open session it was made from (Continue on...): the window puts it beside that one. */
+  continues?: string;
   branch?: string;
   status: LaneStatus;
   /** Short line under the name: "Working 2m 14s", "Allow Bash", "Done 4m ago". */
@@ -171,11 +175,19 @@ export type LaneSummary = {
   pin?: LanePin;
   /** Jobs the session scheduled with Claude Code (CronCreate, ScheduleWakeup, /loop), soonest first. */
   crons?: { id: string; schedule: string; recurring: boolean; prompt: string; next?: number }[];
-  /** Compacting the conversation (the rail's pressed wave). */
+  /** The wrap-up while one is on (ADR 0049). Its line is also `now`, unless it still waits. */
+  wrapup?: import('../core/wrapup').WrapupWire;
+  /** Compact is the bare /compact here: this session's turn ends count as its task done. */
+  compactBare?: boolean;
+  loading?: boolean;
+  /** Compacting the conversation (the rail's pressed wave); on Codex also while it is not working, for a typed /compact. */
   compacting?: boolean;
   /** Stopped at a usage limit, waiting to continue by itself (the rail's walking dot). */
   limited?: boolean;
   ctxPct: number;
+  /** As exact as k() prints it: a push for a digit nobody sees is wasted. */
+  ctxTokens: number;
+  ctxMax: number;
   waitingTool?: string;
   /** The pending prompt's id and target, so the lane card can show and answer it. */
   waitingId?: number;
@@ -204,7 +216,7 @@ export type LaneSummary = {
   later: LaterItem[];
   /** Dev servers (5170-5199, 8000-8099) whose process tree runs back to this lane's Claude, then the ones the app runs
    *  for it (dev_server; `server` is its id, for Stop). */
-  ports: { port: number; name: string; server?: string }[];
+  ports: { port: number; name: string; server?: string; /** The app's, not listening yet. */ starting?: boolean }[];
   /** A command runs in its Terminal tab: the tab's lamp. */
   termBusy?: boolean;
   /** Servers the app ran for this session that exited (crashed), until restarted or dismissed. */
@@ -225,6 +237,8 @@ export type LaneSummary = {
   following?: 'live' | 'idle';
   /** The newest live workflow run's progress for the rail ("Verify 1/3"): its current phase, that phase's done / total, failures in the run. */
   workflow?: { phase: string; done: number; total: number; failed: number; /** The phase's place (1-based) and how many phases the run has, for the rail's phase bar. */ index: number; phases: number };
+  /** Goes up when a changeStats answer for its folder is out of date (dropChangeStats). */
+  changeRev?: number;
   /** The rail's preview card (any session, focused or not), bounded so the push stays cheap: see peekOf(). */
   peek: LanePeek;
   /**
@@ -308,6 +322,6 @@ export type FileDiff = { kind: 'diff' | 'new' | 'deleted' | 'none' | 'nogit'; te
 export type RevertRequest = { at: number; expect: string[]; put: string[]; hash: string; root?: string; note: string; undoOf?: string };
 export type RevertResult = { ok: true; hash: string } | { ok: false; reason: 'changed' | 'gone' | 'binary' | 'large' | 'encoding' | 'mismatch' | 'moved' | 'demo' | 'follow' };
 /** +/- lines per changed file, keyed by its path relative to the session folder (lowercase, forward slashes). */
-export type ChangeStat = { add: number; del: number; status?: 'new' | 'deleted' | 'renamed'; binary?: boolean };
+export type ChangeStat = { add: number; del: number; /** 'same': as last committed. No entry at all: not measured. */ status?: 'new' | 'deleted' | 'renamed' | 'same'; binary?: boolean };
 export type { FileView, SaveResult } from './files';
 export type { ModelUse, StatsRange, UsageStats } from './stats';

@@ -18,7 +18,7 @@ async function main() {
   };
   try {
     await sleep(4500);
-    const ok = await ev(`(() => { const row = [...document.querySelectorAll('.lane.rl-row, .strip-item')].find((e) => e.textContent.includes('Chat renderers')); if (!row) return false; row.click(); return true; })()`);
+    const ok = await ev(`(() => { const row = [...document.querySelectorAll('.rl-row, .sb-tile')].find((e) => e.textContent.includes('Chat renderers')); if (!row) return false; row.click(); return true; })()`);
     console.log('opened:', ok);
     await sleep(1500);
     await ev(`(() => { const t = document.querySelector('.transcript'); if (t) t.scrollTop = t.scrollHeight; })()`);

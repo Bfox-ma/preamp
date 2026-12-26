@@ -4,6 +4,7 @@
 // reports everything else through `state` and `subscribe`. Features an engine lacks are absent from `capabilities`;
 // their methods still exist and answer with a note or a no-op, and the UI hides what the list says is missing.
 import type { Draft } from './draft';
+import type { OnTurn } from './ownturn';
 import type { AccountSummary, AgentItem, ContextReport, Decision, Entry, FollowSource, McpServer, PromptImage, ResumePlan, State } from './session';
 
 /** Which agent runs a session. */
@@ -39,6 +40,15 @@ export type Capability =
 
 export const ALL_CAPABILITIES: readonly Capability[] = ['rewind', 'fork', 'subagents', 'planMode', 'hooks', 'slashCommands', 'contextBreakdown', 'mcp', 'btw', 'follow', 'workflows'];
 
+export type SendOpts = {
+  queue?: boolean;
+  auto?: boolean;
+  images?: PromptImage[];
+  quiet?: boolean;
+  /** A turn of its own, never steered or merged, and this hears of that turn alone (OwnTurn): one at a time. */
+  turn?: OnTurn;
+};
+
 export interface Engine {
   readonly kind: EngineKind;
   readonly capabilities: ReadonlySet<Capability>;
@@ -46,11 +56,16 @@ export interface Engine {
   readonly cwd: string;
   /** Everything the UI shows; the engine mutates it and calls its subscribers. */
   state: State;
+  /** Bumped by every reset(): two conversations without an id yet are told apart by it. */
+  readonly resets: number;
+  /** The place in State.queue of the prompt sent with `turn`, while it waits there. */
+  readonly ownAt: number | undefined;
   subscribe(fn: () => void): () => void;
 
   // ---- conversation
-  /** Resume a saved conversation (`when` its last activity; `follow` a terminal still writing it). */
-  load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>): Promise<void>;
+  /** Resume a saved conversation (`when` its last activity; `follow` a terminal still writing it). Replaces
+   *  State.inheritedTitle, only once the conversation is bound. */
+  load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>, inheritedTitle?: string): Promise<void>;
   /** A fresh conversation in the same session. */
   reset(): void;
   forkFrom(source: { sessionId: string; forkPoint?: string; cwd: string; name?: string }, entries: Entry[]): Promise<void>;
@@ -65,7 +80,7 @@ export interface Engine {
   dispose(): void;
 
   // ---- turns
-  send(text: string, opts?: { queue?: boolean; auto?: boolean; images?: PromptImage[]; quiet?: boolean }): Promise<void>;
+  send(text: string, opts?: SendOpts): Promise<void>;
   /** Text for the agent with the next message (not shown as the user's). */
   tellClaude(text: string): void;
   /** A queued note joined to the next message; false when there is nothing to join it to. */
@@ -125,11 +140,11 @@ export interface Engine {
   showContext(cmd: string): Promise<boolean>;
 }
 
-/** The next thing to send from the queue, taken off it: a slash command by itself, else every message up to the next one. */
-export function takeQueued(queue: string[]): string {
-  const cmd = (t: string) => t.trimStart().startsWith('/');
+/** The next thing to send from the queue, taken off it: a slash command, or the one at `alone` (OwnTurn.place), by itself, else every message up to the next one. */
+export function takeQueued(queue: string[], alone?: number): string {
+  const cmd = (t: string, i: number) => i === alone || t.trimStart().startsWith('/');
   let n = 1;
-  if (!cmd(queue[0] ?? '')) while (n < queue.length && !cmd(queue[n])) n++;
+  if (!cmd(queue[0] ?? '', 0)) while (n < queue.length && !cmd(queue[n], n)) n++;
   return queue.splice(0, n).join('\n\n');
 }
 

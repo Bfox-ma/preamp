@@ -1,6 +1,7 @@
 import { runInTerminal, TerminalView } from './Terminal';
 import { openContext } from './Context';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { FILE_DRAG, FilePreview, flashSummary, unsavedIn, useUnsaved, type EditFlash, type TurnEdit } from './Files';
 import { OpenFile, Rich } from './Rich';
 import { PaneGoal } from './Goals';
@@ -12,8 +13,8 @@ import { currentTask, markBtwUsed, panelTasks, SpinnerSub, TaskList, taskItems, 
 import { type RewindAsk } from './Rewind';
 import { PaneDisplay, useDisplayScope, type DisplayId } from './Themes';
 import { ChipSelect, CopyButton, Icon, Ro } from './ui';
-import { AccountMark } from './icons';
-import { focusSession, useOpening, clearOpening } from './instant';
+import { AccountMark, Ico, type IconName } from './icons';
+import { focusSession, useOpening, clearOpening, takesKeys, useSteady } from './instant';
 import { AGENT_EVENT, AgentPanel, AgentView, panelAgents, setViewingAgent, TickPause, useTick } from './Agents';
 import { RUN_EVENT, runKey, runMatches, visibleRuns, WorkflowView, type RunViewMem } from './Workflow';
 import { Composer, makeDraft, type HistoryItem } from './Composer';
@@ -27,8 +28,11 @@ import { Ansi } from './Ansi';
 import { useNowHeader } from './viewPrefs';
 import type { OpinionBy, OpinionWhat } from '../../main/opinions';
 import { REVISE_ROUNDS, verdictOf } from '../../core/orchestration';
-import { CHANGE_EVENT, OPINION_EVENT, TASK_EVENT, MCP_EVENT, k, base, splitTouched, tilde, modelLabel, noProject, shortAccount, elapsed, ago, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, COMMIT_PROMPT, JUMP_TURN_EVENT, RUN_IN_TERM_EVENT } from './common';
-import { railKind, RENAME_EVENT, StripWave } from './SessionList';
+import { CHANGE_EVENT, OPINION_EVENT, TASK_EVENT, MCP_EVENT, k, base, splitTouched, tilde, modelLabel, noProject, shortAccount, elapsed, ago, clock, nowWords, yourQueue, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, COMMIT_PROMPT, JUMP_TURN_EVENT, RUN_IN_TERM_EVENT } from './common';
+import { RENAME_EVENT } from './SessionList';
+import { WindowMeters } from './Meters';
+import { focusWord, WindowTabs } from './WindowTabs';
+import { PaneCard, WaitingMark } from './PaneCard';
 import { OUTSIDE, OutsideDiff, OutsideList, useOutsideChanges } from './OutsideChanges';
 import { RecordColumn } from './Record';
 import { bgLive } from './SessionRail';
@@ -40,7 +44,8 @@ import { withStarter } from '../../core/home';
 import { SEND_EVENT } from './ChatImages';
 import { engineLabel } from '../../core/tools';
 import { clearComments, commentsOf, formatComments, subscribeComments, whereOf } from './diffComments';
-import { followWhere, FollowLine, AutoContinue, MEMORY_EVENT, askWords } from './Details';
+import { followWhere, FollowLine, AutoContinue, MEMORY_EVENT } from './Details';
+import { askWords } from './DetailsNow';
 
 /** An unsent prompt on its way to the session that replaces this blank one (another folder or agent); stale after a minute. */
 export type Carry = { text: string; at: number };
@@ -181,12 +186,10 @@ function TabLamp({ tab, me }: { tab: LaneView['tab']; me?: LaneSummary }) {
   if (tab === 'terminal' && me?.termBusy) return <span className="hf-lamp working" role="img" aria-label="A command is running" />;
   return null;
 }
-/** What a tab says when you rest on it. */
-function tabTitle(tab: LaneView['tab'], n: number, me?: LaneSummary): string {
-  const key = `Alt ${n}`;
-  if (tab === 'terminal' && me?.termBusy) return `A command is running (${key})`;
-  return key;
-}
+const TAB_LABEL: Record<LaneView['tab'], string> = { chat: 'Chat', changes: 'Changes', terminal: 'Terminal' };
+const TAB_ICON: Record<LaneView['tab'], IconName> = { chat: 'chat', changes: 'file', terminal: 'shell' };
+/** Names the view: a narrow window draws only its icon. */
+const tabTitle = (tab: LaneView['tab'], n: number, me?: LaneSummary) => `${TAB_LABEL[tab]}${tab === 'terminal' && me?.termBusy ? ': a command is running' : ''} (Alt ${n})`;
 
 // ---------------------------------------------------------------- one lane on screen (a pane)
 
@@ -228,7 +231,6 @@ function CommentsBar({ laneId, off, onSent }: { laneId: string; off?: string; on
   );
 }
 
-const TAB_LABEL: Record<LaneView['tab'], string> = { chat: 'Chat', changes: 'Changes', terminal: 'Terminal' };
 // Deliberate: no Files tab, files live in the rail; see docs/decisions/0013-files-in-the-rail.md
 export const TAB_ORDER: LaneView['tab'][] = ['chat', 'changes', 'terminal'];
 export type Toast = { text: string; at: number; undo?: () => void; ms?: number };
@@ -245,11 +247,13 @@ export type PaneApi = {
   mention: (rel: string) => void;
   /** A snip for the prompt (Snip.tsx): false while the prompt is not on screen. */
   attach: (blob: Blob) => boolean;
+  /** The '/' sheet to browse, or away again. False while the prompt cannot take the keyboard. */
+  browse: () => boolean;
   /** Ctrl+Shift+F: follow edits on / off in this pane. */
   toggleFollowEdits: () => void;
   /** Alt+[ / Alt+]: the walkthrough's previous / next step. False when no walkthrough is open. */
   walk: (dir: 1 | -1) => boolean;
-  /** The title bar's menus: run a command the app handles itself (/resume, /rewind, /help); false when it isn't one. */
+  /** The menus: run a command the app handles itself (/resume, /rewind, /help); false when it isn't one. */
   command: (text: string) => boolean;
   /** Find in transcript (Ctrl+F): the find bar over the chat, or transcript mode's own '/' search while that is on. */
   find: () => void;
@@ -263,32 +267,6 @@ function PaneLamp({ status }: { status: LaneStatus }) {
   const word: Record<LaneStatus, string> = { working: 'Working', waiting: 'Needs you', done: 'Finished', error: 'Stopped with an error', idle: 'Idle' };
   return <span className={`pnx-lamp hf-lamp ${status}`} role="img" aria-label={word[status]} title={word[status]} />;
 }
-
-/** A value that changes at most once a second, so a quick run of tool calls does not flicker. */
-function useSteady<T>(v: T, ms = 1000): T {
-  const [shown, setShown] = useState(v);
-  const at = useRef(0);
-  useEffect(() => {
-    if (v === shown) return;
-    const show = () => {
-      at.current = Date.now();
-      setShown(v);
-    };
-    const wait = at.current + ms - Date.now();
-    if (wait <= 0) return void show();
-    const t = setTimeout(show, wait);
-    return () => clearTimeout(t);
-  }, [v, shown]);
-  return shown;
-}
-
-/** '53s', '6m 04s', '1h 4m': the header's running clock. */
-const clock = (from?: number) => {
-  const s = Math.max(0, Math.floor((Date.now() - (from ?? Date.now())) / 1000));
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
-  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-};
 
 /**
  * What the session is doing, beside the name: elapsed while working with the current step ('Update(src/x.ts)',
@@ -322,11 +300,10 @@ const HandoffCard = React.memo(function HandoffCard({ id, h }: { id: string; h: 
   );
 });
 
-const PaneNow = React.memo(function PaneNow({ me, pending, split, onOpen }: { me?: LaneSummary; split: boolean; pending?: WireState['pending']; onOpen: () => void }) {
+const PaneNow = React.memo(function PaneNow({ me, pending, onOpen }: { me?: LaneSummary; pending?: WireState['pending']; onOpen: () => void }) {
   const status = me?.status ?? 'idle';
   useTick(status === 'working' || status === 'waiting');
-  const now = me?.now ?? '';
-  const working = status === 'working' ? (/^waiting for you/.test(now) ? now : now.replace(/^(\S+) (.+)$/, '$1($2)')) : '';
+  const working = me && status === 'working' ? nowWords(me) : '';
   const steady = useSteady(working);
   // The state word is a label; the time beside it a silver readout (state colour stays on the lamp).
   const bg = !!me && bgLive(me);
@@ -334,12 +311,8 @@ const PaneNow = React.memo(function PaneNow({ me, pending, split, onOpen }: { me
   const time = status === 'working' ? clock(me?.startedAt) : status === 'waiting' ? (me?.waitingSince ? elapsed(me.waitingSince) : '') : status === 'done' && me?.finishedAt ? ago(me.finishedAt) : '';
   const step = bg ? (me!.agents > 0 ? `Waiting on ${me!.agents} ${me!.agents === 1 ? 'agent' : 'agents'}` : `Workflow · ${me!.workflow?.phase ?? ''}`) : status === 'working' ? steady : status === 'waiting' ? (pending ? askWords(pending) : 'Waiting for you') : status === 'error' ? me?.error ?? '' : '';
   if (!word && !time && !step) return null;
-  const kind = me ? railKind(me, bg) : 'idle';
-  // Header design H3: the wave, the state word and time in plain text, then what it is doing (no chips).
   return (
     <span className={`pnx-now ${bg ? 'working bg' : status}`}>
-      {/* The rail's long wave; you are looking at this one, so done stays lit. */}
-      <StripWave kind={kind === 'seen' ? 'done' : kind} cells={split ? 5 : 7} />
       {word && <span className="pnx-word hf-label">{word}</span>}
       {time && <Ro className="pnx-time" text={time} />}
       {step &&
@@ -440,25 +413,20 @@ function ResumingLine({ title, size, since }: { title?: string; size?: number; s
 }
 /** A session picked before its state is here (main sends it with the focus push, a frame or two later): its
  *  header at once, the plate empty for that moment, so the click lands in its own frame. */
-export const PaneShell = React.memo(function PaneShell({ me, area, split, display }: { me: LaneSummary; area?: React.CSSProperties; split: boolean; display?: DisplayId }) {
+export const PaneShell = React.memo(function PaneShell({ me, active, area, split, display }: { me: LaneSummary; active: boolean; area?: React.CSSProperties; split: boolean; display?: DisplayId }) {
   const scope = useDisplayScope(display);
   return (
     <section
-      className={`pane active${split ? ' split' : ''}${me.color ? ' tabbed' : ''}`}
+      className={`pane${active ? ' active' : ''}${split ? ' split' : ''}${me.color ? ' tabbed' : ''}`}
+      data-pane={me.id}
       data-palette={display}
       style={{ ...scope, ...area, ...(me.color && { '--tab': me.color }) } as React.CSSProperties}
       aria-label={me.name}
       aria-busy="true"
     >
-      <div className={`lane-head pnx-head st-${me && bgLive(me) ? 'working' : me?.status ?? 'idle'}`}>
+      <div className="lane-head pnx-head">
         <PaneLamp status={me.status} />
-        <div className="head-title">
-          <h1>{me.name}</h1>
-          <div className="sub">
-            {!split && !noProject(me.root) && <span>{base(me.root)}{me.branch && ' · '}</span>}
-            {me.branch && <span>{me.branch}</span>}
-          </div>
-        </div>
+        <WindowTabs id={me.id} active={active} />
       </div>
       <div className="plate" />
     </section>
@@ -492,6 +460,9 @@ export const Pane = React.memo(function Pane({
   area,
   ctrlN,
   onSplit,
+  card,
+  large,
+  onFocusMode,
   display,
 }: {
   s: WireState;
@@ -519,6 +490,11 @@ export const Pane = React.memo(function Pane({
   ctrlN?: number;
   /** The header's split button (Ctrl+\ alone; split, it adds a session until the grid is full). */
   onSplit?: () => void;
+  /** Focus mode (ADR 0047): this window shows a summary card, or is the large one. */
+  card?: boolean;
+  large?: boolean;
+  /** This window large, or back to the equal layout. Only while there are several. */
+  onFocusMode?: () => void;
   view: LaneView;
   setView: (patch: Partial<LaneView>) => void;
   drafts: React.MutableRefObject<Record<string, string>>;
@@ -653,15 +629,60 @@ export const Pane = React.memo(function Pane({
   /** Files dropped anywhere on this session go to its prompt. */
   const dropRef = useRef<((dt: DataTransfer) => void) | undefined>(undefined);
   const attachRef = useRef<((blob: Blob) => void) | undefined>(undefined);
+  const browseRef = useRef<{ toggle: () => void; close: () => void } | undefined>(undefined);
+  // The windows moved: a sheet placed by this one, or its session's place among them, no longer fits.
+  useLayoutEffect(() => browseRef.current?.close(), [area, large, card, split, view.tab]);
   const jumpToRef = useRef<(eid: string) => boolean>(() => false);
   const termBusyRef = useRef(false);
   termBusyRef.current = !!me?.termBusy;
-  const focusMe = () => !active && focusSession(id);
-  const [renaming, setRenaming] = useState(false);
-  const cancelRename = useRef(false);
-  // F2 with the rail as a strip (no card to rename in): the pane's title takes it.
+  const activeNow = useRef(active);
+  activeNow.current = active;
+  const trusting = !!s.trustNote && !s.pending;
+  /** Another window has the keyboard: no prompt here. A trust card is a question, so it stays. */
+  const quiet = split && !active && !card && !trusting;
+  /** Pressed, not yet let go: the window has the focus, but nothing in it moves until the click has landed on what was under the pointer. */
+  const [held, setHeld] = useState(false);
+  const still = split && !card && (!active || held);
+  const pressed = useRef({ at: 0, large: false, card: false });
+  const focusMe = () => !active && !card && focusSession(id);
   useEffect(() => {
-    const fn = (e: Event) => (e as CustomEvent<string>).detail === id && !document.querySelector(`.lane[data-lane="${id}"]`) && setRenaming(true);
+    if (!held) return;
+    // After this press's own click.
+    const off = () => setTimeout(() => setHeld(false));
+    const ends = ['pointerup', 'pointercancel', 'dragend', 'blur'];
+    for (const e of ends) window.addEventListener(e, off);
+    return () => ends.forEach((e) => window.removeEventListener(e, off));
+  }, [held]);
+  const onPress = (e: React.MouseEvent) => {
+    const again = e.detail > 1 && performance.now() - pressed.current.at < 600;
+    // The window grew under the pointer: the rest of a double-click is not for what stands there now.
+    if (again && pressed.current.card) return e.preventDefault(), e.stopPropagation();
+    if (!again) pressed.current = { at: performance.now(), large: !!large, card: !!card };
+    if (split && !active && !card) setHeld(true);
+    focusMe();
+  };
+  /** The caret to the prompt after the click that focused the window, whatever it was on, unless that takes text or answers itself. */
+  const afterClick = (e: React.MouseEvent) => {
+    const from = pressed.current;
+    if (performance.now() - from.at > 1000) return;
+    if (card) {
+      if ((e.target as Element).closest('button, input, a')) return;
+      return focusSession(id);
+    }
+    if (!split || (!held && e.detail < 2) || !getSelection()?.isCollapsed) return;
+    const a = document.activeElement;
+    if (a?.closest('input, textarea, select, .xterm, .cm-editor, .pcard, [aria-modal="true"], [role="menu"], .sb-pop')) return;
+    (inputRef.current ?? e.currentTarget.querySelector<HTMLElement>('.pcard'))?.focus({ preventScroll: true });
+  };
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (e.detail > 1 && pressed.current.card && performance.now() - pressed.current.at < 600) e.preventDefault(), e.stopPropagation();
+  };
+  /** Header with nothing on it. The + menu is a portal: its events come through here too. */
+  const freeHead = (e: React.MouseEvent) => !!onFocusMode && e.currentTarget.contains(e.target as Element) && !(e.target as Element).closest('button, input, .wt, .tabs');
+  const [renaming, setRenaming] = useState(false);
+  // F2 with the rail as a strip (no card to rename in): the window's tab takes it.
+  useEffect(() => {
+    const fn = (e: Event) => (e as CustomEvent<string>).detail === id && !document.querySelector(`.rl-row[data-lane="${id}"]`) && setRenaming(true);
     window.addEventListener(RENAME_EVENT, fn);
     return () => window.removeEventListener(RENAME_EVENT, fn);
   }, [id]);
@@ -1023,7 +1044,7 @@ export const Pane = React.memo(function Pane({
       const el = scroller.current;
       if (!el || document.querySelector('[aria-modal="true"]') || e.altKey || e.metaKey) return;
       const t = e.target as HTMLElement;
-      const inComposer = !!t.closest?.('.composer');
+      const inComposer = !!t.closest?.('.composer') && !t.closest('.sc-browse');
       if (!inComposer && t.closest?.('input, textarea, select, .cm-editor, [contenteditable="true"], .pcard')) return;
       const stop = () => (e.preventDefault(), e.stopPropagation());
       const go = (top: number) => {
@@ -1288,16 +1309,17 @@ export const Pane = React.memo(function Pane({
       el.scrollTop = el.scrollHeight;
     }
   }, [s.recap?.fromId]);
-  // A kept pane shown again: display none lost its scroll offset; back to the end, or where you were reading.
-  const wasHidden = useRef(hidden);
+  // A kept pane, or one behind its card, shown again: display none lost its scroll offset; back to the end, or where you were reading.
+  const away = !!hidden || !!card;
+  const wasAway = useRef(away);
   useLayoutEffect(() => {
-    const back = wasHidden.current && !hidden;
-    wasHidden.current = hidden;
+    const back = wasAway.current && !away;
+    wasAway.current = away;
     const el = scroller.current;
     if (!back || !el) return;
     el.scrollTop = pinned.current ? el.scrollHeight : lastTop.current;
     measure();
-  }, [hidden]);
+  }, [away]);
 
   /** Your prompts with their entry index; the same array while they are unchanged (history and the Composer keep). */
   const usersRef = useRef<{ e: Entry; i: number }[]>([]);
@@ -1393,6 +1415,12 @@ export const Pane = React.memo(function Pane({
       attachRef.current(blob);
       return true;
     },
+    browse: () => {
+      if (transcriptMode) setExpanded(false); // it hides the prompt
+      if (!browseRef.current || !active || card || view.tab !== 'chat') return false;
+      browseRef.current.toggle();
+      return true;
+    },
     toggleFollowEdits,
     walk: (dir) => {
       if (!walk || !stepRel) return false;
@@ -1413,21 +1441,38 @@ export const Pane = React.memo(function Pane({
   // The active pane takes focus: the input, or the waiting box (it replaces the prompt, as in the CLI, so
   // its keys work at once). Never steals from typing outside the panes.
   useEffect(() => {
-    if (!active || view.tab !== 'chat' || modalOpen()) return;
+    if (!active) return;
+    const sentHere = takesKeys(id); // read whatever follows, or a later push would take the keyboard for it
+    if (view.tab !== 'chat' || modalOpen()) return;
     const a = document.activeElement as HTMLElement | null;
     const mine = !!a && !!a.closest(`[data-pane="${id}"]`);
-    // Anything focused outside the panes (the session list, Details, a title-bar button, a rename) keeps
+    // Anything focused outside the panes (the session list, Details, a rename) keeps
     // focus; the other pane's prompt doesn't, since becoming the active pane (Alt arrows, Ctrl J, a toast)
-    // means you moved here.
-    if (a && a !== document.body && !a.closest('[data-pane]')) return;
+    // means you moved here. So does a pick in the list or a key that goes to a session (takesKeys), but from a field.
+    const sent = sentHere && !a?.closest('input, textarea, select, [contenteditable="true"], [role="menu"]');
+    if (a && a !== document.body && !a.closest('[data-pane]') && !sent) return;
     if (s.pending) {
       if (mine && a!.closest('.pcard')) return;
-      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-pane="${id}"] .pcard`)?.focus());
+      // Another window may have the focus by then. No scroll under a press: it would take the option from under the pointer.
+      requestAnimationFrame(() => activeNow.current && document.querySelector<HTMLElement>(`[data-pane="${id}"] .pcard`)?.focus({ preventScroll: held }));
       return;
     }
     if (mine && a !== inputRef.current && (a!.matches('input, textarea, select') || a!.closest('.fpcol, .wf-view'))) return;
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true }); // it may still be rising: a scroll into view would shift the dock
   }, [active, s.busy, s.pending?.id, view.tab]);
+
+  // Changes takes the keyboard with it: the prompt it was in is gone. A terminal does so itself (TermPane). Coming to such
+  // a window, its view's own tab: a terminal would keep the keys that lead on to the next window.
+  const viewWas = useRef(view.tab);
+  useEffect(() => {
+    const switched = viewWas.current !== view.tab;
+    viewWas.current = view.tab;
+    if (!active || view.tab === 'chat' || modalOpen()) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && !a.closest('[inert]')) return;
+    const pane = document.querySelector(`[data-pane="${id}"]`);
+    pane?.querySelector<HTMLElement>(switched && view.tab === 'changes' ? '.rc-files' : `.tabs [data-tab="${view.tab}"]`)?.focus({ preventScroll: true });
+  }, [active, view.tab]);
 
   const ctxPct = Math.round((s.ctxTokens / s.ctxMax) * 100);
   // The other sessions' names for '@' (stable while the names are).
@@ -1529,7 +1574,7 @@ export const Pane = React.memo(function Pane({
   }, [users, cliHistory]);
   const shellRunning = useMemo(() => s.entries.some((e) => e?.kind === 'shell' && e.running), [s.entries]);
   // ---- slash commands: the '/' menu's list, and the pickers some commands open
-  const cmdKey = (s.commands ?? []).map((c) => c.name).join('|');
+  const cmdKey = useMemo(() => JSON.stringify(s.commands ?? []), [s.commands]);
   const commands = useMemo(() => mergeCommands(s.commands ?? [], s.engine), [cmdKey, s.engine]);
   /** The model picker replaces the prompt (as the CLI's); 'command' when /model opened it (it prints a line). */
   // Screenshots: view 'model' opens the picker on the focused session.
@@ -1847,11 +1892,11 @@ export const Pane = React.memo(function Pane({
     row.focus();
     return true;
   };
+  const mine = yourQueue(s.queue, me?.wrapup);
   /** Up in an empty prompt with messages queued: all of them come back into the prompt to edit (the CLI's way). */
   const pullBackAll = () => {
-    const qs = [...s.queue];
-    for (let i = qs.length - 1; i >= 0; i--) window.quill.unqueue(id, i);
-    setInput(qs.join('\n'));
+    for (const q of [...mine].reverse()) window.quill.unqueue(id, q.i);
+    setInput(mine.map((q) => q.text).join('\n'));
     setTimeout(() => inputRef.current?.focus(), 0);
   };
   const pullBack = (i: number) => {
@@ -1861,10 +1906,7 @@ export const Pane = React.memo(function Pane({
     setTimeout(() => inputRef.current?.focus(), 0);
   };
   /** The CLI's resting placeholders: queued messages, else 'Try "…"' on a fresh session. */
-  // A split pane without the keyboard says how to type into it (pane design D).
-  const placeholder = split && !active
-    ? `click${ctrlN ? ` or Ctrl+${ctrlN}` : ''} to type here`
-    : s.queue.length
+  const placeholder = mine.length
     ? 'Press up to edit queued messages'
     : s.suggestion ?? (!s.busy ? `Message ${me?.name ?? 'Claude'}` : undefined);
   /** The start screen is about to replace this blank session: what is typed goes along. */
@@ -1926,6 +1968,7 @@ export const Pane = React.memo(function Pane({
     pullBackAll,
     pullBack,
     unqueue: (i: number) => window.quill.unqueue(id, i),
+    cancelWrapup: () => window.quill.wrapupCancel(id),
     cycleMode: () => window.quill.cycleMode(id),
     showContext: (el: HTMLElement) => openContext(id, el),
     interrupt: () => window.quill.interrupt(id),
@@ -1949,6 +1992,10 @@ export const Pane = React.memo(function Pane({
       setRunId(undefined);
     },
     focusInput: () => inputRef.current?.focus(),
+    review: () => {
+      setView({ tab: 'chat' });
+      focusSession(id);
+    },
     jumpTo,
     quote: (text: string) => {
       if (transcriptMode) setExpanded(false); // it hides the prompt
@@ -1965,15 +2012,17 @@ export const Pane = React.memo(function Pane({
 
   return (
     <section
-      className={`pane${active ? ' active' : ''}${s.pending ? ' waiting' : ''}${split ? ' split' : ''}${me?.color ? ' tabbed' : ''}`}
+      className={`pane${active ? ' active' : ''}${s.pending ? ' waiting' : ''}${split ? ' split' : ''}${still ? ' still' : ''}${card ? ' carded' : ''}${me?.color ? ' tabbed' : ''}`}
       data-pane={id}
       data-palette={display}
       style={paneStyle}
       inert={hidden}
       aria-hidden={hidden || undefined}
       aria-label={me?.name ?? 'Session'}
-      onMouseDownCapture={focusMe}
-      onFocusCapture={focusMe}
+      onMouseDownCapture={onPress}
+      onFocusCapture={(e) => (e.target as Element).closest('.qw-mark') || focusMe()}
+      onClickCapture={onClickCapture}
+      onClick={afterClick}
       onDragOver={(e) => {
         if (view.tab === 'chat' && (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes(FILE_DRAG))) e.preventDefault();
       }}
@@ -1992,56 +2041,38 @@ export const Pane = React.memo(function Pane({
           }
           return;
         }
-        if (!e.dataTransfer.files.length || !dropRef.current) return;
+        if (!e.dataTransfer.files.length) return;
         e.preventDefault();
-        dropRef.current(e.dataTransfer);
+        if (!active) flushSync(() => focusSession(id)); // an inert prompt takes no text
+        // Read now: with a box up, or in a session that is followed, there is no prompt to put it in.
+        if (dropRef.current) dropRef.current(e.dataTransfer);
+        else say(s.follow ? 'This session is read-only here' : 'Answer the box first, then drop the file');
       }}
     >
       <TickPause.Provider value={!!hidden}>
       <PaneDisplay.Provider value={display}>
       {/* ------------------------------------------------ lane header: live state + actions (pane design B) */}
-      <div className="lane-head pnx-head">
+      <div
+        className="lane-head pnx-head"
+        onMouseDown={(e) => freeHead(e) && e.preventDefault()} // the keyboard stays, and a double-click selects no words
+        onDoubleClick={(e) => {
+          // From a card: its first click already made it the large one.
+          if (freeHead(e) && pressed.current.large === !!large) onFocusMode?.();
+        }}
+      >
         <PaneLamp status={me?.status ?? 'idle'} />
-        <div className="head-title">
-          <h1 title={`${me?.name ?? 'Session'}\n${s.root}${s.branch ? `\n${s.branch}` : ''}\nDouble-click to rename (F2)`} onDoubleClick={() => me && setRenaming(true)}>
-            {renaming && me ? (
-              <input
-                className="head-rename"
-                autoFocus
-                defaultValue={me.name}
-                aria-label="Session name"
-                onBlur={(e) => {
-                  const v = e.currentTarget.value.trim();
-                  if (!cancelRename.current && v && v !== me.name) window.quill.renameLane(id, v);
-                  cancelRename.current = false;
-                  setRenaming(false);
-                }}
-                onKeyDown={(e) => {
-                  e.stopPropagation();
-                  if (e.key === 'Enter') e.currentTarget.blur();
-                  if (e.key === 'Escape') {
-                    cancelRename.current = true;
-                    e.currentTarget.blur();
-                  }
-                }}
-              />
-            ) : (
-              me?.name ?? 'Session'
-            )}
-          </h1>
-          <div className="sub">
-            {!split && (
-              <span title={s.root} className={blankDev ? 'dim' : ''}>
-                {blankDev ? tilde(s.cwd, s.home) : base(s.root)}
-                {s.branch && ' · '}
-              </span>
-            )}
-            {s.branch && <span title={s.branch}>{s.branch}</span>}
+        <WindowTabs id={id} active={active} renaming={renaming} onRename={setRenaming} />
+        <span className="pnx-pad" />
+        <div className="pnx-info">
+          <PaneNow me={me} pending={s.pending} onOpen={cb.toAsk} />
+          <span className="pnx-where" title={`${s.root}${s.branch ? `\n${s.branch}` : ''}`}>
+            {!split && (blankDev ? tilde(s.cwd, s.home) : base(s.root))}
+            {!split && s.branch && ' · '}
+            {s.branch}
             {s.dirty && <span className="dirty-dot" title="Uncommitted changes" />}
-          </div>
+          </span>
         </div>
-        <PaneNow split={!!split} me={me} pending={s.pending} onOpen={cb.toAsk} />
-        <span className="grow" />
+        <WindowMeters id={id} active={active} limits={limitsByAccount} />
         {tabs.length > 1 && (
           <div
             className="tabs"
@@ -2063,13 +2094,18 @@ export const Pane = React.memo(function Pane({
                 key={t}
                 role="tab"
                 data-tab={t}
+                aria-label={t === 'changes' && edited.length ? `Changes, ${edited.length}` : TAB_LABEL[t]}
                 aria-selected={view.tab === t}
                 tabIndex={view.tab === t ? 0 : -1}
                 title={tabTitle(t, n + 1, me)}
-                onClick={() => setView({ tab: t })}
+                onClick={(e) => {
+                  if (e.detail) e.currentTarget.blur(); // by mouse: the view takes the keyboard. By key it stays on the tabs.
+                  setView({ tab: t });
+                }}
               >
                 <TabLamp tab={t} me={me} />
-                {TAB_LABEL[t]}
+                <Ico n={TAB_ICON[t]} size={14} />
+                <span className="pnx-tw">{TAB_LABEL[t]}</span>
                 {t === 'changes' && edited.length > 0 && (
                   <span className="count" title={`${edited.length} ${edited.length === 1 ? 'file' : 'files'} edited in this session`}>{edited.length}</span>
                 )}
@@ -2077,9 +2113,9 @@ export const Pane = React.memo(function Pane({
             ))}
           </div>
         )}
-        {/* Written 'Ctrl 1' like every other key hint: a bare '1' beside 'Changes 1' read as a second count. */}
+        {/* 'Ctrl 1', not '1': beside 'Changes 1' that read as a second count. */}
         {split && ctrlN && <span className="pnx-key" title={`Ctrl ${ctrlN} focuses this session`}>Ctrl {ctrlN}</span>}
-        {(onSplit || closePane) && <span className="pnx-sep" aria-hidden="true" />}
+        {(onSplit || onFocusMode || closePane) && <span className="pnx-sep" aria-hidden="true" />}
         {onSplit && (
           <button
             className="icon-btn pnx-act"
@@ -2090,12 +2126,20 @@ export const Pane = React.memo(function Pane({
             {split ? Icon.grid(14) : Icon.split(14)}
           </button>
         )}
+        {onFocusMode && (
+          <button className="icon-btn pnx-act pnx-focus" aria-pressed={!!large} aria-label={focusWord(!!large)} title={`${focusWord(!!large)} (Ctrl+Shift+M, or double-click the header)`} onMouseDown={(e) => e.preventDefault()} onClick={onFocusMode}>
+            <Ico n={large ? 'shrink' : 'grow'} size={13} />
+          </button>
+        )}
         {closePane && (
-          <button className="icon-btn pnx-act pane-close" aria-label="Close pane (session keeps running)" title="Close pane (session keeps running)" onClick={closePane}>{Icon.close(11)}</button>
+          <button className="icon-btn pnx-act pane-close" aria-label="Close this window (its sessions keep running)" title="Close this window (its sessions keep running)" onClick={closePane}>{Icon.close(11)}</button>
         )}
       </div>
 
-      <div className="plate">
+      {card && me && <PaneCard s={s} me={me} onReview={cb.review} />}
+      {still && !trusting && <WaitingMark draft={draft} queued={mine.length} onGo={() => focusSession(id, true)} />}
+      <TickPause.Provider value={away}>
+      <div className="plate" inert={card}>
         {view.tab === 'chat' && (
           <div className="fpcol-row">
           <div className="fpcol-chat">
@@ -2247,8 +2291,8 @@ export const Pane = React.memo(function Pane({
                     {s.pending && !(INITIAL_VIEW === 'model' && picker) && !(DIALOG_VIEWS[INITIAL_VIEW] && dialog) && (
                       <PendingCard key={`${id}:${s.pending.id}`} laneId={id} p={shotPlan(s.pending)} waiting={s.waiting} active={active} root={s.root} home={s.home} prePlan={s.prePlanMode} agent={engineLabel(s.engine ?? 'claude')} engine={s.engine} canBypass={s.canBypass} respond={(d) => window.quill.respond(id, s.pending!.id, d)} />
                     )}
-                    {/* Pane design D: a split pane without the keyboard shows its box dimmed and says how to answer. */}
-                    {s.pending && split && !active && (
+                    {/* Pane design D: a box in a split pane without the keyboard takes no keys until the pane is focused. */}
+                    {s.pending && still && (
                       <div className="pnx-wait-hint">{'❯'} click{ctrlN ? ` or Ctrl+${ctrlN}` : ''} to answer here</div>
                     )}
                   </OpenFile.Provider>
@@ -2287,6 +2331,8 @@ export const Pane = React.memo(function Pane({
             </div>
 
             {/* ------------------------------------------------ dock */}
+            <div className={`dock-fold${still && !trusting ? ' folded' : ''}`} inert={quiet}>
+            <TickPause.Provider value={away || quiet}>
             <div className="dock">
               {/* Queued prompts as the CLI draws them: grey '❯' rows under the transcript (yours, or the terminal's when followed). */}
               {(s.follow?.queued?.length ?? 0) > 0 && (
@@ -2312,6 +2358,7 @@ export const Pane = React.memo(function Pane({
                     thinkingPreview={s.thinkingPreview}
                     where={s.follow ? followWhere(s.follow.source) : undefined}
                     verb={nowTask ? taskVerb(nowTask) : undefined}
+                    wrapup={me?.wrapup?.row === undefined ? me?.wrapup?.line : undefined}
                     effort={effectiveEffort(s)}
                     dir={s.streamDir}
                     retry={s.retry}
@@ -2466,13 +2513,14 @@ export const Pane = React.memo(function Pane({
                     inputRef={inputRef}
                     busy={s.busy || shellRunning}
                     pulse={pulse}
-                    suggestion={split && !active ? undefined : s.queue.length ? 'Press up to edit queued messages' : s.suggestion}
-                    queued={s.queue.length}
+                    suggestion={mine.length ? 'Press up to edit queued messages' : s.suggestion}
+                    queued={mine.length}
                     onEditQueued={cb.pullBackAll}
                     history={history}
                     agentOpen={!!agent || !!task || !!runShown}
                     dropRef={dropRef}
                     attachRef={attachRef}
+                    browseRef={browseRef}
                     onSubmit={cb.submit}
                     onShell={cb.runShell}
                     onInterrupt={cb.interrupt}
@@ -2493,6 +2541,8 @@ export const Pane = React.memo(function Pane({
                     onNewerModel={cb.takeSuccessor}
                     agentTarget={talkTo ? (talkTo.given ?? talkTo.name) : undefined}
                     queue={s.queue}
+                    wrapupAt={me?.wrapup?.row}
+                    onWrapupCancel={cb.cancelWrapup}
                     onQueueEdit={cb.pullBack}
                     onQueueRemove={cb.unqueue}
                     mode={s.mode}
@@ -2559,6 +2609,8 @@ export const Pane = React.memo(function Pane({
                   />
                 </>
               )}
+            </div>
+            </TickPause.Provider>
             </div>
           </div>
           {colFile && !blankDev && (
@@ -2652,7 +2704,7 @@ export const Pane = React.memo(function Pane({
               {edited.length > 0 && (
                 <div className="changes-total st-chg-sum" title="Lines changed vs last commit (includes earlier edits)">
                     <span><span className="hf-label">files</span><span className="st-chg-n">{edited.length}</span></span>
-                    {edited.some((p) => stats[p.toLowerCase()]) && (
+                    {edited.some((p) => stats[p.toLowerCase()] && stats[p.toLowerCase()].status !== 'same') && (
                       <>
                         <span><span className="hf-label">added</span><span className="st-chg-n ok">{edited.reduce((n, p) => n + (stats[p.toLowerCase()]?.add ?? 0), 0)}</span></span>
                         <span><span className="hf-label">removed</span><span className="st-chg-n err">{edited.reduce((n, p) => n + (stats[p.toLowerCase()]?.del ?? 0), 0)}</span></span>
@@ -2678,7 +2730,7 @@ export const Pane = React.memo(function Pane({
                       <span className="edit-dot" aria-hidden="true" />
                     )}
                     {me?.conflicts.some((c) => c.file.replace(/\\/g, '/').toLowerCase().endsWith(p.toLowerCase())) && <span className="badge warn">{Icon.warn(10)} overlap</span>}
-                    {st && (
+                    {st && st.status !== 'same' && (
                       <span className="num">
                         {st.binary ? (
                           'binary'
@@ -2716,6 +2768,7 @@ export const Pane = React.memo(function Pane({
         )}
 
       </div>
+      </TickPause.Provider>
       </PaneDisplay.Provider>
       </TickPause.Provider>
     </section>

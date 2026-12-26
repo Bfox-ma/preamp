@@ -10,7 +10,7 @@ import type { LanesWire, UserProject, WireState } from '../../main/index';
 import type { GitOp, LaneGitInfo } from '../../core/gitinfo';
 import type { ProjectScript } from '../../core/scripts';
 import type { UserTurn } from '../../core/turns';
-import { jumpToTurn, leftOf, OPINION_EVENT, resetsPhrase, shortAccount, splitTouched } from './common';
+import { jumpToTurn, leftOf, meterTone, OPINION_EVENT, resetsPhrase, shortAccount, splitTouched } from './common';
 import { FileTree, friendlyError, useUnsaved } from './Files';
 import { AccountMark } from './icons';
 import { OPEN_USAGE } from './Usage';
@@ -67,8 +67,6 @@ export function useGitInfo(s: WireState, edited: number, on: boolean) {
   };
   return { info: active ? info : null, op, note, act };
 }
-/** '\u21912 \u21931' (either part left out at 0); '' when in sync or local. */
-export const syncText = (g: LaneGitInfo | null): string => (g ? [g.ahead > 0 && `\u2191${g.ahead}`, g.behind > 0 && `\u2193${g.behind}`].filter(Boolean).join(' ') : '');
 
 // ---------------------------------------------------------------- scripts
 
@@ -114,7 +112,7 @@ export function LimitsUnit({ s, accounts, limits, canAsk }: { s: WireState; acco
               <AccountMark kind={kind} color={a.color} size={11} />
               <span className="dq-name">{name}</span>
               <span className={`dq-here${here ? ' on' : ''}`} aria-label={here ? 'This session runs on it' : undefined} />
-              <span className="dq-segs" aria-hidden="true">
+              <span className={`dq-segs${meterTone(pct)}`} aria-hidden="true">
                 {Array.from({ length: SEGS }, (_, i) => (
                   <i key={i} className={i < lit ? (i >= 8 ? 'hot' : i >= 5 ? 'z2' : 'z1') : undefined} />
                 ))}

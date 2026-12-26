@@ -17,10 +17,11 @@ import { PLAN_ASK, reviewPlan, stripPlanAsk } from './planreview.js';
 import { sharedCommands, sharedPrompt, shownCall, type Playbook } from './playbooks.js';
 import { AutoContinue, CONTINUE_TEXT } from './autocontinue.js';
 import { DraftEdits, draftOf } from './draft.js';
-import { ALL_CAPABILITIES, carriedText, draftIn, takeQueued, transcriptText, workSoFar, type Capability, type Engine } from './engine.js';
+import { ALL_CAPABILITIES, carriedText, draftIn, takeQueued, transcriptText, workSoFar, type Capability, type Engine, type SendOpts } from './engine.js';
 import { agyMcpFiles, parseAgyMcp, readMcp } from './mcpconfig.js';
 import { serveMcp, type Bridge, type McpLike } from './mcpBridge.js';
 import type { AccountSummary, AgentItem, ContextReport, Decision, Entry, McpServer, Pending, PromptImage, ResumePlan, State, ToolCall } from './session.js';
+import { OwnTurn } from './ownturn.js';
 import { setCallProgress } from './state.js';
 import { ThoughtAcc } from './thought.js';
 import { thoughtPreview } from './turns.js';
@@ -75,7 +76,7 @@ export function acpInitialMode(mode?: State['mode']): State['mode'] {
 }
 const modeOf = (id: string): State['mode'] => (Object.entries(MODE_IDS).find(([, v]) => v === id)?.[0] as State['mode']) ?? 'default';
 /** Commands this engine answers itself, listed in the / menu ahead of agy's own. */
-const OWN_COMMANDS: State['commands'] = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '' }];
+const OWN_COMMANDS: State['commands'] = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '', builtin: true }];
 /** What a conversation is asked for when agy has no /compact of its own. */
 const SUMMARY_ASK = `Write a handoff summary of this conversation, so that someone who has not read it can carry on the work. Without tools and without changing anything. Under short headings: the goal, decisions made and why, what is done, the files that changed, what is left, and anything the user asked to be kept in mind. Be concise and concrete (paths, names, commands). Only the summary.`;
 const NOT_HERE = (what: string) => `${what} is not available in an Antigravity session yet.`;
@@ -169,6 +170,12 @@ export class AcpEngine implements Engine {
   private ready?: Promise<void>;
   private sid?: string;
   private turnStarted = 0;
+  /** Bumped when a turn starts and when it ends: whether the one an await belongs to is still on. */
+  private turnSeq = 0;
+  private own = new OwnTurn();
+  get ownAt() {
+    return this.own.place;
+  }
   private nextEntryId = 1;
   private nextPromptId = 1;
   private prompts: Pending[] = [];
@@ -221,6 +228,8 @@ export class AcpEngine implements Engine {
   private agyMode?: string;
   /** A /compact now running. */
   private compaction?: AbortController;
+  /** agy said, while its own /compact ran, that the context is smaller than `from`. */
+  private shrink?: { from: number; seen: boolean };
 
 
   constructor(
@@ -295,7 +304,7 @@ export class AcpEngine implements Engine {
     const log = process.env.QUILL_ACP_LOG;
     s.onNotify = (m, p) => {
       if (log) appendFileSync(log, `${JSON.stringify({ m, p })}\n`);
-      if (m === 'session/update' && !(this.left && p?.sessionId === this.left)) this.onUpdate(p?.update ?? {});
+      if (m === 'session/update' && !(this.left && p?.sessionId === this.left)) this.onUpdate(p?.update ?? {}, p?.sessionId);
     };
     s.onRequest = (m, p) => this.onRequest(m, p);
     s.onExit = (why) => {
@@ -303,6 +312,7 @@ export class AcpEngine implements Engine {
       this.srv = undefined;
       this.ready = undefined;
       this.sid = undefined; // a new process loads the conversation again (ensureSession)
+      this.own.leave(this.state.queue, 'failed');
       this.clearPrompts();
       if (this.state.busy) this.endTurn('failed', why);
       else if (!this.disposed) {
@@ -399,9 +409,13 @@ export class AcpEngine implements Engine {
 
   // ---------------------------------------------------------------- turns
 
-  async send(text: string, opts: { queue?: boolean; auto?: boolean; images?: PromptImage[]; quiet?: boolean } = {}): Promise<void> {
+  async send(text: string, opts: SendOpts = {}): Promise<void> {
     const t = text.trim();
     if (!t && !opts.images?.length) return;
+    if (opts.turn) {
+      await this.own.send(t, opts.turn, this.state.queue, this.state.busy || !!this.prompts.length, () => this.send(t));
+      return this.emit();
+    }
     if (this.opts.noClaude) {
       this.push({ kind: 'user', at: new Date(), text: t });
       this.push({ kind: 'info', at: new Date(), text: `${this.opts.noClaude}: Antigravity not started`, tone: 'notice' });
@@ -422,6 +436,8 @@ export class AcpEngine implements Engine {
     const tag = ctx && !t.startsWith('/') && !opts.auto && !opts.quiet;
     const body = expanded ?? (tag ? `${ctx}\n${t}` : t);
     const entry: Entry | undefined = opts.quiet ? undefined : this.push({ kind: 'user', at: new Date(), text: t, ...(thumbs.length ? { images: thumbs } : {}) });
+    const turn = ++this.turnSeq;
+    this.own.start(t);
     this.state.lastPrompt = t;
     this.state.suggestion = undefined;
     this.state.busy = true;
@@ -438,12 +454,14 @@ export class AcpEngine implements Engine {
       if (entry?.id !== undefined) { const k = keyOfEntry(this.state.entries, entry.id); if (k) await this.cp?.snapshot(k); }
       sid = await this.ensureSession();
     } catch (e) {
+      if (turn !== this.turnSeq) return;
       return this.endTurn('failed', (e as Error).message);
     }
+    if (turn !== this.turnSeq) return; // stopped before it reached agy
     // A slash command goes first and alone, as typed: agy expands its own commands from the text.
     const brief = this.briefPending && !body.startsWith('/') ? this.opts.systemAppend?.() : undefined;
     this.briefPending = false;
-    const extra = [this.opts.planReview && this.state.mode === 'plan' && !body.startsWith('/') ? PLAN_ASK : '', this.opts.promptContext?.(t), opts.quiet || t.startsWith('/') ? '' : this.drafts.take((id) => draftIn(this.state.entries, id)), ...this.shellContext.splice(0), ...this.tell.splice(0)].filter(Boolean).join('\n\n');
+    const extra = [this.opts.planReview && this.state.mode === 'plan' && !body.startsWith('/') && !this.own.running ? PLAN_ASK : '', this.opts.promptContext?.(t), opts.quiet || t.startsWith('/') ? '' : this.drafts.take((id) => draftIn(this.state.entries, id)), ...this.shellContext.splice(0), ...this.tell.splice(0)].filter(Boolean).join('\n\n');
     const seed = this.seed && !body.startsWith('/') ? this.seed : undefined;
     const seedFrom = this.seedFrom;
     const seedWork = this.seedWork;
@@ -453,13 +471,15 @@ export class AcpEngine implements Engine {
     const prompt = [...(full ? [{ type: 'text', text: full }] : []), ...images.map((i) => ({ type: 'image', mimeType: i.mediaType, data: i.data }))];
     this.srv!.request('session/prompt', { sessionId: sid, prompt }).then(
       (r: any) => {
+        if (turn !== this.turnSeq) return;
         const u = r?.usage;
         if (typeof u?.totalTokens === 'number') this.state.totalTokens += u.totalTokens;
         if (typeof u?.outputTokens === 'number') this.state.turnTokens = u.outputTokens;
         const why = r?.stopReason;
-        this.endTurn(why === 'cancelled' ? 'interrupted' : why === 'refusal' ? 'failed' : 'completed', why === 'refusal' ? 'The model refused this request.' : undefined);
+        // max_tokens and max_turn_requests cut a turn short too: no whole note.
+        this.endTurn(why === 'cancelled' ? 'interrupted' : why === 'refusal' ? 'failed' : 'completed', why === 'refusal' ? 'The model refused this request.' : undefined, why === 'end_turn');
       },
-      (e: Error) => this.endTurn('failed', e.message),
+      (e: Error) => void (turn === this.turnSeq && this.endTurn('failed', e.message)),
     );
   }
 
@@ -513,6 +533,9 @@ export class AcpEngine implements Engine {
   private async compact(cmd: string) {
     const job = (this.compaction = new AbortController());
     this.push({ kind: 'cmd', at: new Date(), text: 'Compacting conversation…', cmd });
+    this.turnSeq++;
+    const own = this.own.start(cmd);
+    const shrink: NonNullable<AcpEngine['shrink']> = (this.shrink = { from: this.state.ctxTokens, seen: false });
     this.state.busy = this.state.compacting = true;
     this.state.startedAt = this.turnStarted = Date.now();
     this.state.turnError = undefined;
@@ -545,18 +568,25 @@ export class AcpEngine implements Engine {
         this.left = this.sid;
         this.sid = undefined;
         this.startNew = this.briefPending = true;
+        shrink.seen = true; // the app replaces the conversation itself
         how = 'done';
       }
     }
     if (this.compaction !== job || this.disposed) return; // the process ended meanwhile, and endTurn() said so
     this.compaction = undefined;
+    if (own && job.signal.aborted) how = 'cancelled'; // agy can end it as a finished turn all the same
     this.closeMsg();
     this.dropThinking();
+    this.turnSeq++;
+    this.shrink = undefined;
+    this.own.compacted = how === 'done' && shrink.seen;
+    this.own.end(how === 'done' ? 'ok' : how === 'cancelled' ? 'stopped' : 'failed');
+    if (how === 'cancelled') this.own.leave(this.state.queue, 'stopped');
     this.state.busy = this.state.compacting = false;
     this.state.startedAt = undefined;
     if (how === 'cancelled') this.push({ kind: 'info', at: new Date(), text: 'Compaction canceled.', tone: 'notice' });
     else if (how === 'failed') this.push({ kind: 'error', at: new Date(), text: `Error during compaction: ${why}` });
-    else {
+    else if (!own || shrink.seen) {
       this.state.ctxTokens = 0; // agy says the new size with the next turn
       this.push({ kind: 'info', at: new Date(), text: 'Conversation compacted', tone: 'compact' });
     }
@@ -568,13 +598,14 @@ export class AcpEngine implements Engine {
     this.tell.push(text);
   }
   dropNote(text: string): boolean {
-    if (!this.state.queue.length) return false;
+    if (!this.state.queue.length || this.own.place === this.state.queue.length - 1) return false;
     this.state.queue[this.state.queue.length - 1] += `\n\n${text}`;
     this.emit();
     return true;
   }
   unqueue(i: number) {
     this.state.queue.splice(i, 1);
+    this.own.removed(i);
     this.emit();
   }
 
@@ -588,10 +619,17 @@ export class AcpEngine implements Engine {
 
   /** Send what queued meanwhile, a slash command by itself; the rest waits when that starts a turn. */
   private async flush() {
-    while (!this.disposed && !this.state.busy && this.state.queue.length) await this.send(takeQueued(this.state.queue));
+    while (!this.disposed && !this.state.busy && this.state.queue.length) {
+      const had = this.state.queue.length;
+      const next = takeQueued(this.state.queue, this.own.place);
+      this.own.taken(had - this.state.queue.length);
+      const sent = this.send(next);
+      this.own.sent();
+      await sent;
+    }
   }
 
-  private endTurn(status: 'completed' | 'interrupted' | 'failed', error?: string) {
+  private endTurn(status: 'completed' | 'interrupted' | 'failed', error?: string, whole = false) {
     if (!this.state.busy) return;
     for (const l of this.live.values())
       if (l.call.status === 'running') {
@@ -609,9 +647,14 @@ export class AcpEngine implements Engine {
     const limited = status === 'failed' && !!error && LIMIT_RE.test(error);
     const now = new Date();
     this.push({ kind: 'turn', at: now, text: cliDuration(Date.now() - this.turnStarted), end: now.getTime() });
+    this.turnSeq++;
+    const ours = !!this.own.running;
+    this.own.end(status === 'interrupted' ? 'stopped' : status === 'completed' && whole ? 'ok' : 'failed');
+    if (status === 'interrupted') this.own.leave(this.state.queue, 'stopped');
+    else if (limited) this.own.leave(this.state.queue, 'failed');
     this.state.busy = false;
     this.state.startedAt = undefined;
-    if (status === 'completed' && this.opts.planReview && !this.disposed) reviewPlan(this);
+    if (status === 'completed' && this.opts.planReview && !ours && !this.disposed) reviewPlan(this);
     this.emit();
     // What queued stays queued behind a limit: it goes once the session carries on.
     if (!limited) void this.flush();
@@ -671,7 +714,8 @@ export class AcpEngine implements Engine {
     this.thought.drop();
   }
 
-  private onUpdate(u: any) {
+  private onUpdate(u: any, sid?: string) {
+    const here = !!sid && sid === this.sid; // what counts for the wrap-up is this conversation's own word
     if (this.disposed) return;
     if (this.reloading && /_chunk$|^tool_call|^plan$/.test(String(u.sessionUpdate))) return;
     switch (u.sessionUpdate) {
@@ -692,6 +736,7 @@ export class AcpEngine implements Engine {
         break;
       }
       case 'agent_message_chunk':
+        if (here && u.content?.type === 'text' && u.content.text?.trim()) this.own.said = true;
         if (u.content?.type === 'text') this.chunk(String(u.messageId ?? 'm'), String(u.content.text ?? ''));
         break;
       case 'agent_thought_chunk':
@@ -707,7 +752,10 @@ export class AcpEngine implements Engine {
         this.state.todos = (u.entries ?? []).map((x: { content: string; status: string }) => ({ content: x.content, status: x.status === 'completed' ? 'completed' : x.status === 'in_progress' ? 'in_progress' : 'pending' }));
         break;
       case 'usage_update':
-        if (typeof u.used === 'number') this.state.ctxTokens = u.used;
+        if (typeof u.used === 'number') {
+          if (here && this.shrink && u.used < this.shrink.from) this.shrink.seen = true;
+          this.state.ctxTokens = u.used;
+        }
         if (typeof u.size === 'number' && u.size > 0) this.state.ctxMax = u.size;
         if (typeof u._meta?.antigravity?.turnUsage?.outputTokens === 'number') this.state.turnTokens = u._meta.antigravity.turnUsage.outputTokens;
         break;
@@ -813,6 +861,8 @@ export class AcpEngine implements Engine {
     this.state.pending = this.prompts[0];
     this.state.waiting = Math.max(0, this.prompts.length - 1);
     this.state.queued = this.prompts.slice(1, 9);
+    // As in CodexEngine: a box with no turn running.
+    if (!this.prompts.length && !this.state.busy && this.own.place !== undefined) setImmediate(() => !this.prompts.length && void this.flush());
   }
 
   private clearPrompts() {
@@ -890,8 +940,9 @@ export class AcpEngine implements Engine {
 
   // ---------------------------------------------------------------- resume
 
-  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }): Promise<void> {
+  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }, _follow?: unknown, inheritedTitle?: string): Promise<void> {
     if (this.opts.noClaude) return;
+    this.own.forget(this.state.queue);
     this.state.loading = { sessionId, since: Date.now() };
     this.emit();
     this.left = undefined;
@@ -913,6 +964,7 @@ export class AcpEngine implements Engine {
       if (plan?.fork) return await this.forkLoaded(sessionId);
       this.sid = sessionId;
       this.state.sessionId = sessionId;
+      this.state.inheritedTitle = inheritedTitle;
       this.cp?.bind(sessionId);
       this.briefPending = false;
       for (const l of this.live.values()) l.call.status = l.call.status === 'running' ? 'ok' : l.call.status;
@@ -966,7 +1018,10 @@ export class AcpEngine implements Engine {
     }
   }
 
+  resets = 0;
   reset() {
+    this.resets++;
+    this.own.forget(this.state.queue);
     this.interrupt();
     this.clearPrompts();
     this.auto.cancel(true);
@@ -978,6 +1033,7 @@ export class AcpEngine implements Engine {
     this.sid = undefined;
     this.briefPending = true;
     this.state.sessionId = undefined;
+    this.state.inheritedTitle = undefined;
     this.state.title = undefined;
     this.state.entries = [];
     this.state.todos = [];
@@ -1023,6 +1079,7 @@ export class AcpEngine implements Engine {
     this.state.sessionId = undefined;
     this.briefPending = true;
     this.state.entries = before;
+    this.own.forget(this.state.queue);
     this.state.queue = [];
     this.push({ kind: 'info', at: new Date(), text: 'Rewound the chat to here. Antigravity continues in a new conversation that starts with the part before here as context.' });
     this.emit();
@@ -1049,6 +1106,7 @@ export class AcpEngine implements Engine {
 
   dispose() {
     this.disposed = true;
+    this.own.forget(this.state.queue);
     this.auto.stop();
     this.compaction?.abort();
     this.clearPrompts();

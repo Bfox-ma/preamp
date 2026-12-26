@@ -1,8 +1,10 @@
 // Small shared pieces: pixel sigils, meters, chip-style selects, key caps, icons.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorSolid } from '../../core/app';
+import { meterTone } from './common';
+import { TickPause } from './instant';
 
 // ---- soft line wrapping for code everywhere (editor, previews, diffs, code blocks); Alt+Z toggles it.
 // Deliberate: see docs/decisions/0017-wrap-on-by-default.md
@@ -68,19 +70,17 @@ export function Sigil({ seed, size = 14, color = 'var(--ink-2)', title }: { seed
 // key and lamp are CSS classes (.hf-label, .hf-rule, .hf-key / .hf-keybtn, .hf-lamp); these two need markup.
 
 /**
- * The LED ladder, the app's one meter: n segments of 3x6 with a 1px gap; lit ones silver, amber past 75%, coral past
- * 90% (so a near-full account reads at a glance), unlit ones graphite. Lengths: 16 title bar / preview card, 12 Details
- * tiles, 10 prompt-card context, 8 hint row.
+ * A usage limit's meter (ADR 0039: custom.css closes the segments into one bar). Lengths: 16
+ * preview card, 12 Details tiles, 10 prompt-card context, 8 hint row.
  */
 export const Ladder = React.memo(function Ladder({ pct, n }: { pct?: number; n: number }) {
   const p = Math.max(0, Math.min(100, pct ?? 0));
   const lit = Math.round((p / 100) * n);
-  const tone = pct === undefined ? '' : p >= 90 ? ' hot' : p >= 75 ? ' warm' : '';
   const segs: React.ReactNode[] = [];
   // z0-z2: the segment's zone, bottom third to top (Studio lights each zone its own colour; other themes ignore it).
   for (let i = 0; i < n; i++) segs.push(<i key={i} className={`${i < lit ? 'on ' : ''}z${Math.min(2, Math.floor((i * 3) / n))}`} />);
   return (
-    <span className={`hf-ladder${tone}`} aria-hidden="true">
+    <span className={`hf-ladder${meterTone(pct)}`} aria-hidden="true">
       {segs}
     </span>
   );
@@ -146,7 +146,7 @@ export function Vfd({ text, className }: { text: string; className?: string }) {
 
 /** A native select dressed as a chip (keeps keyboard + screen-reader behaviour). */
 /**
- * A chip that opens a list, drawn like the title bar's menus (no native select, so it matches the app): the
+ * A chip that opens a list, drawn like the app's menus (no native select, so it matches the app): the
  * current choice ticked, a divider before action items (values starting '__', e.g. 'Manage accounts...'), an
  * optional dim hint per row. Opens upward when there is no room below. Keys: Enter / Space / Down open; Up / Down /
  * Home / End move; Enter picks; Esc closes; typing a letter jumps to the next row starting with it.
@@ -197,6 +197,11 @@ export function ChipSelect({
     close();
     if (o[0] !== value) onChange(o[0]);
   };
+  // A portal: it would stay on screen when its pane is switched away.
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (paused) setOpen(false);
+  }, [paused]);
   useEffect(() => {
     if (!open) return;
     list.current?.focus();
@@ -224,7 +229,7 @@ export function ChipSelect({
     else if (e.key === 'End') setHl(n - 1);
     else if (e.key === 'Enter' || e.key === ' ') pick(hl);
     else if (e.key === 'Escape' || e.key === 'Tab') close(e.key === 'Escape');
-    else if (e.key.length === 1 && /\S/.test(e.key)) {
+    else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.altKey) {
       const k = e.key.toLowerCase();
       const at = options.findIndex(([, t], i) => i > hl && t.toLowerCase().startsWith(k));
       const wrap = options.findIndex(([, t]) => t.toLowerCase().startsWith(k));
@@ -268,6 +273,8 @@ export function ChipSelect({
             tabIndex={-1}
             style={{ left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.minWidth }}
             onKeyDown={onListKey}
+            // Ctrl+1-9 to another window: the keyboard is in its pane now.
+            onBlur={(e) => e.relatedTarget?.closest('[data-pane]') && close(false)}
           >
             {options.map(([v, t, hint, color, kind], i) => (
               <React.Fragment key={v}>
@@ -324,6 +331,9 @@ export function callTime(ms?: number): string {
 export const callLamp = (status: 'running' | 'ok' | 'error' | 'waiting', rejected?: boolean) =>
   rejected || status === 'error' ? 'error' : status === 'running' ? 'working' : status === 'waiting' ? 'waiting' : 'done';
 
+/** Tools whose argument is a file: one line that loses its start, never the file's name (.cli-path). */
+const FILE_TOOLS = /^(Read|Update|Write|Edit Notebook|Walkthrough)$/;
+
 /**
  * The head of a tool row as an instrument row (ADR 0026): lamp, the CLI's tool name as a silkscreen kind label,
  * the argument in small mono, an optional readout on the right. An MCP tool's server is the kind; the rest of
@@ -333,12 +343,13 @@ export function CallHead({ label, arg, lamp, right, children }: { label: string;
   const mcp = /^(.+) - (.+) \(MCP\)$/.exec(label);
   const kind = mcp ? mcp[1] : label;
   const text = mcp ? `${mcp[2]} (MCP)${arg ? ` ${arg}` : ''}` : arg;
+  const file = FILE_TOOLS.test(kind);
   return (
     <div className="cli-head cli-ihead">
       <span className="bullet" aria-hidden="true"><span className={`hf-lamp ${lamp}`} /></span>
       <span className="cli-kind">{kind}</span>
-      <span className="cli-call">
-        {text}
+      <span className={`cli-call${file ? ' cli-path' : ''}`} title={file ? text : undefined}>
+        {file ? <bdi dir="ltr">{text}</bdi> : text}
         {children}
       </span>
       {right && <span className="cli-right">{right}</span>}
@@ -380,8 +391,9 @@ export function Modal({ label, onClose, children, wide, busy, className }: { lab
   const busyRef = React.useRef(busy);
   busyRef.current = busy;
   const typed = React.useRef(false);
+  // Read while rendering: by the effect, React's autoFocus has moved the keyboard into the dialog.
+  const [before] = React.useState(() => document.activeElement as HTMLElement | null);
   React.useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
     const focusables = () =>
       [...(box.current?.querySelectorAll<HTMLElement>('input, textarea, select, button, [tabindex]:not([tabindex="-1"])') ?? [])].filter((x) => !x.hasAttribute('disabled'));
     (focusables().find((x) => x.matches('[data-autofocus], input, textarea, select')) ?? focusables()[0])?.focus();
@@ -408,7 +420,10 @@ export function Modal({ label, onClose, children, wide, busy, className }: { lab
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
-      before?.focus?.();
+      if (before?.isConnected) return before.focus?.();
+      // Gone when it was in what closed for this dialog (the '/' sheet's search field).
+      const now = document.activeElement;
+      if (!now || now === document.body) document.querySelector<HTMLElement>('.pane.active .composer textarea')?.focus();
     };
   }, []);
   return (

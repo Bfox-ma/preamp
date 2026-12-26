@@ -13,8 +13,8 @@ chat that behaves like the Claude Code CLI. Processes, data flow, file map and g
   `docs/architecture.md`).
 - **Product name only from `APP_NAME`** in `src/core/app.ts` (ADR 0003). Never hard-code a name in
   UI text, titles, toasts or shortcuts.
-- **Studio is the one look** (ADR 0031): graphite + white, colour means state only (ADR 0002). Tokens are at the top of
-  `src/renderer/src/styles.css`.
+- **One look** (ADR 0038 on this fork, over 0031): calm charcoal cards, colour means state only (ADR 0002). Tokens are at the top
+  of `src/renderer/src/custom.css`; do not edit `styles.css` or `studio.css` for looks.
 - **No emojis** anywhere. Claude Code's own glyphs above are fine.
 - **No new settings or toggles** unless asked.
 
@@ -28,11 +28,11 @@ Run from the repo root. The Bash tool here is Git Bash; `npx` commands also work
 | Type-check (covers `src/` only) | `npx tsc` |
 | Build | `npx electron-vite build` |
 | Docs check | `npm run check-docs` |
-| All three (Done) | `npm run check` |
+| Type-check, tests, build and docs check (Done) | `npm run check` |
 | Screenshots with demo data, after a build | `bash scripts/shots.sh <outDir> [view...]` |
 | Editor save path | `npx tsx scripts/check-files.ts` |
 | Unit and fixture tests (zero tokens, part of check) | `npm test` |
-| Engine against the real SDK (spends tokens) | `npx tsx scripts/smoke-core.ts [folder]`, `scripts/check-rewind.ts`, `scripts/check-spawn.ts`, `scripts/check-server-tool.ts`, `scripts/check-project-tools.ts`, `scripts/check-map-context.ts`, `scripts/check-crons.ts`, `scripts/check-context.ts`, `scripts/check-codex-engine.ts` (Codex protocol), `scripts/check-codex-session.ts` (the Codex engine), `scripts/check-agy-acp.ts` (Antigravity ACP protocol), `scripts/check-agy-session.ts` (the Antigravity engine), `scripts/check-agent-extras.ts` (checkpoints, /btw, rewind on Codex and Antigravity), `scripts/check-parity.ts` (thinking, forks, /compact, added folders on both), `scripts/check-continue-on.ts` (Continue on another agent), `scripts/check-opinion.ts` (Second opinion on each engine), `scripts/check-council.ts` (a Council debate on real engines), `scripts/check-orchestration.ts` (spawn, wait and inspect as the agent sees them; no spawn_agent in a worker) |
+| Engine against the real SDK (spends tokens) | `npx tsx scripts/smoke-core.ts [folder]`, `scripts/check-rewind.ts`, `scripts/check-spawn.ts`, `scripts/check-server-tool.ts`, `scripts/check-project-tools.ts`, `scripts/check-map-context.ts`, `scripts/check-crons.ts`, `scripts/check-context.ts`, `scripts/check-codex-engine.ts` (Codex protocol), `scripts/check-codex-session.ts` (the Codex engine), `scripts/check-agy-acp.ts` (Antigravity ACP protocol), `scripts/check-agy-session.ts` (the Antigravity engine), `scripts/check-agent-extras.ts` (checkpoints, /btw, rewind on Codex and Antigravity), `scripts/check-parity.ts` (thinking, forks, /compact, added folders on both), `scripts/check-continue-on.ts` (Continue on another agent), `scripts/check-wrapup.ts` (Compact: the handoff note and the compaction, on Claude and Codex), `scripts/check-opinion.ts` (Second opinion on each engine), `scripts/check-council.ts` (a Council debate on real engines), `scripts/check-orchestration.ts` (spawn, wait and inspect as the agent sees them; no spawn_agent in a worker) |
 
 Done means `npm run check` passes; for visible changes, also `bash scripts/shots.sh <outDir> [view...]` and look at
 every PNG; then commit locally. `scripts/stop-typecheck.mjs` can be wired as a Claude Code Stop hook in your own
@@ -75,6 +75,7 @@ ADRs in `docs/decisions/`; ask before reversing one. The full index, one line ea
 | `docs/systems/accounts-and-limits.md` | accounts, OAuth tokens, limit bars, auto-continue |
 | `docs/systems/secrets.md` | saved secrets, request_env, what may see a value |
 | `docs/systems/demo-and-screenshots.md` | demo data, screenshots, env vars, the scripts |
+| `docs/custom-look.md` | colours, fonts, corners: what this fork changes and where |
 | `docs/decisions/README.md` | something looks wrong but might be deliberate |
 | `docs/foundation-plan.md` | refactor, rename, multi-model or branding work |
 | `docs/codex-plan.md` | Codex (GPT) sessions: the engine seam and the phases |

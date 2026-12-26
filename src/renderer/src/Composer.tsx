@@ -1,10 +1,14 @@
-import { leftOf } from './common';
+import { leftOf, meterTone } from './common';
 import { SNIP_ASK_EVENT } from './Snip';
+import { browseCommands, modalOpen } from './common';
+import { withCommand } from './commandGroups';
+import { FIXED_LOOK } from './Themes';
 import { TuningDial, type Pulse } from './TuningDial';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PromptImage } from '../../core/session';
-import { findCommand, noteCommand, pinnedCommands, recentCommands, slashRows, SlashMenu, togglePin, type Cmd } from './Commands';
+import { findCommand, noteCommand, pinnedCommands, recentCommands, slashRowId, slashRows, SlashMenu, togglePin, type Cmd } from './Commands';
+import { TickPause } from './instant';
 import { Ladder, Ro, Vfd } from './ui';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorCss, colorSolid, colorStops } from '../../core/app';
@@ -176,6 +180,8 @@ const TOKEN_ANY = /\[(?:Image #\d+|(?:Pasted text|\.\.\.Truncated text) #\d+(?: 
 /** The CLI collapses a paste over 800 characters or more than 2 line breaks. */
 /** An @-mention in the draft ('@src/a.ts', '@"C:/a b/c.png"'), marked like the other tokens. */
 const MENTION_RE = /(^|\s)@(?:"[^"\n]+"|[^\s@"]+)/;
+/** A ref: runs when the element mounts or becomes the selected one. Module-level, or every render would scroll. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 const BIG_PASTE = (t: string) => t.length > 800 || (t.match(/\n/g)?.length ?? 0) > 2;
 /** A draft longer than this is cut to its first and last TRUNCATE_KEEP / 2 characters around a token. */
 const TRUNCATE_AT = 10_000;
@@ -425,6 +431,7 @@ export const Composer = React.memo(function Composer({
   agentOpen,
   dropRef,
   attachRef,
+  browseRef,
   onSubmit,
   onShell,
   onInterrupt,
@@ -452,6 +459,8 @@ export const Composer = React.memo(function Composer({
   queue,
   onQueueEdit,
   onQueueRemove,
+  wrapupAt,
+  onWrapupCancel,
   mode = 'default',
   engine,
   noSteer,
@@ -474,6 +483,9 @@ export const Composer = React.memo(function Composer({
   queue?: string[];
   onQueueEdit?: (i: number) => void;
   onQueueRemove?: (i: number) => void;
+  /** The row that is the wrap-up's prompt, not yours: it cannot be edited (ADR 0049). */
+  wrapupAt?: number;
+  onWrapupCancel?: () => void;
   /** The tool row: permission mode (click cycles, as Shift+Tab), model and effort (click opens the picker), context. */
   mode?: string;
   /** A Codex or Antigravity session: the mode cell uses that agent's words (engineModes()). */
@@ -541,6 +553,8 @@ export const Composer = React.memo(function Composer({
   dropRef: React.MutableRefObject<((dt: DataTransfer) => void) | undefined>;
   /** A snip comes here: the image, then what to say about it. Unset while no prompt is on screen. */
   attachRef: React.MutableRefObject<((blob: Blob) => void) | undefined>;
+  /** toggle: the '/' sheet to browse, or away again (the Skills key). close: either form of it. Unset while no prompt is on screen. */
+  browseRef: React.MutableRefObject<{ toggle: () => void; close: () => void } | undefined>;
   /** Send the draft. `queue`: 'After turn' (Ctrl+Shift+Enter) waits for the running turn to end instead of steering it. */
   onSubmit: (text: string, images: PromptImage[], opts?: { queue?: boolean }) => void;
   onShell: (cmd: string) => void;
@@ -586,9 +600,15 @@ export const Composer = React.memo(function Composer({
   const backdrop = useRef<HTMLDivElement>(null);
   /** '@' completion: the matches, the highlighted row, and where the '@word' sits. */
   const [pop, setPop] = useState<{ items: string[]; at: number; start: number; end: number; q: string }>();
-  /** The '/' menu: matching commands and the highlighted row; slashOff is the draft it was dismissed on. */
-  const [slash, setSlash] = useState<{ items: Cmd[]; at: number; pinned: number; recent: number }>();
-  const slashOff = useRef<string | undefined>(undefined);
+  /** The '/' menu: matching commands and the highlighted row (-1: none). browse: opened by the Skills key, what its own search field holds. */
+  const [slash, setSlash] = useState<{ items: Cmd[]; at: number; pinned: number; recent: number; browse?: string }>();
+  // The keyboard went to another window: nothing stays open over a prompt that is not drawn.
+  const paused = useContext(TickPause);
+  useLayoutEffect(() => {
+    if (!paused) return;
+    setPop(undefined);
+    setSlash(undefined);
+  }, [paused]);
   const ctrlDAt = useRef(0);
   const ctrlCAt = useRef(0);
   /** Ctrl+X pressed: the next key finishes a chord (the CLI's ctrl+x ctrl+k, ctrl+x ctrl+s, ...). */
@@ -650,7 +670,8 @@ export const Composer = React.memo(function Composer({
     const t = el();
     t.focus();
     t.setSelectionRange(start, end);
-    const ok = text ? document.execCommand('insertText', false, text) : start === end || document.execCommand('delete');
+    // Not in a window without the keyboard (inert): execCommand would type into the prompt that has it.
+    const ok = document.activeElement !== t ? false : text ? document.execCommand('insertText', false, text) : start === end || document.execCommand('delete');
     if (!ok) {
       setInput(t.value.slice(0, start) + text + t.value.slice(end));
       caretAfter.current = start + text.length;
@@ -823,6 +844,21 @@ export const Composer = React.memo(function Composer({
   // paste the tokens a drop and a big paste leave in the prompt.
   useEffect(() => {
     const pane = shell.current?.closest<HTMLElement>('.pane');
+    if (DEMO_VIEW.endsWith('-grid') && /^(slash|skills)/.test(DEMO_VIEW)) {
+      if (!sessionName?.includes('phase 2')) return;
+      // Each deal of the windows closes the sheet, and a busy machine deals late: again until it has stayed open among all four.
+      let stood = 0;
+      const h = setInterval(() => {
+        if (!shell.current?.closest('.pnx-grid.n4 > .pane.active')) return;
+        if (document.querySelector('.sc-sheet')) return void (++stood > 3 && clearInterval(h));
+        stood = 0;
+        if (DEMO_VIEW === 'skills-grid') return browseCommands(laneId);
+        setInput('/');
+        el().focus();
+        refreshSlash('/', 1);
+      }, 100);
+      return () => clearInterval(h);
+    }
     if (!DEMO_VIEW || !pane?.classList.contains('active')) return;
     // acct-menu: the strip's account menu open.
     if (DEMO_VIEW === 'acct-menu') setTimeout(() => pane.querySelector<HTMLButtonElement>('.pc-acct-lit .chip-select')?.click(), 400);
@@ -836,6 +872,10 @@ export const Composer = React.memo(function Composer({
       for (const n of ['compact', 'commit-local', 'code-review']) if (!pinnedCommands().includes(n)) togglePin(n);
       setInput('/');
       setTimeout(() => refreshSlash('/', 1), 300);
+    } else if (DEMO_VIEW === 'skills') {
+      noteCommand(laneId, 'context');
+      if (!pinnedCommands().includes('release-check')) togglePin('release-check');
+      setTimeout(() => browseCommands(laneId), 300);
     } else if (DEMO_VIEW === 'at') {
       // The @ file picker with 'her' typed (demo files; the real list comes from filesOf).
       setInput('look at @her');
@@ -911,7 +951,7 @@ export const Composer = React.memo(function Composer({
     el().focus();
   };
   attachRef.current = (blob) => void attach(blob).then(() => el().focus());
-  useEffect(() => () => void (attachRef.current = undefined), []);
+  useEffect(() => () => void ((attachRef.current = undefined), (dropRef.current = undefined)), []);
   const onPaste = (ev: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const cd = ev.clipboardData;
     const text = cd.getData('text/plain');
@@ -1024,35 +1064,57 @@ export const Composer = React.memo(function Composer({
   };
 
   // ---- '/' menu
-  const refreshSlash = (v: string, caret: number) => {
-    if (shellMode || !/^\/\S*$/.test(v.slice(0, caret)) || slashOff.current === v) return setSlash(undefined);
+  const refreshSlash = (v: string, caret: number, loaded = false) => {
+    if (shellMode || !/^\/\S*$/.test(v.slice(0, caret))) return setSlash(undefined);
+    showRows(v.slice(1).split(/\s/)[0], undefined, loaded);
+  };
+  /** loaded: the list itself changed under a row that may have been moved to. */
+  const showRows = (q: string, browse?: string, loaded = false) => {
     if (!askedCommands.has(laneId)) {
       askedCommands.add(laneId);
       window.quill.loadCommands(laneId);
     }
-    const token = v.slice(1).split(/\s/)[0];
-    const rows = slashRows(commands, token, recentCommands(laneId), pinnedCommands());
+    const rows = slashRows(commands, q, recentCommands(laneId), pinnedCommands());
     setSlash((cur) => {
-      if (!rows.items.length) return undefined;
+      if (!rows.items.length && browse === undefined) return undefined;
       // Keep the picked row while typing narrows the list, unless a name was typed in full.
-      const keep = cur && rows.at === 0 ? rows.items.findIndex((c) => c.name === cur.items[cur.at]?.name) : -1;
-      return { items: rows.items, pinned: rows.pinned, recent: rows.recent, at: keep >= 0 && token ? keep : rows.at };
+      const keep = cur?.items[cur.at] && !rows.exact && (cur.browse === undefined) === (browse === undefined) ? rows.items.findIndex((c) => c.name === cur.items[cur.at].name) : -1;
+      return { items: rows.items, pinned: rows.pinned, recent: rows.recent, browse, at: keep >= 0 && (q || loaded) ? keep : rows.at };
     });
   };
+  const browsing = slash?.browse !== undefined;
+  const closeBrowse = () => {
+    setSlash(undefined);
+    el().focus();
+  };
+  browseRef.current = {
+    toggle: () => {
+      if (browsing) return closeBrowse();
+      setPop(undefined);
+      setSearch(undefined); // left open, its blur would take the keyboard back to the prompt
+      showRows('', '');
+    },
+    close: () => setSlash(undefined),
+  };
+  /** Its session may have lost the keyboard since the sheet was drawn. */
+  const mayPick = () => !modalOpen() && !!shell.current?.closest('.pane.active:not([inert])');
+  useEffect(() => () => void (browseRef.current = undefined), []);
   /** Ctrl+Shift+P or a row's pin button: pin / unpin that command; it stays the picked row in its new place. */
   const pinRow = (c: Cmd) => {
     const on = togglePin(c.name);
-    const token = el().value.slice(1).split(/\s/)[0];
+    const token = slash?.browse ?? el().value.slice(1).split(/\s/)[0];
     const rows = slashRows(commands, token, recentCommands(laneId), pinnedCommands());
-    setSlash(rows.items.length ? { items: rows.items, pinned: rows.pinned, recent: rows.recent, at: Math.max(0, rows.items.indexOf(c)) } : undefined);
+    setSlash(rows.items.length ? { items: rows.items, pinned: rows.pinned, recent: rows.recent, browse: slash?.browse, at: Math.max(0, rows.items.indexOf(c)) } : undefined);
     flash(on ? `Pinned /${c.name}` : `Unpinned /${c.name}`, 1500);
   };
   useEffect(() => {
     const t = inputRef.current;
-    if (slash && t) refreshSlash(t.value, t.selectionStart);
+    if (slash?.browse !== undefined) showRows(slash.browse, slash.browse, true);
+    else if (slash && t) refreshSlash(t.value, t.selectionStart, true);
   }, [commands]);
   /** Tab puts '/name ' in the prompt; Enter runs it (with whatever was typed after it). */
   const takeSlash = (c: Cmd, run: boolean) => {
+    if (!mayPick()) return setSlash(undefined);
     const v = el().value;
     const cut = v.search(/\s/);
     const rest = cut < 0 ? '' : v.slice(cut).trimStart();
@@ -1061,6 +1123,49 @@ export const Composer = React.memo(function Composer({
     const next = `/${c.name} ${rest}`;
     replaceAll(next);
     caretAfter.current = c.name.length + 2;
+  };
+  /** Browsing never sends: '/name ' goes in front of the draft, in place of a command already there. */
+  const takeBrowsed = (c: Cmd) => {
+    if (!mayPick()) return setSlash(undefined);
+    const v = el().value;
+    const next = withCommand(v, c.name, (w) => !!findCommand(commands, w));
+    closeBrowse();
+    setShellMode(false);
+    if (vim) setVimMode('insert');
+    if (grow === 'folded') setGrow('auto');
+    const caret = c.name.length + 2;
+    if (next === v) return el().setSelectionRange(caret, caret);
+    replaceAll(next);
+    caretAfter.current = caret;
+  };
+  /** The '/' menu's keys, from the prompt or from the search field. True when it took the key. */
+  const slashKey = (ev: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>): boolean => {
+    if (!slash) return false;
+    const a = actionOf(ev, 'Autocomplete');
+    const row = slash.items[slash.at];
+    const done = () => (ev.preventDefault(), true);
+    if (a === 'autocomplete:accept') {
+      done();
+      if (row) browsing ? takeBrowsed(row) : takeSlash(row, ev.key === 'Enter');
+      return true;
+    }
+    if (a === 'autocomplete:dismiss') {
+      done();
+      if (browsing) return closeBrowse(), true;
+      return setSlash(undefined), true;
+    }
+    if (a === 'autocomplete:previous' || a === 'autocomplete:next') {
+      const n = slash.items.length;
+      if (n) setSlash({ ...slash, at: a === 'autocomplete:next' ? (slash.at + 1) % n : slash.at > 0 ? slash.at - 1 : n - 1 });
+      return done();
+    }
+    // Pin / unpin the picked row (not Ctrl+P: that is the rail filter; not Alt+P: the model picker).
+    if (keyOf(ev) === 'ctrl+shift+p' && row) {
+      ev.stopPropagation();
+      pinRow(row);
+      return done();
+    }
+    return false;
   };
 
   // ---- submit
@@ -1096,7 +1201,6 @@ export const Composer = React.memo(function Composer({
     if (!slot.images.size && !keptImages.size) slot.nextImage = 1;
     setPop(undefined);
     setSlash(undefined);
-    slashOff.current = undefined;
     replaceAll('');
     if (vim) setVimMode('insert');
   };
@@ -1147,7 +1251,8 @@ export const Composer = React.memo(function Composer({
     const now = Date.now();
     if (now - escAt.current > 800) {
       escAt.current = now;
-      if (input.trim()) flash('Esc again to clear', 800);
+      if (!input.trim()) return false; // armed, and App's Esc still runs (it leaves focus mode)
+      flash('Esc again to clear', 800);
       return true;
     }
     escAt.current = 0;
@@ -1465,6 +1570,8 @@ export const Composer = React.memo(function Composer({
   // ---- keys
   const onKeyDown = (ev: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (ev.nativeEvent.isComposing) return;
+    // Held Enter: it may have gone down on something else (WaitingMark), whose press brought the keyboard here.
+    if (ev.repeat && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && actionOf(ev, 'Chat') !== 'chat:newline') return ev.preventDefault();
     const t = ev.currentTarget;
     const v = t.value;
     const i = t.selectionStart;
@@ -1476,27 +1583,7 @@ export const Composer = React.memo(function Composer({
       done();
       return v.trim() ? saveLater() : setLaterOpen((o) => !o);
     }
-    if (slash) {
-      const a = actionOf(ev, 'Autocomplete');
-      const row = slash.items[slash.at];
-      if (a === 'autocomplete:accept' && row) return done(), takeSlash(row, ev.key === 'Enter');
-      if (a === 'autocomplete:dismiss') {
-        done();
-        slashOff.current = v;
-        return setSlash(undefined);
-      }
-      if (a === 'autocomplete:previous' || a === 'autocomplete:next') {
-        done();
-        const n = slash.items.length;
-        return setSlash({ ...slash, at: (slash.at + (a === 'autocomplete:next' ? 1 : n - 1)) % n });
-      }
-      // Pin / unpin the picked row (not Ctrl+P: that is the rail filter; not Alt+P: the model picker).
-      if (keyOf(ev) === 'ctrl+shift+p' && row) {
-        done();
-        ev.stopPropagation();
-        return pinRow(row);
-      }
-    }
+    if (slashKey(ev)) return;
     if (pop) {
       const a = actionOf(ev, 'Autocomplete');
       if (a === 'autocomplete:accept') return done(), accept(pop.items[pop.at]);
@@ -1821,16 +1908,22 @@ export const Composer = React.memo(function Composer({
           dropRef.current?.(e.dataTransfer);
         }}
       >
-        <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />
-        {queue?.map((q, i) => (
-          <div key={i} className="pc-queue" title="Up in an empty prompt takes every queued message back">
+        {!FIXED_LOOK && <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />}
+        {!!queue?.length && <div className="pc-queues">{queue.map((q, i) => i === wrapupAt ? (
+          <div key={i} ref={i === queue.length - 1 ? intoView : undefined} className="pc-queue" title="First a handoff note, then the compaction">
+            <Ico n="return" />
+            <span className="pc-queue-text">Compact after this turn</span>
+            <button className="pc-queue-btn" tabIndex={-1} title="Takes back the compaction only: the work goes on" onMouseDown={keep} onClick={onWrapupCancel}>Cancel</button>
+          </div>
+        ) : (
+          <div key={i} ref={i === queue.length - 1 ? intoView : undefined} className="pc-queue" title="Up in an empty prompt takes every queued message back">
             <Ico n="return" />
             <span className="pc-queue-tag">Queued · after turn</span>
             <span className="pc-queue-text">{q}</span>
             <button className="pc-queue-btn" tabIndex={-1} onMouseDown={keep} onClick={() => onQueueEdit?.(i)}>Edit</button>
             <button className="pc-queue-btn" tabIndex={-1} onMouseDown={keep} onClick={() => onQueueRemove?.(i)}>Remove</button>
           </div>
-        ))}
+        ))}</div>}
         {thumbs.length > 0 && (
           <div className="qc-thumbs">
             {thumbs.map(([n, img]) => (
@@ -1841,7 +1934,35 @@ export const Composer = React.memo(function Composer({
             ))}
           </div>
         )}
-        {slash && <SlashMenu items={slash.items} at={slash.at} pinned={slash.pinned} recent={slash.recent} query={input.slice(1).split(/\s/)[0]} onPick={(c) => takeSlash(c, !c.argumentHint)} onPin={pinRow} />}
+        {slash && !paused && (
+          <SlashMenu
+            onClose={() => setSlash(undefined)}
+            items={slash.items}
+            at={slash.at}
+            pinned={slash.pinned}
+            recent={slash.recent}
+            query={slash.browse?.trim() ?? input.slice(1).split(/\s/)[0]}
+            onPick={(c) => (browsing ? takeBrowsed(c) : takeSlash(c, !c.argumentHint))}
+            onPin={pinRow}
+            browse={
+              slash.browse === undefined
+                ? undefined
+                : {
+                    query: slash.browse,
+                    onQuery: (q) => showRows(q.trim(), q),
+                    onKeyDown: (ev) => {
+                      if (ev.nativeEvent.isComposing) return;
+                      // Held Enter opened this from the Skills key: its repeats must not pick.
+                      if (ev.repeat && ev.key === 'Enter') return ev.preventDefault();
+                      slashKey(ev);
+                    },
+                    // Not at once: when the whole app loses the focus, the field keeps it.
+                    onLeave: () => setTimeout(() => !document.activeElement?.closest('.sc-browse') && setSlash((cur) => (cur?.browse === undefined ? cur : undefined))),
+                    onScrim: closeBrowse,
+                  }
+            }
+          />
+        )}
         {drag && <DropOverlay info={drag} name={sessionName} root={root} />}
         <div className="composer-row">
           {shellMode && <span className="prompt-mark" aria-hidden="true">!</span>}
@@ -1856,6 +1977,10 @@ export const Composer = React.memo(function Composer({
               rows={1}
               value={input}
               aria-label={shellMode ? 'Shell command' : 'Prompt'}
+              role={slash && !browsing ? 'combobox' : undefined}
+              aria-expanded={slash && !browsing ? true : undefined}
+              aria-controls={slash && !browsing ? 'sc-list' : undefined}
+              aria-activedescendant={slash && !browsing && slash.items[slash.at] ? slashRowId(slash.at) : undefined}
               placeholder={editingExternal ? 'Save and close editor to continue...' : !input && agentTarget ? `Message @${[...agentTarget].length > 20 ? `${[...agentTarget].slice(0, 19).join('')}\u2026` : agentTarget}\u2026` : !input && !shellMode && (!busy || queued > 0 || suggestion === 'Press up to edit queued messages') ? suggestion ?? placeholder : undefined}
               spellCheck={false}
               onChange={(ev) => {
@@ -1876,7 +2001,7 @@ export const Composer = React.memo(function Composer({
                 setTimeout(() => {
                   if (document.activeElement === inputRef.current) return;
                   setPop(undefined);
-                  setSlash(undefined);
+                  setSlash((cur) => (cur?.browse === undefined ? undefined : cur));
                 }, 120)
               }
               onPaste={onPaste}
@@ -1957,7 +2082,7 @@ export const Composer = React.memo(function Composer({
             {fiveLive && (
               <>
                 <Ladder pct={five!.pct} n={10} />
-                <span className="pc-acct-pct">{Math.round(five!.pct)}%</span>
+                <span className={`pc-acct-pct${meterTone(five!.pct)}`}>{Math.round(five!.pct)}%</span>
                 {five!.resetsAt ? <span className="pc-acct-left">{leftOf(five!.resetsAt)}</span> : null}
               </>
             )}
@@ -1985,7 +2110,7 @@ export const Composer = React.memo(function Composer({
         )}
         <span className="pc-grow" />
         {fiveLive && !account && (
-          <span className="pc-cell pc-five" title={five.resetsAt ? `5-hour limit ${Math.round(five.pct)}%, resets ${new Date(five.resetsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `5-hour limit ${Math.round(five.pct)}%`}>
+          <span className={`pc-cell pc-five${meterTone(five.pct)}`} title={five.resetsAt ? `5-hour limit ${Math.round(five.pct)}%, resets ${new Date(five.resetsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `5-hour limit ${Math.round(five.pct)}%`}>
             <span className="hf-label">5h</span>
             <Ladder pct={five.pct} n={6} />
             <Vfd className="pc-num" text={`${Math.round(five.pct)}%`} />
@@ -1993,7 +2118,7 @@ export const Composer = React.memo(function Composer({
           </span>
         )}
         {ctxPct > 0 && (
-          <button className="pc-cell pc-ctx" tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
+          <button className={`pc-cell pc-ctx${meterTone(ctxPct, 'context')}`} tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
             <span className="hf-label">Ctx</span>
             <Ladder pct={ctxPct} n={10} />
             <Vfd className="pc-num" text={`${ctxPct}%`} />
@@ -2054,6 +2179,7 @@ export const Composer = React.memo(function Composer({
                     return (
                       <button
                         key={p}
+                        ref={n === pop.at ? intoView : undefined}
                         role="option"
                         aria-selected={n === pop.at}
                         tabIndex={-1}
@@ -2075,6 +2201,7 @@ export const Composer = React.memo(function Composer({
                   return (
                     <button
                       key={p}
+                      ref={n === pop.at ? intoView : undefined}
                       role="option"
                       aria-selected={n === pop.at}
                       tabIndex={-1}

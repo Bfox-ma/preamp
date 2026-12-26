@@ -32,16 +32,16 @@ async function main() {
   };
   try {
     await sleep(4500);
-    await rightClick('.lane.rl-row');
+    await rightClick('.rl-row');
     await shot('1-session');
     await escape();
-    await rightClick('.rl-unit .rl-ugut');
+    await rightClick('[data-project]');
     await shot('2-project');
     await escape();
-    await rightClick('.rail-foot', 0.5, 0.2);
+    await rightClick('.sb-foot', 0.5, 0.2);
     await shot('3-rail');
     await escape();
-    await rightClick('.df-foot', 0.6, 0.5);
+    await rightClick('.df-head', 0.3, 0.3);
     await shot('4-details');
     console.log('menus seen:', await ev(`document.querySelectorAll('.rk-menu, .smenu-panel').length`));
   } finally {

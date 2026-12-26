@@ -10,7 +10,7 @@ Code itself.
    `mergeCommands()`: the app's own `LOCAL` commands first, then Claude Code's list for the session
    (`State.commands`, from `supportedCommands()` and `commands_changed`, loaded on demand via
    `Session.loadCommands()`, which starts the session's process if none runs; until it reports, the last
-   list any session got is shown). `matchCommands()` ranks matches, ignoring `:` `-` `_`.
+   list any session got is shown, without that session's project skills and MCP prompts). `matchCommands()` ranks matches, ignoring `:` `-` `_`.
 2. On submit, `runLocalCommand()` in the renderer handles commands that need UI. Most open a dialog
    in place of the prompt through `CommandCtx.openDialog()` (see "Dialogs" below); `/model` with no
    argument opens `ModelPicker` (also Alt+P); `/login` and `/logout` open Accounts; `/rewind`, `/btw`,
@@ -165,14 +165,33 @@ Recently blocked, `/copy`'s blockquote rows and its 'Also written to' file on ev
 hooks (registered in memory by a running Claude, not readable here), and these /config rows whose gates are internal
 to Claude Code (account, IDE, terminal or remote state): Fast mode, Artifacts, Show Clawd carrying files, Diff tool,
 Auto-install IDE extension, Teammate mode, Remote Control, push notification toggles, Default view, Messages from your
-other sessions, cloud-session and synced-memory rows, plugin options, custom API key. The app passes `disableAllHooks`
-unless asked, so listed hooks may not run here.
+other sessions, cloud-session and synced-memory rows, plugin options, custom API key. The app's Claude
+sessions run the listed hooks (`hooks: true` in `addLane()`); its one-shot side calls pass `disableAllHooks`.
 
 Screenshot views (`?view=`): status, config, usage, help, permissions, mcp, tasks, resume, effort, export,
 add-dir, thinking, hooks, copy (`DIALOG_VIEWS` in Pane.tsx).
 
+## Compact: the wrap-up (ADR 0049)
+
+The Compact keys (`CompactKey`, Details, the palette) do not send `/compact`. They call the `wrapup` IPC, which runs the session's `Wrapup` (`src/core/wrapup.ts`), or sends the bare `/compact` where the session's turn ends are watched (`completionWatched()` in `src/main/index.ts`):
+
+1. `press()` looks at the session again (`allowed`) and sends `HANDOFF` with `Engine.send`'s `turn` option. Busy, or a box waiting: the engine queues it.
+2. The engine's `OwnTurn` keeps it apart in the queue (`takeQueued()`, `Session.drain()`) and reports that turn alone: `turnStarted`, `turnEnded` with ok, stopped or failed, `turnDropped` when it never became one, `reset` when its conversation is gone.
+3. `reduceWrapup()` answers a note that ended well with `compactCommand()`, sent the same way, ahead of the queue. For it, ok means that the engine saw the conversation compacted (Claude's `compact_boundary`, Codex's `contextCompaction` item, a smaller `usage_update` from agy).
+4. `stopTurn()` calls `Wrapup.stop()` before `interrupt()`; the queued row's Cancel calls `cancel()` (`wrapupCancel` IPC). A rewind, `/clear`, a load and `dispose()` reach it through `OwnTurn.forget()`: a new path that drops a conversation must call that, or Compact stays off.
+
+What Stop does to a running compaction: Claude Code and Codex end it, and the conversation stays as it was (both seen in a real run). Antigravity gets `session/cancel`, as for its own `/compact` (tests only).
+
+`HANDOFF` in plan mode is sent without the ask for a plan, and raises no plan box. Tests: `tests/wrapup.test.ts` (the reducer), `tests/wrapup-engines.test.ts` (the three engines against stand-ins). Real check: `npx tsx scripts/check-wrapup.ts claude|codex`.
+
 ## Key symbols
-- `src/renderer/src/Commands.tsx`: `LOCAL`, `TERMINAL_ONLY`, `mergeCommands()`, `sourceOf()`, `matchCommands()`, `slashRows()`, `recentCommands()`, `noteCommand()`, `pinnedCommands()`, `togglePin()`, `findCommand()`, `SlashMenu`, `runLocalCommand()`, `parseCommand()`, `CommandCtx`, `DialogReq`, `ModelPicker`, `resumeCommand()`, `effectiveEffort()`
+- `src/core/wrapup.ts`: `HANDOFF`, `KEEP`, `compactCommand()`, `reduceWrapup()`, `statusLine()`, `endNote()`, `Wrapup`, `WrapupWire`
+- `src/core/ownturn.ts`: `OwnTurn`, `TurnEvent`
+- `src/renderer/src/Commands.tsx`: `LOCAL`, `TERMINAL_ONLY`, `mergeCommands()`, `matchCommands()`, `slashRows()`, `recentCommands()`, `noteCommand()`, `pinnedCommands()`, `togglePin()`, `findCommand()`, `SlashMenu`, `runLocalCommand()`, `parseCommand()`, `CommandCtx`, `DialogReq`, `ModelPicker`, `resumeCommand()`, `effectiveEffort()`
+- `src/renderer/src/commandGroups.ts`: `byGroup()`, `groupHeads()`, `withCommand()`
+- `src/core/commandsource.ts`: `sourceOf()`, `folderOnly()`
+- `src/renderer/src/Composer.tsx`: `showRows()`, `slashKey()`, `takeSlash()`, `takeBrowsed()`
+- `src/renderer/src/common.ts`: `browseCommands()`, `BROWSE_EVENT`
 - `src/renderer/src/Dialogs.tsx`: `SettingsDialog`, `HelpDialog`, `ShortcutsGrid`, `PermissionsDialog`, `AddDirDialog`, `ContextGridView`, `McpDialog`, `TasksDialog`, `ResumePane`, `MemoryDialog`, `EffortDialog`, `ExportDialog`, `CopyPicker`, `ThinkingDialog`, `HooksDialog`, `HOOK_EVENTS`, `cfgKind()`, `CFG_COMPARE`, `amItems()`, `hookWhere()`
 - `src/main/ipc-settings.ts`: `editSettings()`, `editJson()`, `settingsLayers()`, `configRows()`, `configWrite()`, `ConfigRow`, `StatusInfo`, `PermRules`, and the IPC channels statusInfo, statusAccount, configSet, outputStyles, permRules, permEdit, removeDir
 - `src/main/ipc-automode.ts`: `AutoModeInfo`, `autoBuiltins()`, `autoWrite()`, `MemoryToggles`, and the IPC channels autoModeInfo, autoModeEdit, autoModeEnvEdit, autoModeView, memoryToggles, setMemoryToggle
@@ -194,25 +213,27 @@ add-dir, thinking, hooks, copy (`DIALOG_VIEWS` in Pane.tsx).
   is a Claude Code command.
 
 ## / menu, terminal parity (2026-11-14)
-`SlashMenu` shows `❯` on the picked row in the suggestion colour, the typed letters of each name bold (brighter),
-and half the window's rows (at least 6).
+`SlashMenu` shows `❯` on the picked row in the suggestion colour and the typed letters of each name bold (brighter).
 
 ## / sheet (design D, 2026-11-15)
-The menu floats above the prompt over the transcript (`.sc-sheet`, absolutely placed in `.composer`), so the prompt
-and footer never move. Rows: `❯ /name <args>`, the description, and a label for where the command comes from;
+The menu floats by the prompt over the transcript (`.sc-sheet`), so the prompt and footer never move. It is in the top layer (`popover`, a child of `.composer`):
+`useSheetPlace()` keeps it inside the app window, above the prompt up to a little over half the window's height, or below it when under `SHEET_ROOM` fits above and more fits below.
+It follows the prompt when something around it scrolls or resizes, and scrolls inside itself, the picked row always in view. Rows: `❯ /name <args>`, the description, and a label for where the command comes from;
 the picked row is tinted and shows `enter`. A foot line reads `↑↓ to move · tab to complete · enter to run · ctrl+shift+p to pin ·
 esc to close`; the keys are unchanged (Composer's Autocomplete bindings).
 - Recent: the last 3 commands run in this session (`noteCommand()` on submit, by name or alias, stored as the
-  canonical name) that match what is typed come first under 'Recent in this session', then the other matches under
-  'Matching "x"' ('All commands' with nothing typed). The group heads show only when Recent has rows. A name or
-  alias typed in full is picked over Recent (`slashRows()`). Kept per session in memory and in localStorage
+  canonical name) that match what is typed come first under 'Recent', then, past a hairline, the other matches. A name or
+  alias typed in full is picked over Recent, and over a row moved to (`slashRows()`, `exact`). Kept per session in memory and in localStorage
   (`quill.recentCommands`, last 40 sessions, try/catch: a per-machine convenience).
-- Source labels (`sourceOf()` in `mergeCommands()`): SlashCommand only marks built-ins, so the rest is read from what
+- Groups (ADR 0050): with nothing typed, the rest is ordered by `byGroup()` and headed by `groupHeads()` (`commandGroups.ts`), from each row's source. A heading is never a stop for the arrows. A row shows its source
+  only while something is typed, or under Pinned and Recent, in both forms. A new source goes into `GROUPS`, or it lands under 'Other'. The `skill` group reads 'Other skills' beside your, project, plugin or Claude Code's skills, else 'Skills'.
+- With nothing typed only a pinned or recent row is picked at once; else none is (`at` -1), and Enter and Tab do nothing until an arrow or a letter. Do not preselect a row of a group: '/' and Enter would run it.
+- Source labels (`sourceOf()` in `src/core/commandsource.ts`): SlashCommand only marks built-ins, so the rest is read from what
   Claude Code's `formatDescriptionWithSource()` appends to the description: ' (user)', ' (project)' (also
   'project, gitignored'), ' (managed)', ' (plugin)' or a leading '(Plugin name) ', ' (dynamic workflow)' (shown as
   workflow); MCP prompts by their `mcp__` name or '(MCP)'; a `plugin:name` command as plugin; anything else not
-  built-in (bundled skills) as skill. The label replaces the suffix in the shown text (`Cmd.blurb`); the full
-  description is the row's tooltip. The app's own commands read built-in, `/walkthrough` reads `APP_NAME`.
+  built-in (bundled skills) as skill. Codex's skills carry ' (skill)', written by its engine; what Antigravity lists itself reads Antigravity, as it does not say which are skills. The label replaces the suffix in the shown text (`Cmd.blurb`); the full
+  description is the row's tooltip. The commands the app runs in the CLI's place read built-in; those the CLI does not have (`own` in `LOCAL`) read `APP_NAME`.
 - Pinned (design 2-A, 2026-11-15; app state the CLI does not have): a 'Pinned' group above Recent, the pinned commands
   that match what is typed, in pin order. Ctrl+Shift+P on the picked row pins / unpins it (not Ctrl+P: the rail
   filter; not Alt+P: the model picker), or the pin button at the row's end (on hover; always shown on pinned rows).
@@ -222,6 +243,12 @@ esc to close`; the keys are unchanged (Composer's Autocomplete bindings).
   `argumentHint` shows as grey text after the caret (`ghost` in `Composer`, drawn in the token backdrop), as the CLI
   does; commands without one show nothing.
 - Screenshot views `slash-pinned` ('/' typed, three pins, one recent) and `slash-hint` ('/code-review ' typed).
+- Browsing (ADR 0050): `browseCommands(laneId?)` (the Skills key in `Foot`, the palette) reaches `App`, which brings that session's window and Chat tab forward, then `PaneApi.browse()` and the Composer's
+  `browseRef`. `slash.browse` holds what its search field (`.sc-find`) has; same keys (`slashKey()`), rows of two lines, what it does over `/name <args>`. It stands in the middle of the windows over a scrim (`.sc-scrim`), at most 760 by 600px.
+  Enter, Tab or a click is `takeBrowsed()`: `withCommand()` puts `/name ` before the draft, in place of a command or alias the session knows; a path or any other slash word stays. A draft of only '/' counts as empty, and a line break right after a replaced command becomes a space. Nothing is sent.
+- What closes either form: Esc, the keyboard going elsewhere, a modal (`useNoModal()`: the top layer is above it), another tab, a move of the windows, focus mode (the layout effect on `browseRef` in `Pane`); browsing also the key again and a press on the scrim.
+  A pick is refused when its window no longer has the keyboard (`mayPick()`).
+- Screenshot views `slash-grid` ('/' typed in the first of four windows), `skills` and `skills-grid` (browsing, in one window and in four). Real input: `npx tsx scripts/perf/probe-skills.ts`.
 - Screenshot view `slash`: the Reach session's prompt free, a command list from every source (`seedDemo()`), Recent
   seeded with /compact and /context, and '/co' typed.
 
@@ -233,6 +260,8 @@ files, read-only servers: [accounts-and-limits](accounts-and-limits.md)). /add-d
 (`writableRoots`, from its next turn); Antigravity has no such thing in the app. In Codex its own entries come from the engine
 (`CodexEngine.loadCommands()`): /compact and Codex's skills (skills/list); `/skill-name` sends a skill input. /clear,
 /model, /effort and a read-only /hooks (Codex's hooks/list) are answered by the engine (ADR 0028).
+
+A typed /compact on Codex (`CodexEngine.compact()`) is answered at once and runs in a turn of Codex's own (turn/started, a contextCompaction item, turn/completed); the session is not busy meanwhile, only `State.compacting`, and Codex refuses a message until it is done.
 
 Antigravity's /compact (`AcpEngine.compact()`) runs agy's own, which rewrites the conversation in place (seen in
 1.6.3). An agy without one is asked for a summary on a read-only copy, and the next message starts a new conversation

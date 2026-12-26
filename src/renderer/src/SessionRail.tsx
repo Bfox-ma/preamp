@@ -3,54 +3,25 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useTick } from './Agents';
 import { engineLabel, fmtDuration } from '../../core/tools';
 import { modeWord } from './Composer';
-import type { ChangeStat, LaneSummary, LanesWire, RailMode, UserProject } from '../../main/index';
+import type { ChangeStat, LaneSummary, LanesWire } from '../../main/index';
 import { Ladder } from './ui';
 import { AccountMark, type AccountMarkKind } from './icons';
 import { colorCss, colorSolid, colorStops } from '../../core/app';
 import { limitAccounts } from './Accounts';
-import { nearLimit, shortAccount } from './common';
-import { bgLive, shownStatus, sortLanes, type RailSort } from '../../core/railorder';
+import { meterTone, nearLimit, shortAccount } from './common';
+import { bgLive, shownStatus } from '../../core/railorder';
+import { useAnswerGuard } from './instant';
 
 export { bgLive };
 
 /*
- * The session rail's shared parts (docs/systems/sessions-and-panes.md): the project grouping both the
- * expanded rail and the strip draw in the same order, and the preview card that opens on hover or
- * keyboard focus over a row or strip item, where a session that needs you can be answered in place.
+ * The preview card (docs/systems/sessions-and-panes.md) that opens on hover or keyboard focus over a sidebar row,
+ * where a session that needs you can be answered in place. A window's summary card answers with the same askAnswers().
  */
-
-// ---------------------------------------------------------------- order
 
 const baseName = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 
-/** A rail group: one of your projects (`project`), Unsorted (`blank`), or the whole flat list (`flat`). */
-export type RailGroup = { key: string; name: string; branch?: string; blank: boolean; flat?: boolean; project?: UserProject; lanes: LaneSummary[] };
-
-/**
- * The rail's groups (docs/systems/projects.md). Flat: one list of the open sessions in the order they were opened.
- * Projects: your projects in your order (empty ones too, so you can drop a session on them or start one), each with
- * its sessions, then Unsorted for sessions in no project. A session stays in the project you put it in: its folder
- * never moves it. Inside a group: pinned first, then the sort (core/railorder.ts). Manual, the default, is your own
- * order and nothing moves when a state changes (ADR 0004 amendment). The rail, the strip, Ctrl 1-9 and Ctrl Tab all
- * follow railOrder() with the same sort (useRailSort).
- */
-export function railGroups(lanes: LaneSummary[], projects: UserProject[] = [], mode: RailMode = 'projects', sort: RailSort = 'manual'): RailGroup[] {
-  if (mode === 'flat') return lanes.length ? [{ key: 'flat', name: '', blank: false, flat: true, lanes: sortLanes(lanes, sort) }] : [];
-  const groups = new Map<string, RailGroup>(projects.map((p) => [p.id, { key: p.id, name: p.name, blank: false, project: p, lanes: [] }]));
-  const none: RailGroup = { key: '', name: 'Unsorted', blank: true, lanes: [] };
-  for (const l of lanes) {
-    const g = (l.projectId && groups.get(l.projectId)) || none;
-    g.lanes.push(l);
-    // The group shows the branch its first repo session has checked out (a worktree shows the branch it merges into).
-    if (g !== none) g.branch ??= l.worktree ? l.worktree.into : l.home ? undefined : l.branch;
-  }
-  const all = none.lanes.length ? [...groups.values(), none] : [...groups.values()];
-  for (const g of all) g.lanes = sortLanes(g.lanes, sort);
-  return all;
-}
-export const railOrder = (lanes: LaneSummary[], projects?: UserProject[], mode?: RailMode, sort?: RailSort) => railGroups(lanes, projects, mode, sort).flatMap((g) => g.lanes);
-
-/** Per-state counts for the rail head and the strip foot (state colours only). */
+/** For the filter's state keys. */
 export function stateCounts(lanes: LaneSummary[]) {
   const n = (s: LaneSummary['status']) => lanes.filter((l) => shownStatus(l) === s).length;
   return { waiting: n('waiting'), working: n('working'), error: n('error'), done: n('done') };
@@ -59,8 +30,8 @@ export function stateCounts(lanes: LaneSummary[]) {
 // ---------------------------------------------------------------- hover
 
 const VIEW = new URLSearchParams(location.search).get('view') ?? '';
-/** Screenshot views that open one card: the strip's first item (needs you) or the rail's second row (working). */
-const SHOT = VIEW === 'narrow-hover' ? 'strip-0' : VIEW === 'rail-peek' ? 'row-1' : VIEW === 'rail-peek-needs' ? 'row-0' : '';
+/** Screenshot views with one card open: that of the first row in this state. */
+export const PEEK_SHOT = ({ 'narrow-hover': 'waiting', 'rail-peek': 'working', 'rail-peek-needs': 'waiting' } as Record<string, LaneSummary['status']>)[VIEW];
 
 /** Wait before a card opens on hover, and how long the pointer may take to cross from the anchor to the card. */
 const OPEN_MS = 250;
@@ -71,7 +42,7 @@ const CROSS_MS = 160;
  * keyboard focus; stays open while the pointer is over the anchor or the card; closes on leave, Esc, a click
  * on the anchor, or focus moving elsewhere. Right arrow on the focused anchor moves focus into the card.
  */
-export function usePeek(shot: string) {
+export function usePeek() {
   const [rect, setRect] = useState<DOMRect>();
   const anchor = useRef<HTMLElement | null>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -97,17 +68,6 @@ export function usePeek(shot: string) {
     closeT.current = setTimeout(() => setRect(undefined), CROSS_MS);
   };
   useEffect(() => () => clear(), []);
-  useEffect(() => {
-    if (!shot || shot !== SHOT) return;
-    const t = setTimeout(() => {
-      const el = document.querySelector<HTMLElement>(`[data-peek="${shot}"]`);
-      if (el) {
-        anchor.current = el;
-        setRect(el.getBoundingClientRect());
-      }
-    }, 900);
-    return () => clearTimeout(t);
-  }, [shot]);
   // A drag or a menu elsewhere: nothing should stay floating.
   useEffect(() => {
     if (!rect) return;
@@ -119,7 +79,6 @@ export function usePeek(shot: string) {
     return () => document.removeEventListener('pointerdown', away, true);
   }, [!!rect]);
   const bind = {
-    'data-peek': shot,
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) => (rect ? clearTimeout(closeT.current) : open(e.currentTarget, OPEN_MS)),
     onMouseLeave: () => (rect ? soon() : clear()),
     onFocus: (e: React.FocusEvent<HTMLElement>) => {
@@ -160,7 +119,7 @@ export function usePeek(shot: string) {
           document.body,
         )
       : null;
-  return { bind, key, render, close, isOpen: !!rect };
+  return { bind, key, render, close, show: (el: HTMLElement) => open(el, 0), isOpen: !!rect };
 }
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -231,7 +190,7 @@ const ago = (t: number) => {
 };
 
 /** One diff line as the permission box draws it: number, sign, text. */
-function DiffLines({ ask }: { ask: NonNullable<LaneSummary['ask']> }) {
+export function DiffLines({ ask }: { ask: NonNullable<LaneSummary['ask']> }) {
   const rows: React.ReactNode[] = [];
   for (const h of ask.hunks ?? []) {
     let o = h.oldStart;
@@ -287,6 +246,21 @@ function PeekInput({ placeholder, label, onSend, disabled }: { placeholder: stri
   );
 }
 
+/** What can be answered without opening the session: a plain tool permission only, never plan mode, whose box also sets the mode. Every answer names the ask it is for (waitingId), so main drops a late one. */
+export function askAnswers(l: LaneSummary) {
+  const ask = l.status === 'waiting' && l.waitingId !== undefined && !/^(Enter|Exit)PlanMode$/.test(l.waitingTool ?? '') ? l.ask : undefined;
+  const answer = (d: Parameters<typeof window.quill.respond>[2]) => l.waitingId !== undefined && window.quill.respond(l.id, l.waitingId, d);
+  const allow = () => answer({ behavior: 'allow', user: true });
+  const options = ask
+    ? [
+        { label: 'Yes', run: allow },
+        ...(ask.editsMode ? [{ label: 'Yes, allow all edits', run: () => answer({ behavior: 'allow', always: true, mode: 'acceptEdits', user: true }) }] : []),
+        { label: 'No', run: () => answer({ behavior: 'deny', interrupt: true, user: true }) },
+      ]
+    : [];
+  return { ask, answer, allow, options };
+}
+
 /**
  * The preview card, design P2 (quick glance): name and lamp; a well saying what it is doing or waiting on
  * (sub-agents and a workflow keep a finished turn live, with the workflow's phase bar); what Claude last said;
@@ -303,12 +277,12 @@ export function peekAcct(L: Pick<LanesWire, 'accounts' | 'codexAccount' | 'agyAc
   if (!a) return undefined;
   const f = L.limitsByAccount[accountId]?.five_hour;
   const live = f && !(f.resetsAt && f.resetsAt * 1000 <= Date.now());
-  // The 5-hour reading only near the limit (NEAR_LIMIT): the title bar carries it otherwise.
+  // The 5-hour reading only near the limit (NEAR_LIMIT): the sidebar's usage rows carry it otherwise.
   return { name: shortAccount(a.label), color: a.color, kind: a.kind ?? 'claude', pct: live && nearLimit(f.pct) ? f.pct : undefined };
 }
 
-/** onBeside: left out when there is nothing to split (the session is on screen already). */
-export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: { l: LaneSummary; index: number; home?: string; onOpen: () => void; onBeside?: () => void; close: (refocus?: boolean) => void; acct?: PeekAcct; links?: string }) {
+/** notes: what the row does not show (its project, goal, links, schedule, unsaved files). onBeside: left out when there is nothing to split (the session is on screen already). */
+export function PreviewCard({ l, index, onOpen, onBeside, close, acct, notes }: { l: LaneSummary; index: number; onOpen: () => void; onBeside?: () => void; close: (refocus?: boolean) => void; acct?: PeekAcct; notes?: string[] }) {
   useTick(l.status === 'working' || l.status === 'waiting' || bgLive(l));
   const [stats, setStats] = useState<Record<string, ChangeStat>>({});
   const edited = l.peek.edited;
@@ -321,15 +295,8 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
       live = false;
     };
   }, [l.id, editedKey]);
-  const ask = l.status === 'waiting' && l.waitingId !== undefined ? l.ask : undefined;
-  const answer = (d: Parameters<typeof window.quill.respond>[2]) => l.waitingId !== undefined && window.quill.respond(l.id, l.waitingId, d);
-  const options = ask
-    ? [
-        { label: 'Yes', run: () => answer({ behavior: 'allow', user: true }) },
-        ...(ask.editsMode ? [{ label: 'Yes, allow all edits', run: () => answer({ behavior: 'allow', always: true, mode: 'acceptEdits', user: true }) }] : []),
-        { label: 'No', run: () => answer({ behavior: 'deny', interrupt: true, user: true }) },
-      ]
-    : [];
+  const { ask, answer, options } = askAnswers(l);
+  const guard = useAnswerGuard(`${l.id}:${l.waitingId}`);
   const readOnly = !!l.following;
   const bg = bgLive(l);
   const wf = l.workflow;
@@ -364,9 +331,9 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
   const when = [
     wf ? `workflow ${wf.phase} ${wf.index}/${wf.phases}${wf.failed ? ` · ${wf.failed} failed` : ''}` : '',
     since,
+    l.wrapup?.row !== undefined ? 'compact after this turn' : '',
     l.status === 'waiting' && !ask ? 'open the session to answer' : '',
     readOnly ? 'following the terminal' : '',
-    links ?? '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -420,7 +387,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
           {acct.pct !== undefined && (
             <>
               <Ladder pct={acct.pct} n={10} />
-              <span className="pc-acct-pct">{Math.round(acct.pct)}%</span>
+              <span className={`pc-acct-pct${meterTone(acct.pct)}`}>{Math.round(acct.pct)}%</span>
             </>
           )}
         </div>
@@ -445,7 +412,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
             <>
               <div className="peek-acts">
                 {options.map((o, i) => (
-                  <button key={o.label} className={`peek-btn${i === 0 ? ' primary' : ''}`} onClick={o.run}>
+                  <button key={o.label} className={`peek-btn${i === 0 ? ' primary' : ''}`} onClick={(e) => guard.may(e) && o.run()}>
                     {o.label} <span className="peek-n">{i + 1}</span>
                   </button>
                 ))}
@@ -491,7 +458,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
               {plural(l.peek.editedN, 'file')}
             </span>
           )}
-          {l.ctxPct > 0 && <span className={l.ctxPct >= 90 ? 'hot' : ''}>ctx {l.ctxPct}%</span>}
+          {l.ctxPct > 0 && <span className={meterTone(l.ctxPct, 'context').trim()}>ctx {l.ctxPct}%</span>}
           {[...l.ports]
             .sort((a, b) => a.port - b.port)
             .map((p) => (
@@ -501,6 +468,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
             ))}
         </div>
       )}
+      {!!notes?.length && <div className="p2-when p2-notes">{notes.join(' · ')}</div>}
       {(l.conflicts.length > 0 || l.trust.length > 0) && (
         <div className="p2-warn">{l.conflicts.length > 0 ? `${plural(l.conflicts.length, 'file')} also edited in ${l.conflicts[0].lane}` : 'Hidden characters in project files'}</div>
       )}

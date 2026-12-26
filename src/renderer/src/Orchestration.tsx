@@ -1,5 +1,5 @@
 /*
- * The Orchestration view (View > Orchestration, the rail's Team key; docs/systems/orchestration.md): every open session in
+ * The Orchestration view (View > Orchestration, More > Team; docs/systems/orchestration.md): every open session in
  * its team on the left, with what each may do and a prompt for any of them; what they did with each other and the team's
  * note on the right. One row's parts, the feed's lines and the budgets are Details' own (Team.tsx).
  */
@@ -30,29 +30,6 @@ export function useTeamSwitch<V extends string>(view: V, setView: (v: V) => void
     return () => (window.removeEventListener(OPEN_TEAM, toggle), window.removeEventListener(SHOW_TEAM, show));
   }, []);
 }
-
-/** The rail's Team key, while there is another session to work with. */
-export const TeamKey = React.memo(function TeamKey({ lanes, strip }: { lanes: LaneSummary[]; strip?: boolean }) {
-  if (lanes.length < 2) return null;
-  const links = lanes.flatMap((l) => linkInfo(lanes, l.id) ?? []);
-  const paused = links.some((i) => i.tone === 'paused');
-  const n = links.length;
-  return (
-    <button
-      className={`${strip ? 'strip-btn sw-servers' : 'pk-k rl-key'}${n ? '' : ' dim'}${shown ? ' on' : ''}`}
-      aria-label={strip ? `Orchestration, ${n} linked` : undefined}
-      tabIndex={-1}
-      onClick={() => window.dispatchEvent(new Event(OPEN_TEAM))}
-      title={`Orchestration: which sessions work together${n ? `, ${n} linked` : ''}${paused ? ', watches paused' : ''}`}
-    >
-      <span className="rl-key-top">
-        <span className={`hf-lamp ${paused ? 'warn' : n ? 'lit' : 'off'}`} aria-hidden="true" />
-        {n > 0 && <span className="rl-key-n">{n}</span>}
-      </span>
-      <span className="pk-g">Team</span>
-    </button>
-  );
-});
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 

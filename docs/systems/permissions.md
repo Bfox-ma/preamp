@@ -18,6 +18,9 @@ Permission, plan and question requests, answered the way Claude Code does (ADR 0
    (numbered `❯` menu: Yes / Yes, allow all edits or always-rule / No, and tell Claude...),
    `EnterPlanCard` (EnterPlanMode: 'Enter plan mode?', rows without numbers 'Yes, and switch to plan mode (...) for this session' / 'No, start implementing now'),
    `PlanCard` (the CLI's 'Ready to code?'; with no plan the short 'Exit plan mode?' Yes / No; a plan over 200,000 characters is withheld and only 'No, keep planning' is offered: 'Yes, and use auto mode' when plan mode came from auto (`State.prePlanMode`, kept by `noteMode()`), else 'Yes, auto-accept edits'; 'Yes, and switch to Bypass Permissions for this session' when the session may bypass; 'Yes, manually approve edits'; 'No, keep planning' as a text field, Shift+Tab approving with what is typed) or `QuestionCard`.
+   What may answer (`useAnswerGuard()` in `instant.ts`, ADR 0047): `armed` once the request and the windows have stood still for 450 ms; a change of request, of a batch's requests or ticks or of a
+   question's page starts that anew, one back to an earlier state too, and so does a dragged divider. A click counts only if its press began while armed for this same request and is not the second of a double-click. Keys (`useCardKeys()`): only with the focus, the same wait, no key repeat but the arrows', none while composing; arrows and Space (a tick) do not wait.
+   A new control that answers goes through `guard.may(e)`.
 5. The answer goes back as a `Decision` through `window.quill.respond(laneId, pendingId, d)`;
    the prompt id makes sure an answer can never land on a different request.
 
@@ -86,6 +89,8 @@ words inside are unchanged (ADR 0001), only the look changed. The CSS is one blo
 (`/* dialog system */`, classes `dlg-*` plus `.cbox.dlg`), so the look reverts by removing that block and the
 `dlg` classes; the batch box and the plan document are separate components (`BatchCard`, the `doc` branch of
 `PlanCard`).
+- This fork ([ADR 0040](../decisions/0040-calm-conversation.md)): a raised 16px-corner card, a mark in the needs-you colour before the title, the title in the primary ink, the
+  option under the cursor in the action colour, the badge after the target (a yellow pill only when it warns). Order, words and keys below hold.
 - Frame: 1px box, 2px top rule and title in the dialog colour (`--dlg`: mauve, plans #8FBCBB, questions grey,
   Session paused warning), 10px radius, 14/16 padding, 10px between sections. Order: header (`DlgHead`: badge ·
   title · target with the folder dim · `+N more requests waiting` · wait timer) → WHY line → content band (the old

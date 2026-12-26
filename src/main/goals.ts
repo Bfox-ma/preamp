@@ -18,7 +18,7 @@ import { execOff } from './exec';
 import { alertGoal, byId, DEMO, GIT_ENV, type Lane, laneName, lanes, push, refreshGit, repoRootOf, save, SNAPSHOT, statusOf } from './index';
 import { handle, on } from './ipc';
 import { markPending } from './orchestrate';
-import { laterWriter } from './ports';
+import { laterWriter } from './laterwriter';
 import { readSetup } from './projectsetup';
 import { humanPrompt, recordTeamEvent, startWatch } from './team';
 import { gitErr } from './worktrees';

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { OPINION_EVENT } from './common';
 import type { WirePending } from '../../main/index';
 import type { Decision, Hunk, PromptImage } from '../../core/session';
@@ -7,7 +7,7 @@ import { cliTool, EDIT, mcpServerLabel, relPath } from '../../core/tools';
 import { ORCH_ASK } from '../../core/orchestration';
 import { SECRET_ASK } from '../../core/secrets';
 import { Rich } from './Rich';
-import { useTick } from './instant';
+import { TickPause, useAnswerGuard, useTick, type AnswerGuard } from './instant';
 import { Ro } from './ui';
 import { langForPath, tokenize, tokenStyle } from './highlight';
 import type { ThemedToken } from 'shiki';
@@ -336,8 +336,9 @@ function ImageChips({ f, focused }: { f: FieldImages; focused: boolean }) {
 /**
  * Plain keys answer the prompt, but only once it has been on screen for a moment, and only while focus
  * is inside the box (or nowhere): a stray key on some other control can't approve something unread.
+ * what: see useAnswerGuard(). Clicks go through the guard it returns, in a window without the keyboard (`enabled` false) too.
  */
-function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<string, () => void>, enabled = true) {
+function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<string, () => void>, enabled: boolean, what: string | number): AnswerGuard {
   // Keys: lowercase letters, digits, 'arrowup' / 'arrowdown' / 'arrowleft' / 'arrowright', 'enter', ' ',
   // 'tab', 'Escape', 'shift+tab', 'alt+y' / 'alt+n', 'ctrl+g', and 'ctrl+o' (only while the map has it: else transcript mode).
   const [armed, setArmed] = useState(false);
@@ -349,10 +350,12 @@ function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<strin
     const t = setTimeout(() => setArmed(true), 450);
     return () => clearTimeout(t);
   }, [enabled]);
+  const away = useContext(TickPause); // a hidden tab, or behind a summary card
+  const guard = useAnswerGuard(String(what), !away);
   useEffect(() => {
     if (!armed || !enabled) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (document.querySelector('[aria-modal="true"]')) return; // a dialog owns the keyboard
+      if (ev.isComposing || document.querySelector('[aria-modal="true"]')) return; // a dialog owns the keyboard
       const el = ev.target as HTMLElement | null;
       if (!(el === document.body || (el && box.current?.contains(el)))) return;
       // The box's own answer line handles its keys (Enter sends, Esc goes back to the menu).
@@ -367,16 +370,19 @@ function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<strin
       else if (ev.shiftKey) return;
       else k = ev.key.toLowerCase();
       const fn = ref.current[k];
+      // Arrows move the cursor and Space ticks a row: neither answers, and a tick disarms.
+      if (!guard.ready() && k !== ' ' && !k.startsWith('arrow')) return;
       if (fn) {
         ev.preventDefault();
         ev.stopPropagation();
-        fn();
+        // A held key only moves the cursor: the next box, or page, must not take it as an answer.
+        if (!ev.repeat || k.startsWith('arrow')) fn();
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [armed, enabled]);
-  return armed;
+  return guard;
 }
 
 /**
@@ -427,6 +433,7 @@ function AnswerLine({
       onChange={(e) => setV(e.target.value)}
       onPaste={images?.onPaste}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
         if (images?.onKey(e, v)) {
           e.preventDefault();
           e.stopPropagation();
@@ -460,7 +467,7 @@ function Menu({
   options,
   cursor,
   setCursor,
-  armed,
+  guard,
   editing,
   placeholder = '',
   amendLabel,
@@ -480,7 +487,7 @@ function Menu({
   options: Option[];
   cursor: number;
   setCursor: (i: number) => void;
-  armed: boolean;
+  guard: AnswerGuard;
   /** The row showing the answer line instead of its label. */
   editing?: number;
   placeholder?: string;
@@ -488,7 +495,7 @@ function Menu({
   onCancel?: () => void;
 }) {
   return (
-    <div className={`cmenu${armed ? '' : ' off'}`} role="listbox">
+    <div className={`cmenu${guard.armed ? '' : ' off'}`} role="listbox">
       {options.map((o, i) =>
         i === editing && onEdit && onCancel ? (
           <div key={i} className="cmenu-row on editing">
@@ -532,7 +539,7 @@ function Menu({
               aria-selected={i === cursor}
               className={`cmenu-row${i === cursor ? ' on' : ''}`}
               onMouseMove={() => i !== cursor && setCursor(i)}
-              onClick={armed ? o.run : undefined}
+              onClick={(e) => guard.may(e) && o.run()}
             >
               <span className="cur" aria-hidden="true">{i === cursor ? '❯' : ' '}</span>
               <Cap i={i} o={o} hide={hideIndexes} />
@@ -664,7 +671,7 @@ function Badge({ r }: { r?: Risk }) {
   return (
     <span className={`dlg-badge${r.warn ? ' warn' : ''}`} title={`App extra: ${r.warn ? 'this ask leaves the machine or reaches outside the project' : 'the kind of ask'}`}>
       <span className="hf-lamp waiting" aria-hidden="true" />
-      <span className="hf-label">{r.label}</span>
+      <span className={`hf-label${r.label === 'MCP' ? ' acr' : ''}`}>{r.label}</span>
     </span>
   );
 }
@@ -1091,6 +1098,7 @@ function ToolCard({ p, waiting, respond, active = true, root, home, agent = 'Cla
                     before: "Yes, and don't ask again for ",
                     after: ' commands',
                     onKey: (e: React.KeyboardEvent<HTMLInputElement>) => {
+                      if (e.nativeEvent.isComposing) return;
                       const k = e.key;
                       if (k === 'Enter' || k === 'Escape' || k === 'ArrowUp' || k === 'ArrowDown' || k === 'Tab') {
                         e.preventDefault();
@@ -1119,7 +1127,7 @@ function ToolCard({ p, waiting, respond, active = true, root, home, agent = 'Cla
     if (cursor === 0) setAmend('yes'), setEditing(true);
     else if (cursor === tell) setAmend('no'), setEditing(true);
   };
-  const armed = useCardKeys(
+  const guard = useCardKeys(
     box,
     {
       ...menuKeys(options, cursor, setCursor),
@@ -1131,6 +1139,7 @@ function ToolCard({ p, waiting, respond, active = true, root, home, agent = 'Cla
       ...(aboutCut && p.description ? { 'ctrl+o': () => setAboutOpen((o) => !o) } : {}),
     },
     active,
+    p.id,
   );
   const sub = subtitleOf(p, root);
   const r = riskOf(p, root);
@@ -1146,7 +1155,7 @@ function ToolCard({ p, waiting, respond, active = true, root, home, agent = 'Cla
         options={options}
         cursor={cursor}
         setCursor={setCursor}
-        armed={armed}
+        guard={guard}
         editing={editing ? (amend === 'yes' ? 0 : tell) : undefined}
         amendLabel={amend === 'yes' ? 'Yes' : amend === 'no' ? 'No' : undefined}
         placeholder={amend === 'yes' ? `and tell ${agent} what to do next` : amend === 'no' ? `and tell ${agent} what to do differently` : `Tell ${agent} what to do differently`}
@@ -1324,17 +1333,18 @@ function PlanCard({ p, waiting, respond, active = true, prePlan, canBypass, lane
     el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   const r = riskOf(p);
-  const armed = useCardKeys(
+  const guard = useCardKeys(
     box,
     empty ? { ...menuKeys(exitOptions, cursor, setCursor), Escape: keep } : { ...menuKeys(options, cursor, setCursor), 'shift+tab': quick, 'ctrl+g': editPlan, Escape: keep },
     active,
+    p.id,
   );
   if (empty)
     return (
       <section ref={box} className="pcard cbox dlg cbox-plan" tabIndex={-1} aria-label="Exit plan mode?">
         <DlgHead r={r} title="Exit plan mode?" from={p.agent} since={p.since} waiting={waiting} />
         <div>{agent} wants to exit plan mode</div>
-        <Menu options={exitOptions} cursor={cursor} setCursor={setCursor} armed={armed} />
+        <Menu options={exitOptions} cursor={cursor} setCursor={setCursor} guard={guard} />
       </section>
     );
   const toggle = !withheld && (
@@ -1372,7 +1382,7 @@ function PlanCard({ p, waiting, respond, active = true, prePlan, canBypass, lane
         </DlgHead>
       )}
       <div className="dim">{agent} has written up a plan and is ready to execute. Would you like to proceed?</div>
-      <Menu options={options} cursor={cursor} setCursor={setCursor} armed={armed} />
+      <Menu options={options} cursor={cursor} setCursor={setCursor} guard={guard} />
       {editor && (
         <div className="plan-editfoot">
           <span className="dim">
@@ -1463,7 +1473,7 @@ function EnterPlanCard({ p, waiting, respond, active = true, agent = 'Claude', e
     { label: switchTo('plan', engine), run: () => respond({ behavior: 'allow', mode: 'plan', user: true }) },
     { label: 'No, start implementing now', run: no },
   ];
-  const armed = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: no }, active);
+  const guard = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: no }, active, p.id);
   return (
     <section ref={box} className="pcard cbox dlg cbox-plan" tabIndex={-1} aria-label="Enter plan mode?">
       <DlgHead r={riskOf(p)} title="Enter plan mode?" from={p.agent} since={p.since} waiting={waiting} />
@@ -1476,7 +1486,7 @@ function EnterPlanCard({ p, waiting, respond, active = true, agent = 'Claude', e
         <div> {'·'} Present a plan for your approval</div>
       </div>
       <div className="dim">No code changes will be made until you approve the plan.</div>
-      <Menu options={options} cursor={cursor} setCursor={setCursor} armed={armed} hideIndexes />
+      <Menu options={options} cursor={cursor} setCursor={setCursor} guard={guard} hideIndexes />
     </section>
   );
 }
@@ -1650,7 +1660,7 @@ function QuestionCard({ p, waiting, respond, active = true, laneId, agent = 'Cla
         setDraft(t.replace(/\r\n/g, '\n').replace(/\n+$/, ''));
         setEditing(true);
       });
-  const armed = useCardKeys(box, { ...keys, Escape: skip }, active);
+  const guard = useCardKeys(box, { ...keys, Escape: skip }, active, `${p.id}:${qi}`);
   const answerOf = (i: number) => (picked[i] ?? []).join(', ');
   return (
     <section ref={box} className="pcard cbox dlg cbox-ask" tabIndex={-1} aria-label={`${agent} has a question`}>
@@ -1688,7 +1698,7 @@ function QuestionCard({ p, waiting, respond, active = true, laneId, agent = 'Cla
           {previewMode ? (
             <>
               <div className="ask-split">
-                <div className={`cmenu ask-opts${armed ? '' : ' off'}`} role="listbox">
+                <div className={`cmenu ask-opts${guard.armed ? '' : ' off'}`} role="listbox">
                   {q.options.map((o, i) => {
                     const on = picked[qi]?.includes(o.label);
                     return (
@@ -1699,7 +1709,7 @@ function QuestionCard({ p, waiting, respond, active = true, laneId, agent = 'Cla
                         aria-selected={i === cursor}
                         className={`cmenu-row${i === cursor ? ' on' : ''}${on ? ' ask-picked' : ''}`}
                         onMouseMove={() => i !== cursor && setCursor(i)}
-                        onClick={armed ? options[i].run : undefined}
+                        onClick={(e) => guard.may(e) && options[i].run()}
                       >
                         <span className="cur" aria-hidden="true">{i === cursor ? '❯' : ' '}</span>
                         <span className="dlg-cap" aria-label={`${i + 1}.`}>
@@ -1769,7 +1779,7 @@ function QuestionCard({ p, waiting, respond, active = true, laneId, agent = 'Cla
                   aria-selected={cursor === options.length - 1}
                   className={`cmenu-row${cursor === options.length - 1 ? ' on' : ''}`}
                   onMouseMove={() => setCursor(options.length - 1)}
-                  onClick={armed ? chat : undefined}
+                  onClick={(e) => guard.may(e) && chat()}
                 >
                   <span className="cur" aria-hidden="true">{cursor === options.length - 1 ? '❯' : ' '}</span>
                   <span className="txt">Chat about this</span>
@@ -1781,7 +1791,7 @@ function QuestionCard({ p, waiting, respond, active = true, laneId, agent = 'Cla
               options={options}
               cursor={cursor}
               setCursor={setCursor}
-              armed={armed}
+              guard={guard}
               editing={editing ? typeRow : undefined}
               placeholder="Type something."
               onEdit={own}
@@ -1813,7 +1823,7 @@ function QuestionCard({ p, waiting, respond, active = true, laneId, agent = 'Cla
             )}
           </div>
           <div className="cbox-q dim">Ready to submit your answers?</div>
-          <Menu options={options} cursor={cursor} setCursor={setCursor} armed={armed} />
+          <Menu options={options} cursor={cursor} setCursor={setCursor} guard={guard} />
         </>
       )}
       {previewMode ? (
@@ -1859,7 +1869,7 @@ function OutsideReadsCard({ p, waiting, respond, active = true, home }: CardProp
   const options: Option[] = raw
     .filter((o) => typeof o.value === 'string' && typeof o.label === 'string')
     .map((o) => ({ label: o.label as string, run: () => respond({ behavior: 'answer', value: o.value }) }));
-  const armed = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: () => dismiss(respond) }, active);
+  const guard = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: () => dismiss(respond) }, active, p.id);
   const path = pstr(p, 'path');
   const tool = pstr(p, 'toolName') || 'Read';
   return (
@@ -1872,7 +1882,7 @@ function OutsideReadsCard({ p, waiting, respond, active = true, home }: CardProp
         {pstr(p, 'explainer') && <div className="dim">{pstr(p, 'explainer')}</div>}
       </div>
       <div className="cbox-q">{pstr(p, 'question') || 'Allow this read outside the working directories?'}</div>
-      <Menu options={options} cursor={cursor} setCursor={setCursor} armed={armed} />
+      <Menu options={options} cursor={cursor} setCursor={setCursor} guard={guard} />
       <Keys items={[['Esc', 'to cancel']]} />
     </section>
   );
@@ -1901,7 +1911,7 @@ function RefusalCard({ p, waiting, respond, active = true }: CardProps) {
     { label: fb ? `Switch to ${modelDisplay(fb)}` : 'Switch to the fallback model', run: () => respond({ behavior: 'answer', value: 'retry_fallback' }) },
     { label: orig ? `Edit prompt and retry with ${modelDisplay(orig)}` : 'Edit prompt and retry', run: () => respond({ behavior: 'answer', value: 'edit_prompt' }) },
   ];
-  const armed = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: () => dismiss(respond) }, active);
+  const guard = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: () => dismiss(respond) }, active, p.id);
   const lead = orig
     ? `${modelDisplay(orig)}'s safeguards flagged this message. This sometimes happens with safe, normal conversations.`
     : "This model's safeguards flagged this message. This sometimes happens with safe, normal conversations.";
@@ -1912,7 +1922,7 @@ function RefusalCard({ p, waiting, respond, active = true }: CardProps) {
         {lead} You can learn more: {refusalUrl(orig)}
       </div>
       {pstr(p, 'guidanceText') && <div className="dim">{pstr(p, 'guidanceText').slice(0, 512)}</div>}
-      <Menu options={options} cursor={cursor} setCursor={setCursor} armed={armed} />
+      <Menu options={options} cursor={cursor} setCursor={setCursor} guard={guard} />
       <Keys items={[['Esc', 'to cancel']]} />
     </section>
   );
@@ -2015,7 +2025,7 @@ function ElicitationCard({ p, waiting, respond, active = true }: CardProps) {
         },
         backspace: () => cur && !open && cur.schema.type !== 'string' && cur.schema.type !== 'number' && cur.schema.type !== 'integer' && set(cur.name, undefined),
       };
-  const armed = useCardKeys(box, keys, active);
+  const guard = useCardKeys(box, keys, active, p.id);
   useEffect(() => {
     if (active && !(cur && (cur.schema.type === 'string' || cur.schema.type === 'number' || cur.schema.type === 'integer') && !choicesOf(cur.schema).length)) box.current?.focus();
   }, [at, active]);
@@ -2221,7 +2231,7 @@ function BatchCard({ p, asks, laneId, respond, active = true, root, waiting, onO
   const approve = () => [...bulk].reverse().forEach(yes);
   const denyAll = () => respond({ behavior: 'deny', interrupt: true, user: true });
   const tick = (a: WirePending) => setOff((s) => (s.has(a.id) ? new Set([...s].filter((x) => x !== a.id)) : new Set([...s, a.id])));
-  const armed = useCardKeys(
+  const guard = useCardKeys(
     box,
     {
       arrowup: () => setCursor((at + asks.length - 1) % asks.length),
@@ -2236,6 +2246,7 @@ function BatchCard({ p, asks, laneId, respond, active = true, root, waiting, onO
       Escape: denyAll,
     },
     active,
+    `${asks.map((a) => a.id)}|${bulk.map((a) => a.id)}`,
   );
   const agents = new Set(asks.map((a) => a.agent ?? 'main')).size;
   const oldest = Math.min(...asks.map((a) => a.since ?? Date.now()));
@@ -2246,7 +2257,7 @@ function BatchCard({ p, asks, laneId, respond, active = true, root, waiting, onO
         {agents > 1 && <span className="dim dlg-batch-n">{agents} agents</span>}
         <span className="dlg-tag">APP EXTRA</span>
       </DlgHead>
-      <div className={`dlg-batch-rows${armed ? '' : ' off'}`} role="listbox">
+      <div className={`dlg-batch-rows${guard.armed ? '' : ' off'}`} role="listbox">
         {asks.map((a, i) => {
           const c = changeCounts(a);
           return (
@@ -2276,10 +2287,10 @@ function BatchCard({ p, asks, laneId, respond, active = true, root, waiting, onO
                   <Waited since={a.since} word="" />
                 </span>
                 <span className="dlg-batch-yn">
-                  <button className="dlg-btn dlg-btn-sm" tabIndex={-1} onClick={armed ? () => yes(a) : undefined}>
+                  <button className="dlg-btn dlg-btn-sm" tabIndex={-1} onClick={(e) => guard.may(e) && yes(a)}>
                     Yes
                   </button>
-                  <button className="dlg-btn dlg-btn-sm" tabIndex={-1} onClick={armed ? () => no(a) : undefined}>
+                  <button className="dlg-btn dlg-btn-sm" tabIndex={-1} onClick={(e) => guard.may(e) && no(a)}>
                     No
                   </button>
                 </span>
@@ -2299,15 +2310,15 @@ function BatchCard({ p, asks, laneId, respond, active = true, root, waiting, onO
           className="dlg-btn pri"
           tabIndex={-1}
           disabled={!bulk.length}
-          onClick={armed ? approve : undefined}
+          onClick={(e) => guard.may(e) && approve()}
           title={`Safe = reads and edits inside ${root ? base(root) : 'the project'}. Shell, network and MCP are never included.`}
         >
           Approve {bulk.length} <kbd className="dlg-kbd">A</kbd>
         </button>
-        <button className="dlg-btn" tabIndex={-1} onClick={armed ? onOneByOne : undefined}>
+        <button className="dlg-btn" tabIndex={-1} onClick={(e) => guard.may(e) && onOneByOne()}>
           One by one <kbd className="dlg-kbd">O</kbd>
         </button>
-        <button className="dlg-btn" tabIndex={-1} onClick={armed ? denyAll : undefined}>
+        <button className="dlg-btn" tabIndex={-1} onClick={(e) => guard.may(e) && denyAll()}>
           Deny all <kbd className="dlg-kbd">D</kbd>
         </button>
         <span className="dlg-fill" />
@@ -2370,7 +2381,7 @@ export function TrustCard({ note, home, active = true, agent = 'Claude', onYes, 
     { label: 'Yes, proceed', run: onYes },
     { label: 'No, exit', hint: '(esc)', run: onNo },
   ];
-  const armed = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: onNo }, active);
+  const guard = useCardKeys(box, { ...menuKeys(options, cursor, setCursor), Escape: onNo }, active, note.dir);
   useEffect(() => {
     if (active) requestAnimationFrame(() => box.current?.focus());
   }, [active]);
@@ -2397,7 +2408,7 @@ export function TrustCard({ note, home, active = true, agent = 'Claude', onYes, 
         {group('MCP servers', note.mcp)}
         <div className="dim trustc-from">From {note.files.map(tilde).join(', ')}</div>
       </div>
-      <Menu options={options} cursor={cursor} setCursor={setCursor} armed={armed} />
+      <Menu options={options} cursor={cursor} setCursor={setCursor} guard={guard} />
       <Keys
         items={[
           ['Enter', 'to confirm'],
