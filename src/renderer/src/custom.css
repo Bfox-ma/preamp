@@ -244,8 +244,8 @@
 :root[data-theme="night"] :is(.pane.split.active, .pane.split.waiting:not(.active)) .lane-head.pnx-head { box-shadow: none; }
 /* ::after: a ring on the pane itself is painted over by its children. */
 :root[data-theme="night"] .pane.split::after { content: ''; position: absolute; inset: 0; z-index: 20; border-radius: inherit; pointer-events: none; }
-:root[data-theme="night"] .pane.split.active::after { box-shadow: inset 0 0 0 1px #7b7c86; } /* 4:1 on --card: the only mark of the focused pane */
-:root[data-theme="night"] .pane.split.waiting:not(.active)::after { box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.4); }
+:root[data-theme="night"] .pane.split.active::after { box-shadow: inset 0 0 0 1.5px var(--action); } /* The only mark of the focused pane, whatever its session's state. */
+:root[data-theme="night"] .pane.split.waiting:not(.active)::after { box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.22); }
 /* Upstream's 0.6 drops text in an unfocused pane under 4.5:1; the pane's ring marks the focus. */
 :root[data-theme="night"] .pane.split:not(.active) :is(.composer, .cbox, .lt-tier, .pc-strip, .pc-foot) { opacity: 1; }
 
@@ -315,7 +315,7 @@
 :root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri) :is(.hf-key, .pc-kbd, .dlg-kbd, .peek-n) { color: var(--accent-ink); background: rgb(0 0 0 / 0.12); border-color: transparent; }
 
 :root[data-theme="night"] .rc-col { background: none; }
-:root[data-theme="night"] .pnx-head .tabs button[aria-selected='true'] { box-shadow: inset 0 0 0 1px var(--st-lit); }
+:root[data-theme="night"] .pnx-head .tabs button[aria-selected='true'] { background: rgb(255 255 255 / 0.14); box-shadow: inset 0 0 0 1px var(--st-lit); }
 :root[data-theme="night"] :is(.dlg-field, .dlg-preview-foot, .dlg-hook-box, .cbox-about-text) { border-color: var(--st-line-3); }
 /* Suggest.tsx sets this shadow inline. */
 :root[data-theme="night"] .sg-lamp { box-shadow: none !important; }
@@ -935,6 +935,7 @@
 :root[data-theme="night"] .pnx-head .tabs { height: 28px; }
 :root[data-theme="night"] .pnx-head .tabs button > svg { display: none; }
 
+/* Collapsed tabs: the fill is the tab in view, the ring is its state, the dot is needs-you. Keep the three apart. */
 /* A width, not a flex-basis: a size container has no content size, so the strip around it would shrink to the minimum. */
 :root[data-theme="night"] .wt { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 60px; }
 :root[data-theme="night"] .wt-list { flex: 0 1 auto; display: flex; gap: 2px; min-width: 32px; overflow: auto hidden; scrollbar-width: none; animation: wt-more linear both; animation-timeline: scroll(self inline); }
@@ -944,39 +945,58 @@
   to { mask-image: linear-gradient(90deg, transparent, #000 20px); }
 }
 :root[data-theme="night"] .wt-tab { flex: 0 8 auto; width: 240px; display: flex; align-items: center; min-width: 32px; height: 28px; border-radius: var(--r8, 8px); container: wt / inline-size; color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
-:root[data-theme="night"] .wt-tab.on { flex-shrink: 1; background: rgb(255 255 255 / 0.05); }
-:root[data-theme="night"] .wt-tab:hover { background: var(--st-hover); }
-:root[data-theme="night"] .pane.active .wt-tab.on { background: rgb(255 255 255 / 0.1); color: var(--ink-0); }
+:root[data-theme="night"] .wt-tab.on { flex-shrink: 1; min-width: clamp(46px, calc(100% - (var(--n) - 1) * 34px), 160px); background: var(--st-float); }
+:root[data-theme="night"] .wt-tab:not(.on):hover { background: var(--st-hover); }
+:root[data-theme="night"] .pane.active .wt-tab.on { background: rgb(255 255 255 / 0.14); color: var(--ink-0); }
 :root[data-theme="night"] .wt-tab.renaming { flex-shrink: 0; width: 200px; padding: 0 10px; }
 :root[data-theme="night"] .wt-tab > .head-rename { margin: 0; font: 500 13px/20px var(--ui-font); }
-:root[data-theme="night"] .wt-name { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 9px; border-radius: inherit; font: 500 13px/20px var(--ui-font); color: inherit; }
+:root[data-theme="night"] .wt-name { position: relative; flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 9px; border-radius: inherit; font: 500 13px/20px var(--ui-font); color: inherit; }
 :root[data-theme="night"] .wt-name:active { transform: none; }
+:root[data-theme="night"] .wt-name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: var(--ring, 0 0) var(--ring-c, transparent); }
+:root[data-theme="night"] :is(.wt-is-working, .wt-is-compacting, .wt-is-background) { --ring-c: var(--work); }
+:root[data-theme="night"] :is(.wt-is-working, .wt-is-compacting, .wt-is-background) > .wt-name::after { animation: breathe 2.4s ease-in-out infinite; }
+:root[data-theme="night"] .wt-is-waiting { --ring-c: var(--need); }
+:root[data-theme="night"] .wt-is-limit { --ring-c: rgb(var(--warn-rgb) / 0.4); }
+:root[data-theme="night"] .wt-is-error { --ring-c: var(--err); }
 :root[data-theme="night"] .wt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme="night"] .wt-name > .rl-swatch { margin: 0; }
 :root[data-theme="night"] .wt-name > .sw-wave { flex: none; }
 :root[data-theme="night"] .wt-name:has(> :is(.wt-ask, .sw-wave)) > .rl-swatch:has(> svg) { display: none; }
 :root[data-theme="night"] .wt-ask { flex: none; width: 14px; height: 14px; color: var(--need); }
 :root[data-theme="night"] .wt-code { display: none; font: 500 12px/1 var(--ui-font); }
+:root[data-theme="night"] .wt-name > .rl-swarn { display: none; }
 :root[data-theme="night"] .wt-x { flex: none; display: none; place-items: center; width: 18px; height: 18px; margin-right: 5px; border-radius: var(--r5, 5px); color: var(--ink-4); }
 :root[data-theme="night"] :is(.wt-tab.on, .wt-tab:hover) > .wt-x { display: grid; }
 :root[data-theme="night"] .wt-x:hover { background: rgb(255 255 255 / 0.12); color: var(--ink-0); }
 :root[data-theme="night"] .wt-add { flex: none; width: 26px; height: 26px; border-radius: var(--r7, 7px); color: var(--ink-4); }
 :root[data-theme="night"] .wt-name:focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
 :root[data-theme="night"] .wt-menu { max-height: min(420px, 60vh); overflow-y: auto; }
-:root[data-theme="night"] .wt-menu > .rk-it { width: 100%; }
+:root[data-theme="night"] .wt-menu .rk-it { width: 100%; }
+:root[data-theme="night"] .rk-it:disabled { opacity: 0.4; pointer-events: none; }
+:root[data-theme="night"] .wt-foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--st-line-3); }
+:root[data-theme="night"] .wt-foot > .rk-it { width: 100%; }
 :root[data-theme="night"] .wt-menu .rl-swatch { width: 14px; margin: 0; }
-:root[data-theme="night"] .wt-away { flex: none; margin-left: auto; padding-left: 14px; font: 400 12px/1 var(--ui-font); color: var(--ink-4); }
-@container wt (max-width: 88px) {
-  :root[data-theme="night"] .wt-name { justify-content: center; padding: 0; }
-  :root[data-theme="night"] :is(.wt-text, .wt-ask, .wt-name > .sw-wave, .wt-name > .rl-swatch:has(+ .wt-code), .wt-tab > .wt-x.wt-x) { display: none; }
-  :root[data-theme="night"] .wt-code { display: block; }
-  :root[data-theme="night"] :is(.wt-is-working, .wt-is-compacting, .wt-is-background) > .wt-name { box-shadow: inset 0 0 0 1.5px rgb(var(--work-rgb) / 0.6); }
-  :root[data-theme="night"] .wt-is-waiting > .wt-name { box-shadow: inset 0 0 0 1.5px var(--need); }
-  :root[data-theme="night"] .wt-is-limit > .wt-name { box-shadow: inset 0 0 0 1.5px rgb(var(--warn-rgb) / 0.4); }
-  :root[data-theme="night"] .wt-is-error > .wt-name { box-shadow: inset 0 0 0 1.5px var(--err); }
-}
-@container wt (max-width: 124px) {
+@container wt (max-width: 172px) {
   :root[data-theme="night"] .wt-tab.on:not(:hover) > .wt-x { display: none; }
+}
+/* The tab in view gives up its mark for a ring before its name, and its name last; collapsed it still has two letters. */
+@container wt (max-width: 130px) {
+  :root[data-theme="night"] .wt-tab.on > .wt-name > :is(.wt-ask, .sw-wave) { display: none; }
+  :root[data-theme="night"] .wt-tab.on > .wt-name > .rl-swarn { display: block; }
+  :root[data-theme="night"] .wt-tab.on > .wt-name { --ring: inset 0 0 0 1.5px; }
+}
+@container wt (max-width: 88px) {
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { --ring: inset 0 0 0 1.5px; }
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name > .rl-swarn { display: block; }
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { justify-content: center; padding: 0; }
+  :root[data-theme="night"] .wt-tab:not(.on) :is(.wt-text, .wt-ask, .sw-wave, .rl-swatch:has(+ .bare)) { display: none; }
+  :root[data-theme="night"] .wt-tab > .wt-x.wt-x { display: none; }
+  :root[data-theme="night"] .wt-tab:not(.on) .wt-code.bare { display: block; }
+}
+@container wt (max-width: 72px) {
+  :root[data-theme="night"] .wt-tab.on > .wt-name { justify-content: center; gap: 2px; padding: 0; }
+  :root[data-theme="night"] .wt-tab.on :is(.wt-text, .rl-swatch:has(+ .bare)) { display: none; }
+  :root[data-theme="night"] .wt-tab.on .wt-code { display: block; }
 }
 /* Several tabs need the room sooner than one. */
 @container (max-width: 900px) {
@@ -993,19 +1013,19 @@
 @container (max-width: 560px) {
   :root[data-theme="night"] .pnx-info { display: none; }
 }
-@container (max-width: 340px) {
+/* Split and Close window are at the foot of the + menu too. */
+@container (max-width: 400px) {
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 6px; }
-  :root[data-theme="night"] .pnx-sep { display: none; }
+  :root[data-theme="night"] .pnx-head :is(.pnx-act, .pnx-sep) { display: none; }
 }
 @container (max-width: 300px) {
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 4px; }
-  :root[data-theme="night"] .pnx-head .pnx-act { display: none; }
 }
 
-:root[data-theme="night"] .pnx-drop.off { opacity: 0.35; }
-:root[data-theme="night"] .drop-zone.pnx-swap { left: 0; right: 0; top: auto; bottom: 8px; width: auto; height: calc(28% - 8px); }
-:root[data-theme="night"] .drop-zone.pnx-swap.off { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
-:root[data-theme="night"] .pnx-drop:has(+ .pnx-swap) { align-items: start; padding-top: 72px; }
+:root[data-theme="night"] .pnx-drop, :root[data-theme="night"] .pnx-swap { left: 0; right: 0; width: auto; border-radius: var(--r14, 14px); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--action); }
+:root[data-theme="night"] .drop-zone.pnx-swap { top: auto; bottom: 8px; height: calc(28% - 8px); }
+:root[data-theme="night"] .drop-zone:is(.pnx-drop, .pnx-swap).off { background: rgb(184 173 227 / 0.06); box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-theme="night"] .pnx-drop:has(+ .pnx-swap) { grid-template-rows: 72% 28%; }
 
 /* The rail lies on the canvas, not on a card. */
 :root[data-theme="night"] .body > .rail { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; margin-top: calc(-1 * var(--gap-top)); }
