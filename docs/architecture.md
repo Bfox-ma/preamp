@@ -279,6 +279,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/viewPrefs.ts` | per-machine work-area view toggles: dense, turn times, now header (get / set / toggle / use hooks for the View menu); the Details rack (`useDetailsRack()` and its setters) | [chat-transcript](systems/chat-transcript.md) |
 | `src/core/home.ts` | the start screen's rules: who `/race` names (`pickRacePair()`), which skills are starters (`starterSkills()`), a starter in front of a draft (`withStarter()`) | [projects](systems/projects.md) |
 | `src/core/railorder.ts` | the rail's order: the sorts, pins first, workers under their boss, where a drag may land (`sortLanes()`, `canDropBeside()`, `movedBeside()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/core/panes.ts` | pure quadrant geometry, drop previews, and the `Panes` tab model with immutable tab and layout operations | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/wave.ts` | the Fine wave frames and still marks, shared by the rail, the window title and the working line | ADR 0024 |
 | `src/core/words.ts` | Settings > Chat, Words: the word lists (`Words`), cleaning (`cleanWords()`) and picking (`wordPool()`, `pickWord()`); main keeps them in words.json | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/icons.tsx` | the icon set (`Ico`): one 1px line on a 13px pixel grid, always drawn at 13px; every chrome icon comes from here | ADR 0023 |
