@@ -105,6 +105,12 @@ CRITICAL CONSTRAINTS:
 
 Simply answer the question with the information you have.</system-reminder>`;
 
+/** The messages a frame says it answers. Claude Code sends the list, the last one alone, or neither. */
+function answeredBy(m: object): string[] {
+  const x = m as { user_message_uuids?: string[]; user_message_uuid?: string };
+  return x.user_message_uuids?.length ? x.user_message_uuids : x.user_message_uuid ? [x.user_message_uuid] : [];
+}
+
 export class Session implements Engine {
   readonly kind = 'claude' as const;
   /** Claude Code has every feature the app knows. */
@@ -158,6 +164,8 @@ export class Session implements Engine {
   private inflight: string[] = [];
   /** This Claude Code names the messages a result answers. */
   private listsAnswers = false;
+  /** A frame said the turn now running answers the followed prompt. */
+  private ownSeen = false;
   private own = new OwnTurn();
   /** The latest transcript entry uuid (assistant / user), i.e. where a fork taken now would cut. */
   private lastChainUuid?: string;
@@ -374,7 +382,7 @@ export class Session implements Engine {
   /** Stop for good (the window switched away). Nothing queued may run afterwards. */
   dispose() {
     this.disposed = true;
-    this.own.forget();
+    this.own.forget(this.state.queue);
     this.stopFollow();
     this.stopLiveTail();
     this.titles.close();
@@ -522,7 +530,7 @@ export class Session implements Engine {
   /** Start a new conversation (keeps model, effort and mode). */
   reset() {
     if (this.state.busy && !this.state.follow) return;
-    this.own.forget();
+    this.own.forget(this.state.queue);
     this.stopFollow();
     this.stopLiveTail();
     this.titles.unbind();
@@ -1562,7 +1570,11 @@ export class Session implements Engine {
   setModel(m: string) {
     this.state.model = this.state.modelChoice = m;
     this.state.settingsEffort = settingsEffort(this.cwd, m);
-    this.q?.setModel(m === 'default' ? undefined : m).catch(() => (this.stale = true));
+    this.q?.setModel(m === 'default' ? undefined : m).catch(() => {
+      this.stale = true;
+      // A compaction already running ends first: the restart waits for an idle moment.
+      if (!this.own.running || !this.slashTurn) this.own.forget(this.state.queue, 'The new model restarts Claude, so the wrap-up stopped: the conversation was not compacted.');
+    });
     this.emit();
   }
 
@@ -1623,7 +1635,7 @@ export class Session implements Engine {
       this.state.lastPrompt = text;
     }
     this.beginTurn();
-    this.own.start(text, uuid);
+    if (this.own.start(text, uuid)) this.ownSeen = false;
     this.slashTurn = !expanded && /^\/[^\s/]/.test(text);
     this.emit();
 
@@ -2003,8 +2015,8 @@ export class Session implements Engine {
     const sessionId = this.state.sessionId;
     this.closeQuery();
     this.state.entries = this.state.entries.slice(0, i);
+    this.own.forget(this.state.queue);
     this.state.queue = [];
-    this.own.forget();
     this.dropCutAgents();
     if (sessionId && e.forkPoint) this.resumePlan = { sessionId, at: e.forkPoint, fork: true };
     else {
@@ -2212,6 +2224,7 @@ export class Session implements Engine {
         if (this.q === q) {
           this.q = undefined;
           this.inbox = undefined;
+          this.own.leave(this.state.queue, 'failed');
           const ended = this.endTasks();
           if (this.state.busy) this.finishTurn();
           else if (ended && !this.disposed) this.emit();
@@ -2245,6 +2258,7 @@ export class Session implements Engine {
   private finishTurn() {
     this.own.end(this.interrupted ? 'stopped' : 'failed'); // no result came: the process ended, or never started
     if (this.interrupted) this.own.leave(this.state.queue, 'stopped');
+    else if (this.limitHit) this.own.leave(this.state.queue, 'failed');
     for (const c of this.turnCalls) {
       if (c.status !== 'running') continue;
       c.status = 'error';
@@ -3424,6 +3438,7 @@ export class Session implements Engine {
   private handle(m: SDKMessage) {
     const s = this.state;
     const now = new Date();
+    if ((m.type === 'assistant' || m.type === 'stream_event') && this.own.running && answeredBy(m).includes(this.own.running)) this.ownSeen = true;
     switch (m.type) {
       case 'system':
         if (m.subtype === 'init') {
@@ -3653,14 +3668,19 @@ export class Session implements Engine {
         }
         // A result answers the messages it lists (a steer makes Claude wrap up and answer it as a
         // new turn, so one send can produce two results). Stay busy until everything is answered.
-        const answered: string[] = (m as { user_message_uuids?: string[] }).user_message_uuids ?? [];
+        const answered = answeredBy(m);
         const own = this.own.running;
         this.listsAnswers ||= answered.length > 0;
         if (answered.length) this.inflight = this.inflight.filter((u) => !answered.includes(u));
-        // A turn Claude Code started itself (a finished background task) lists none: it does not answer the note.
-        else if (!(own && own === this.inflight[0] && this.listsAnswers && !this.slashTurn && m.subtype === 'success')) this.inflight.shift();
+        // A turn Claude Code started itself (a finished background task) names none. Not the note's, then, unless a frame
+        // said that the note was being answered, or this Claude Code never names any: the note's end is not known then.
+        else if (!(own && own === this.inflight[0] && this.listsAnswers && !this.ownSeen && !this.slashTurn && m.subtype === 'success' && !m.is_error)) this.inflight.shift();
         if (this.interrupted) this.inflight = [];
-        if (own && !this.inflight.includes(own)) this.own.end(this.interrupted ? 'stopped' : m.subtype === 'success' && !m.is_error && !this.limitHit ? 'ok' : 'failed');
+        if (own && !this.inflight.includes(own)) {
+          const whole = answered.includes(own) && m.subtype === 'success' && !m.is_error && !this.limitHit && !!m.result?.trim();
+          // A /compact's evidence is its compact_boundary (OwnTurn.compacted), not its result.
+          this.own.end(this.interrupted ? 'stopped' : whole || this.slashTurn ? 'ok' : 'failed');
+        }
         if (s.busy && this.inflight.length === 0) this.finishTurn();
         else if (s.busy) {
           // Next segment of the same busy stretch.

@@ -7,7 +7,9 @@ export type TurnEvent =
   | { type: 'turnStarted'; id: string }
   | { type: 'turnEnded'; id: string; outcome: TurnOutcome }
   /** It never became a turn: taken out of the queue, or refused. */
-  | { type: 'turnDropped'; outcome: 'stopped' | 'failed' };
+  | { type: 'turnDropped'; outcome: 'stopped' | 'failed' }
+  /** Its conversation is gone (rewind, /clear, another one loaded, the session closed). `why`: said in the chat. */
+  | { type: 'reset'; why?: string };
 export type OnTurn = (e: TurnEvent) => void;
 
 export class OwnTurn {
@@ -70,8 +72,13 @@ export class OwnTurn {
     if (i >= 0) queue.splice(i, 1);
     this.check(queue, outcome);
   }
-  /** Another conversation, or the session ends: nobody hears of it any more. */
-  forget() {
+  /** The conversation it was for goes. Every such path of an engine comes here: a wrap-up left active keeps Compact off for good. */
+  forget(queue: string[], why?: string) {
+    const { job, waiting } = this;
+    if (!job) return;
     this.job = undefined;
+    const i = waiting === undefined ? -1 : queue.indexOf(waiting);
+    if (i >= 0) queue.splice(i, 1);
+    job.on({ type: 'reset', why });
   }
 }

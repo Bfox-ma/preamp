@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CODEX_COMPACT_PROMPT, compactCommand, endNote, HANDOFF, KEEP, reduceWrapup, statusLine } from '../src/core/wrapup';
+import { compactCommand, endNote, HANDOFF, KEEP, reduceWrapup, statusLine } from '../src/core/wrapup';
 import type { WrapupEvent, WrapupState } from '../src/core/wrapup';
 
 const idle: WrapupState = { phase: 'idle' };
@@ -89,10 +89,10 @@ test('a prompt that never became a turn ends the wrap-up; a late word of it does
 
 const statuses = [
   [idle, ''],
-  [queued, 'Waiting for this step to finish'],
+  [queued, 'Compact after this turn'],
   [writing, 'Writing a handoff note'],
-  [compacting, 'Waiting for this step to finish'],
-  [compactStarted, 'Compacting with Claude'],
+  [compacting, 'Compact after this turn'],
+  [compactStarted, 'Compacting conversation'],
   [{ phase: 'done' }, ''],
   [{ phase: 'stopped' }, ''],
   [{ phase: 'failed' }, ''],
@@ -107,7 +107,7 @@ test('closing the session returns every phase to idle and ignores late turn even
   }
 });
 
-test('clearing the conversation returns every phase to idle and ignores late turn events', () => {
+test('a lost conversation returns every phase to idle and ignores late turn events', () => {
   for (const [state] of statuses) {
     const reset = step(state, { type: 'reset' });
     assert.deepEqual(reset, { state: idle }, state.phase);
@@ -128,19 +128,14 @@ test('compact instructions are sent only to engines that accept them', () => {
   assert.equal(compactCommand('codex'), '/compact');
 });
 
-test('the status line reflects each phase and names the compacting engine', () => {
-  for (const [state, line] of statuses) assert.equal(statusLine(state, 'Claude'), line, state.phase);
-  assert.equal(statusLine(compactStarted, 'Codex'), 'Compacting with Codex');
+test('the status line reflects each phase', () => {
+  for (const [state, line] of statuses) assert.equal(statusLine(state), line, state.phase);
 });
 
 test('what is said when it ends short names the step it was in', () => {
   assert.match(endNote(writing, 'stopped'), /not compacted/);
-  assert.match(endNote(queued, 'failed'), /not finished.*not compacted/);
+  assert.match(endNote(writing, 'failed'), /not finished.*not compacted/);
+  assert.match(endNote(queued, 'failed'), /could not start.*not compacted/);
   assert.match(endNote(compactStarted, 'stopped'), /^Compacting was stopped/);
-  assert.match(endNote(compactStarted, 'failed'), /^Compacting failed/);
-});
-
-test("Codex's compaction prompt is complete and carries the KEEP rules", () => {
-  for (const rule of [/contains a handoff note, keep it in full/, /goal/, /Decisions and the reasons/, /Each file changed and what changed/, /open tasks/, /preferences and corrections/, /Drop tool output and file contents that can be read again/, /summary only/])
-    assert.match(CODEX_COMPACT_PROMPT, rule);
+  assert.match(endNote(compactStarted, 'failed'), /^The compaction failed, or was not confirmed/);
 });

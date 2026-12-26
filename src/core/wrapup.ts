@@ -4,25 +4,6 @@ import type { TurnEvent } from './ownturn.js';
 export const HANDOFF = 'Get to a clean stopping point: finish or safely pause the step you are on and start nothing new. Then write a handoff note: the goal, what is finished, what is in progress for each page or file, decisions made and why, what was tried and failed, and the next steps.';
 export const KEEP = 'Keep the handoff note in full. Preserve the goal, decisions and their reasons, each file changed and what changed in it, open tasks, and my preferences and corrections. Drop tool output and file contents that can be read again.';
 
-/**
- * Codex's config.compact_prompt on the app's threads: it replaces Codex's own, so it is complete, and automatic
- * compaction uses it too. Not with an OpenAI login: OpenAI compacts there and takes no prompt (ADR 0049).
- */
-export const CODEX_COMPACT_PROMPT = `Write the summary that replaces this conversation. Whoever carries the work on sees only this summary and a few recent user messages: what you leave out is lost.
-
-If the conversation contains a handoff note, keep it in full, word for word, and add only what it does not say.
-
-Cover, under short headings:
-- The goal, and what the user asked for, in their terms.
-- Decisions and the reasons for them.
-- Each file changed and what changed in it.
-- What is finished, what is in progress (also a step that was cut off part way), and the open tasks, next one first.
-- What was tried and failed, and why.
-- The user's preferences and corrections.
-- Exact names, paths, commands, ids and error messages needed to go on.
-
-Drop tool output and file contents that can be read again. Do not call tools, carry on with the work or ask anything. Reply with the summary only.`;
-
 export function compactCommand(engine: EngineKind): string {
   return engine === 'codex' ? '/compact' : `/compact ${KEEP}`;
 }
@@ -39,7 +20,7 @@ export type WrapupEvent =
   // Only of the prompt the last effect sent (OwnTurn): the engines' queues merge plain prompts.
   | TurnEvent
   | { type: 'stop' }
-  | { type: 'sessionClosed' | 'reset' };
+  | { type: 'sessionClosed' };
 
 export type WrapupEffect = { type: 'sendHandoff' | 'queueHandoff' | 'sendCompact'; text: string };
 
@@ -75,19 +56,31 @@ export function reduceWrapup(state: WrapupState, event: WrapupEvent, engine: Eng
   }
 }
 
-/** What the session is doing for the wrap-up; '' while there is none. */
-export function statusLine(state: WrapupState, engineLabel: string): string {
-  if (state.phase === 'handoff') return 'Writing a handoff note';
-  // The compaction can wait too: behind a message Claude still answers after the note.
-  if (state.phase === 'queued' || (state.phase === 'compacting' && state.turn === undefined)) return 'Waiting for this step to finish';
-  return state.phase === 'compacting' ? `Compacting with ${engineLabel}` : '';
+/** Its prompt still waits for a turn. The compaction can too: behind a message Claude still answers after the note. */
+const waits = (s: WrapupState) => s.phase === 'queued' || (s.phase === 'compacting' && s.turn === undefined);
+
+/** The wrap-up's step; '' while there is none. */
+export function statusLine(state: WrapupState): string {
+  if (waits(state)) return 'Compact after this turn';
+  return state.phase === 'handoff' ? 'Writing a handoff note' : state.phase === 'compacting' ? 'Compacting conversation' : '';
 }
 
 /** Said once in the chat when it ends short. `at`: the state it ended from. */
 export function endNote(at: WrapupState, outcome: 'stopped' | 'failed'): string {
-  if (at.phase === 'compacting') return `Compacting ${outcome === 'stopped' ? 'was stopped' : 'failed'}. The handoff note is in the chat.`;
-  return outcome === 'stopped' ? 'Wrap-up stopped: the conversation was not compacted.' : 'The handoff note was not finished, so the conversation was not compacted.';
+  if (at.phase === 'compacting') return `${outcome === 'stopped' ? 'Compacting was stopped' : 'The compaction failed, or was not confirmed'}. The handoff note is in the chat.`;
+  if (outcome === 'stopped') return 'Wrap-up stopped: the conversation was not compacted.';
+  return `${at.phase === 'queued' ? 'The wrap-up could not start' : 'The handoff note was not finished'}, so the conversation was not compacted.`;
 }
+
+/** A session's wrap-up as the window gets it. */
+export type WrapupWire = {
+  /** Before its note: the keys read "Queued". */
+  queued: boolean;
+  /** statusLine(). */
+  line: string;
+  /** Its prompt's place in State.queue while it waits; the session is then still at something else. */
+  row?: number;
+};
 
 /** One session's wrap-up (ADR 0049): the reducer, tied to its engine. */
 export class Wrapup {
@@ -99,19 +92,20 @@ export class Wrapup {
 
   constructor(
     private engine: Pick<Engine, 'kind' | 'state' | 'send' | 'unqueue' | 'note'>,
-    private label: string,
     private changed: () => void,
   ) {}
 
-  /** The status line while it is active. */
-  get line(): string | undefined {
-    return statusLine(this.state, this.label) || undefined;
+  get wire(): WrapupWire | undefined {
+    if (!isActive(this.state)) return undefined;
+    const row = waits(this.state) ? this.engine.state.queue.indexOf(this.sent) : -1;
+    return { queued: this.state.phase === 'queued', line: statusLine(this.state), ...(row >= 0 ? { row } : {}) };
   }
 
   /** Whether it may start, looked at when the press arrives: the window's picture of the session can be old. */
   get allowed(): boolean {
     const s = this.engine.state;
-    return !isActive(this.state) && !s.follow && !s.loading && !s.compacting && s.ctxTokens > 0;
+    // The queue holds plain text: beside your own copy of the note, the app's could not be told apart.
+    return !isActive(this.state) && !s.follow && !s.loading && !s.compacting && s.ctxTokens > 0 && !s.queue.includes(HANDOFF);
   }
 
   press() {
@@ -125,34 +119,45 @@ export class Wrapup {
   stop() {
     if (!isActive(this.state)) return;
     this.step({ type: 'stop' });
-    this.takeBack();
+    this.cancel();
   }
 
-  /** The conversation or the account it was for is gone. A compaction already running ends by itself. */
+  /** Only while its prompt waits: the running work goes on. */
+  cancel() {
+    if (!isActive(this.state) || this.state.turn !== undefined) return;
+    const i = this.engine.state.queue.indexOf(this.sent);
+    if (i >= 0) this.engine.unqueue(i);
+  }
+
+  /** The session closes, or its account changes (`why`). A compaction already running ends by itself. */
   reset(why?: string) {
     if (!isActive(this.state) || (why && this.state.phase === 'compacting' && this.state.turn)) return;
     this.run++;
-    this.step({ type: 'reset' });
-    this.takeBack();
-    if (why) this.engine.note(why);
-  }
-
-  private takeBack() {
-    if (this.state.turn !== undefined) return;
-    const i = this.engine.state.queue.indexOf(this.sent);
+    const queued = this.state.turn === undefined;
+    this.step({ type: 'reset', why });
+    const i = queued ? this.engine.state.queue.indexOf(this.sent) : -1;
     if (i >= 0) this.engine.unqueue(i);
   }
 
   private step(event: WrapupEvent) {
     const at = this.state;
+    if (event.type === 'turnEnded' && event.outcome === 'ok' && at.phase === 'handoff' && !this.noted()) event = { ...event, outcome: 'failed' };
     const { state, effect } = reduceWrapup(at, event, this.engine.kind);
     this.state = isActive(state) ? state : { phase: 'idle' };
     if (state.phase === 'stopped' || state.phase === 'failed') this.engine.note(endNote(at, state.phase));
+    if (event.type === 'reset' && event.why && isActive(at)) this.engine.note(event.why);
     if (effect) {
       const { run } = this;
       this.sent = effect.text;
       void this.engine.send(effect.text, { turn: (e) => void (run === this.run && this.step(e)) });
     }
     this.changed();
+  }
+
+  /** The turn wrote something: compacting around an empty note loses what the note was for. */
+  private noted(): boolean {
+    const es = this.engine.state.entries;
+    const from = es.map((e) => e.kind === 'user' && e.text === HANDOFF).lastIndexOf(true);
+    return from >= 0 && es.slice(from).some((e) => e.kind === 'assistant' && !!e.text.trim());
   }
 }
