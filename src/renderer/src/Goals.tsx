@@ -1,7 +1,7 @@
 /*
  * Goals in the window (docs/systems/orchestration.md, Goals): setting one (`GoalDialog`, one per window, from Goal on a
  * reply or + Set goal), its card over the Lead's chat and in the Orchestration view (`GoalCard`: running, a plan to
- * approve, a question, ready for review), its mark in the rail (`GoalMark`), and the project's standards (`Standards`).
+ * approve, a question, ready for review), and the project's standards (`Standards`).
  */
 import React, { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { LaneSummary, LanesWire } from '../../main/index';
@@ -473,9 +473,3 @@ export function PaneGoal({ laneId }: { laneId: string }) {
 /** What the rail says of the goal a session leads. */
 export const goalTitle = (g: Goal) => `Goal: ${g.objective}\n${GOAL_WORD[g.status]}, ${metOf(g)} criteria met`;
 export const goalsByLead = (L: Pick<LanesWire, 'goals'>) => new Map((L.goals ?? []).map((g) => [g.leadId, g] as const));
-export const GoalMark = ({ status, title, cls = '' }: { status: Goal['status']; title: string; cls?: string }) => (
-  <span className={`rl-goal ${status}${cls ? ` ${cls}` : ''}`} title={title} aria-label={title}>
-    <Ico n="flag" size={11} />
-    {status !== 'active' && <span className={`hf-lamp ${LAMP[status]}`} />}
-  </span>
-);

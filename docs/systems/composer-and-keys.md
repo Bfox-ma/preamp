@@ -19,7 +19,8 @@ A followed session blocks the acting keys at layer 3 and says so (ADR 0012).
 `cancel` inside `Composer`, in order: a `/btw` note or a pending auto-continue takes the first
 Esc; vim insert goes to normal; a grown composer (below) folds to one line, keeping the draft; an open
 agent view is left to the app handler (back to chat, never interrupt); `!` mode with an empty line leaves `!` mode; busy interrupts on one press;
-otherwise Esc Esc (within 800 ms) clears the draft, or opens the rewind menu when empty.
+otherwise Esc Esc (within 800 ms) clears the draft, or opens the rewind menu when empty. The first Esc of an empty, idle prompt goes on to
+`App`, where it closes the file overlay or ends focus mode if one is there.
 Ctrl+C: with a selection it copies; with a draft it clears it (Up restores); otherwise, while
 busy, it interrupts. From other text fields, Esc and Ctrl+C need a second press to interrupt
 (`lastEsc`, `lastCtrlC` in `App`); with no field focused one press does.
@@ -28,7 +29,7 @@ busy, it interrupts. From other text fields, Esc and Ctrl+C need a second press 
 
 | Feature | Where |
 |---|---|
-| Enter sends; while busy it steers the running turn (priority 'next': folded in at the next tool step, never 'now', which interrupts; `scripts/check-steer.ts` checks it against the real CLI); `\`+Enter, Shift+Enter, Ctrl+J newline | `Composer`, `Session.send()` |
+| Enter sends (a held one, repeating, does not); while busy it steers the running turn (priority 'next': folded in at the next tool step, never 'now', which interrupts; `scripts/check-steer.ts` checks it against the real CLI); `\`+Enter, Shift+Enter, Ctrl+J newline | `Composer`, `Session.send()` |
 | Readline: Ctrl+A/E/U/K/W/Y, Alt+B/F/D; Ctrl+R reverse search | `Composer` |
 | History: Up/Down over Claude Code's `~/.claude/history.jsonl` for the folder (read only; only the appended part is read again, the folder's list is cached until the file grows) | `promptHistory()` in `src/main/conversations.ts` |
 | Images: paste, drop, Alt+V; `[Image #N]` token with thumbnail; Backspace removes | `toPromptImage()`, `Session.content()` |
@@ -43,21 +44,22 @@ busy, it interrupts. From other text fields, Esc and Ctrl+C need a second press 
 | No Ctrl+S stash (ADR 0029): Alt+L saves the draft to Later instead; Ctrl+S saves only in the file editor | `LaterTier` |
 | `?` on an empty prompt toggles the CLI's three-column shortcuts grid in place of the hint row (typing or Esc closes it) | `ShortcutsPanel` in `Pane.tsx` |
 | Ctrl+C twice / Ctrl+D twice on an empty idle prompt closes the session (`ctrl+c again to exit`, `ctrl+d again to exit`); `!` mode shows `shell mode` | `Composer` |
-| Ctrl+T opens the full Details column, where Claude's task list lives (`DfTasks`); new session is Ctrl+Shift+N | `App` (global keydown) |
+| Ctrl+T opens the full Details column on the plan's steps, Claude's task list (`revealPlan()`); new session is Ctrl+Shift+N | `App` (global keydown) |
 | Ctrl+_ / Ctrl+- undo; Ctrl+Enter and Ctrl+X Ctrl+S send now (as Enter: it steers a running turn); Ctrl+Shift+Enter sends 'After turn' (queued behind a running turn, `send(..., queue)`; idle it just sends); Shift+Up / Shift+Down and Ctrl+X Ctrl+= / Ctrl+X Ctrl+- effort up / down over the model's levels; Alt+O sends `/fast` when idle; Ctrl+X Ctrl+K stops the background agents (`All background agents stopped`). Ctrl+K kills to the end of the line as in the CLI while there is text after the caret; with nothing after it the key goes on to `App`, which opens the command palette (`Palette.tsx`; also Ctrl+Shift+P anywhere, Help > Command palette): every menu command, the open sessions, New session in each of your projects, and the focused session's quick commands (Compact conversation runs `/compact`; Consult Codex / Antigravity / Claude and Convene Council fill the prompt with `/ask <agent> ` or `/council ` for your words), filtered as you type (`paletteRank()`), Enter runs. Ctrl+X with a selection still cuts | `Composer`, `stepEffort` / `killAgents` in `Pane` |
 | Placeholders: `Press up to edit queued messages`, the grey suggestion, else `Message <session name>` (idle) | `Composer` `placeholder` |
 | Footer notices Claude Code raises (`State.notices`, until their time) in the hint row's left part, coloured by role | `FooterNoticeText` in `Pane.tsx` |
 | `/vim` mode: NORMAL, INSERT, and VISUAL / VISUAL LINE (`v` / `V` from normal): motions h j k l w b e 0 ^ $ gg G move the cursor end; d x (D X linewise), y, c s, ~ u U, p, J, o (swap ends), v / V switch or leave, Esc back to normal. The hint under the prompt reads `-- INSERT --`, `-- VISUAL --` or `-- VISUAL LINE --` | `toggleVim()`, `vimNormal` / `vimVisual` in `Composer` |
 | Alt+T opens the CLI's 'Toggle thinking mode' (Enabled 'Claude will think before responding' / Disabled 'Claude will respond without extended thinking'); mid-conversation a change first shows its latency warning and 'Do you want to proceed?'. The pick goes live through `setThinking` IPC (`Session.setThinking()`: the SDK's `setMaxThinkingTokens(null | 0)`, as the CLI's `set_max_thinking_tokens`; later processes start with `thinking: { type: 'disabled' }`), and the footer shows `Thinking on` (suggestion colour) / `Thinking off` for 3 s | `ThinkingDialog`, `State.thinking` |
 | Ctrl+Shift+D toggles the dense transcript (12px rows, half-row gaps; remembered on this machine, footer says `Dense transcript` / `Normal transcript`). Not in the `?` grid: the grid is the CLI's own text | `App` (global keydown), `toggleDense()` in `viewPrefs.ts` |
-| Ctrl+Shift+L expands / collapses the session list (rail <-> strip; ADR 0020) | `App` (global keydown), `toggleRail()` |
-| Ctrl+P focuses the rail's session filter (the strip expands first); the transcript pager's Ctrl+P (capture phase) and list dialogs use it first | `App` (global keydown), `RAIL_FILTER_EVENT` in `RailSessions` |
+| Ctrl+Shift+L expands / collapses the session list (sidebar <-> strip; ADR 0020) | `App` (global keydown), `toggleRail()` |
+| Ctrl+P finds a session, open or closed, in the sidebar (the strip expands first); the transcript pager's Ctrl+P (capture phase) and list dialogs use it first | `App` (global keydown), `RAIL_FILTER_EVENT` in `Lists` (`Sidebar.tsx`) |
 | Ctrl+Shift+X (Edit > Snip screen to prompt): a picture of each screen without the app's window, then of the window itself, over everything; drag a part and it becomes `[Image #N]` in this session's prompt. Enter takes all of it, 1-9 or the buttons switch pictures, Esc or a right click cancels. Refused while a box waits. Nothing is saved | `Snip`, `cropOf()`, `snipScreens` channel, `PaneApi.attach` |
 | Ctrl+F finds in the chat (Edit > Find in transcript); in transcript mode it is the CLI's page down | `openFind()` in `Pane`, `FindBar` |
 | Alt+Up / Alt+Down go to the previous / next prompt of the conversation, when no pane lies that way, the cursor is not in another field or a prompt of several lines, and no box waits | `App` (global keydown), `PaneApi.jumpTurn` |
 | Ctrl+Shift+F follow edits; Alt+[ / Alt+] walkthrough steps (app-wide handler) | `PaneApi.toggleFollowEdits`, `PaneApi.walk` |
-| Panes (up to four): Ctrl+\ toggles the split (the header's split button does the same alone, and adds a session to the grid while split); Alt+Left / Right / Up / Down move to the pane on that side (Up / Down only where panes are stacked; Left / Right are always taken while split); Ctrl+1-9 focuses a session, in its pane when on screen. A split pane without the keyboard reads `click or Ctrl+N to type here` | `App` (global keydown), `growFrom` / `toggleSplit` in `App` |
-| Title bar menus: a bare Alt tap (nothing else pressed) focuses the bar and underlines the access keys (S E V G W H); Left / Right move, Down / Enter / Space or the letter open; in a menu Up / Down / Home / End move (disabled rows skipped), Enter / Space run, Left / Right switch menus, Esc / Tab close and give focus back. Alt with any other key (Alt+Z, Alt+arrows, AltGr) never opens it. While the bar holds the keyboard it is `aria-modal`, so the app-wide handler and the transcript pager stand down | `MenuBar` |
+| Panes (up to four): Ctrl+\ toggles the split (the header's split button does the same alone, and adds a session to the grid while split); Alt+Left / Right / Up / Down move to the pane on that side (Up / Down only where panes are stacked; Left / Right are always taken while split); Ctrl+1-9 focuses a session, in its pane when on screen. A split pane without the keyboard has no prompt; its box, if one waits, reads `click or Ctrl+N to answer here` (ADR 0047) | `App` (global keydown), `growFrom` / `toggleSplit` in `App` |
+| Ctrl+Shift+M: focus mode, this window large and the others as summary cards, and back (two windows or more). Not a CLI key: a terminal sends it as Enter, so the Terminal tab gives it up too (`appKey` in `Terminal.tsx`) | `App` (global keydown), `toggleFocusMode` |
+| Menus: a bare Alt tap (nothing else pressed) shows the menu list over the sidebar's More key, on Session, and underlines the access keys (F R M C T, then S E V G W H); Up / Down move, Right / Enter / Space or the letter open, or run Files, Servers, Team and Commands; in a menu Up / Down / Home / End move (disabled rows skipped), Enter / Space run, Right opens a submenu, Left goes back, Esc / Tab close and give focus back. Alt with any other key (Alt+Z, Alt+arrows, AltGr) never opens it. While the list holds the keyboard it is `aria-modal`, so the app-wide handler and the transcript pager stand down | `MenuBar` |
 | In the file editor (`.ed-host`) the app-wide handler swallows Ctrl+T, Ctrl+O and Ctrl+Shift+S | `App` (global keydown) |
 | Ctrl+O toggles transcript mode only, as the CLI's (in an agent or task view, that view's full tool output; from the run view, the chat in transcript mode). On a focused dock run row it still opens that run (`AgentPanel`) | `PaneApi.toggleExpand`, `AgentPanel` |
 | Run view keys (Up / Down, Enter, Right / Left, Esc) are handled by `WorkflowView` itself, which has focus; a waiting permission box in it takes the focus instead, and keys aimed at the box, a button or a field are left to them | `src/renderer/src/Workflow.tsx` |
@@ -70,7 +72,8 @@ switching sessions. The draft text lives in a per-pane draft store (`makeDraft()
 (memoised; the pane passes it stable callbacks through `useStable()`), never the pane or its transcript.
 The pane reads and sets it without subscribing (`draft.get()` / `draft.set()`: `@` mentions, queued messages
 pulled back, the rewind dialog's text through `PaneApi.setInput`), and every change is mirrored into `App`'s
-per-session `drafts`, so a draft survives the pane unmounting.
+per-session `drafts`, so a draft survives the pane unmounting. In a window without the keyboard the `Composer` stays mounted under `inert`: a write to it (a drop, a late image) goes through `splice()`,
+which sets the text itself when the field cannot take the keyboard.
 
 ## Key symbols
 - `src/renderer/src/Composer.tsx`: `Composer`, `makeDraft()`, `Draft`, `cancel`, `mentionFor()`, `DropOverlay`, `MENTION_RE`, `DEFAULT_KEYS`, `loadKeybindings()`, `keyOf()`, `toggleVim()`, `toPromptImage()`, `fuzzy()`, `slots`
@@ -137,8 +140,12 @@ reset to the tag `before-prompt-card`.
   labelled cell (`.pc-cell`) each: MODE (a lamp in the mode colour and the `PC_MODE` name; click = `cycleMode`),
   MODEL (model, effort, fast; click = the model picker, as Alt+P), ACCT (the session's account picker,
   `ChipSelect`, only with more than one account), AGENTS (click moves into the agents list, as Down), then on the
-  right 5H (this account's 5-hour window: ladder, %, time left) and CTX (10-segment `Ladder` + %; click opens the Context display above it, `openContext()`; typing `/context` still prints the CLI's grid) and attach (a file picker; files go through `addFiles`) and snip (Ctrl+Shift+X, `SNIP_ASK_EVENT`). With an account cell the 5-hour
+  right 5H (this account's 5-hour window: ladder, %, time left) and upstream's CTX (10-segment `Ladder` + %; hidden on this fork, see below; typing `/context` prints the CLI's grid) and attach (a file picker; files go through `addFiles`) and snip (Ctrl+Shift+X, `SNIP_ASK_EVENT`). With an account cell the 5-hour
   window lives there (ladder, %, time left) and there is no 5H cell of its own.
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)): card and strip are one 20px-corner surface with one ring, lavender while the prompt has the keyboard, and Send
+  is lavender once there is text. ADR 0039: the labels are sentence case, a ladder where Studio draws one is a smooth bar (with one account, and for
+  context, only the percent shows), and the 5-hour and context percents turn yellow,
+  then rose, by `meterTone`; in a narrow pane that percent is the only sign left. CTX is hidden (`.pc-ctx`, ADR 0048): the window's header has the figure, and its popover opens the Context display (What fills it).
   All of them keep the keyboard in the prompt (`tabIndex -1`, mousedown prevented): every one has a key.
 - **Later** (prompt design L1, `LaterTier` in `Later.tsx`): prompts saved in this session without sending.
   Alt+L or the panel's LATER key saves what is typed and clears the box; Alt+L on an empty
@@ -151,9 +158,9 @@ reset to the tag `before-prompt-card`.
   to agent`, a passing hint (`Esc again to clear`, vim's `-- INSERT --`, `shell mode`), a footer notice.
   The key hints (`? / @ !`) live in Help and `/help`; `?` on an empty prompt still opens the shortcuts grid. The
   user's status line is not drawn under the prompt (2026-11-24): its model, folder and limits are in the strip, the
-  pane header and the title bar; a followed session's terminal footer still shows it.
+  pane header and the rail head; a followed session's terminal footer still shows it.
 - Narrow panes (container `pnx`): under 760px the kbd hints, the strip's labels and the status line go; under
-  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row.
+  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row (on this fork it shows neither, ADR 0047).
 
 ## Status line and footer, terminal parity (build 2, 2026-11-14)
 - The user's status line: main runs `statusLine.command` from
@@ -169,8 +176,8 @@ reset to the tag `before-prompt-card`.
   background)` sits under the running shell row (`RunningLine`).
 - The spinner line is `<frame> <Verb>… (time · ↓ tokens)` in #88C0D0: frames `· ✢ * ✶ ✻ ✽` there and back,
   120 ms; the verb from Claude Code's 187 (`SPINNER_VERBS`). No hints inside the brackets.
-- The pane header is one line with live state (pane design B, 2026-11-15): lamp, name, folder · branch, clock
-  and current step, ports, tabs, split / close. Details: [sessions-and-panes](sessions-and-panes.md).
+- The pane header is one line: the window's session tabs, then live state, clock, current step and folder · branch, the
+  views, split / close. Details: [sessions-and-panes](sessions-and-panes.md).
 
 ## Fullscreen behaviour, terminal parity (build 5, 2026-11-14)
 - Ctrl+O is transcript mode (`transcriptMode` in `Pane`): every row ungrouped, the prompt hidden, a dim top
@@ -197,6 +204,9 @@ reset to the tag `before-prompt-card`.
 - The transcript draws no scrollbar until the pointer is over it (then a thin one).
 
 ## The tuning dial on the prompt box
+**Not mounted on this fork** (`FIXED_LOOK` in `Composer.tsx`, [ADR 0039](../decisions/0039-calm-chrome.md)): the working line's
+time and token count are what is left of it. Upstream's behaviour:
+
 While Claude works (design M1, 2026-11-25), `TuningDial` turns the prompt card's top rule into
 an FM dial (ticks every 1%, taller at 5% and 10%, 88-108 printed above) with a lit LED pointer and a fading
 tail, stepping at 12 frames a second. It reads the turn through a `Pulse` ref the pane fills each render (so
@@ -206,5 +216,5 @@ pending retry turns it `--need`. With the Later tier open it stands on the tier 
 while working. Same pauses as the wave; with reduced motion the dial and pointer show still.
 
 Ctrl+Shift+T (App's key handler) reopens the last closed session (`reopenLane`), as Session > Reopen closed session in the
-title bar does. The title bar's Settings > Claude Code submenu runs /config, /permissions, /hooks, /mcp and /memory; Edit has
+menus does. The Settings > Claude Code submenu runs /config, /permissions, /hooks, /mcp and /memory; Edit has
 Copy last reply (/copy) and Help has Usage and limits (/usage).

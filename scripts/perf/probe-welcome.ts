@@ -41,6 +41,8 @@ async function main() {
     await sleep(500);
     await shot('features-filter');
     await key('Escape', 'Escape', 27);
+    await ev(`document.querySelector('.rl-menu').click()`);
+    await sleep(300);
     console.log('help', await clickText('.mbar-title', 'Help'));
     await sleep(500);
     await shot('menu-help');

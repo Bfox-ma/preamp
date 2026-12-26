@@ -2,37 +2,35 @@ import { GhAvatar, GhTag, GithubGroup, ghFor, ghKey } from './GitHub';
 import { RackMenu } from './RackMenu';
 import { openContext } from './Context';
 import { whenText } from '../../core/cron';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { taskItems } from './Tasks';
-import type { TaskItem } from '../../core/session';
-import { Ro, toolName, Vfd } from './ui';
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Ico, type IconName } from './icons';
-import { focusSession, openConversation } from './instant';
+import { focusSession, openConversation, useAnswerGuard } from './instant';
 import { openAgentIn, useTick, useViewingAgent } from './Agents';
+import { askWords, detailsNext, DetailsToggle, NowBlock, REVEAL_EVENT, RunTime, SHOT_OPEN, useNow } from './DetailsNow';
 import { detailsRuns, openRunIn, WorkflowSection } from './Workflow';
 import { engineModes } from './Composer';
 import { ServerKeys, ServerLog } from './Servers';
 import { effectiveEffort, resumeCommand } from './Commands';
-import type { ChangeStat, LanesWire, SessionSummary, WireState } from '../../main/index';
-import { agentLabel, engineLabel, fmtDuration } from '../../core/tools';
+import type { LanesWire, SessionSummary, WireState } from '../../main/index';
+import { agentLabel, engineLabel } from '../../core/tools';
 const engineName = (e?: string) => engineLabel(e ?? 'claude');
-import { DetailsMenu, DetailsRail, UNIT_NAME, useLaneCheck } from './Rails';
+import { DetailsMenu, UNIT_NAME, useLaneCheck } from './Rails';
 import { Suggest } from './Suggest';
 import { toggleDetailsFold, useDetailsRack } from './viewPrefs';
-import { DETAILS_UNITS, type DetailsUnit } from '../../core/viewprefs';
-import { OPEN_USAGE } from './Usage';
-import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, k, splitTouched, tilde, modelLabel, ago, leftOf, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT } from './common';
-import { RENAME_EVENT } from './SessionList';
+import { DETAILS_UNITS, IN_NOW, type DetailsUnit } from '../../core/viewprefs';
+import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, tilde, modelLabel, ago, leftOf, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT, compactRule, compactSession, FOLLOW_NOTE } from './common';
+import { RENAME_EVENT, Swatch } from './SessionList';
+import { rowText } from '../../core/rowname';
 import { limitAccounts, type Limits } from './Accounts';
-import { FilesUnit, LimitsUnit, NotesUnit, OutlineUnit, syncText, useGitInfo, useScripts } from './DetailsUnits';
+import { FilesUnit, LimitsUnit, NotesUnit, OutlineUnit, useGitInfo, useScripts } from './DetailsUnits';
 import { treeWords } from '../../core/gitinfo';
 import { userTurnsOf } from '../../core/turns';
 import { TeamUnit } from './Team';
 
 /*
- * The Details column (docs/systems/sessions-and-panes.md, ADR 0020): header, the display window (`StudioDisplay`), the rack
- * of units (`Details`, `DfRow`, `DF_ICON` / `DfIcon`, `UnitHead`, `DfTasks`; more units in DetailsUnits.tsx), its thin rail entry (`DetailsThin`), and the follow line
- * and auto-continue note the pane shows too (`FollowLine`, `AutoContinue`).
+ * The Details column (docs/systems/sessions-and-panes.md, ADR 0020 and 0044): the session's name and branch, the Now block
+ * (DetailsNow.tsx), then the rack of units (`Details`, `DfRow`, `DF_ICON` / `DfIcon`, `UnitHead`; more units in
+ * DetailsUnits.tsx), and the follow line and auto-continue note the pane shows too (`FollowLine`, `AutoContinue`).
  */
 
 const openTaskIn = (laneId: string, taskId: string) => window.dispatchEvent(new CustomEvent(TASK_EVENT, { detail: { laneId, taskId } }));
@@ -46,7 +44,7 @@ const resetsLine = (lim?: Limits) => {
   const w = ahead(lim?.seven_day);
   return [f && `5h ${resetsPhrase(f)}`, w && `week ${resetsPhrase(w)}`].filter(Boolean).join(' · ');
 };
-/** The facts block's limits, short enough for 240px: '5h 2h · wk Thu' (resetsLine() is the title). */
+/** The Accounts row's limits, short enough for 240px: '5h 2h · wk Thu' (resetsLine() is the title). */
 const resetsShort = (lim?: Limits) => {
   const ahead = (w?: Limits[string]) => (w?.resetsAt && w.resetsAt * 1000 > Date.now() ? w.resetsAt : 0);
   const when = (sec: number) => (sec * 1000 - Date.now() >= 86_400_000 ? new Date(sec * 1000).toLocaleDateString([], { weekday: 'short' }) : leftOf(sec));
@@ -71,8 +69,6 @@ function CopyResume({ cmd, title, className = 'link rs-copy-insp', short, icon }
   );
 }
 
-/** What a followed session says to keys that would act on it (send, interrupt, mode, rewind). */
-export const FOLLOW_NOTE = 'Read-only while it runs in the terminal · Continue here to take it over';
 export const followWhere = (src: 'terminal' | 'app') => (src === 'terminal' ? 'the terminal' : 'another session');
 
 /**
@@ -106,19 +102,6 @@ export function AutoContinue({ at }: { at: number }) {
   return <div className="ac-line dim">Continuing automatically at {when} · Esc to cancel</div>;
 }
 
-/** How the full Details column should open next: at the group a thin-rail tile named ('connectors', 'conversations'). */
-export const detailsNext: { group?: string } = {};
-
-/** Details as the thin rail: the data the full column reads, handed to DetailsRail. Memoised (see Details). */
-export const DetailsThin = React.memo(function DetailsThin({ s, L, onExpand }: { s: WireState; L: LanesWire; onExpand: (section?: string) => void }) {
-  const [conversations, setConversations] = useState(0);
-  useEffect(() => {
-    window.quill.countSessions(s.laneId).then(setConversations, () => setConversations(0));
-  }, [s.laneId, s.cwd, s.busy]);
-  const edited = useMemo(() => splitTouched(s.touched, s.root)[0].length, [s.touched, s.root]);
-  return <DetailsRail s={s} L={L} edited={edited} effort={effectiveEffort(s)} conversations={conversations} onExpand={onExpand} />;
-});
-
 /**
  * A workflow run's compact phase / agent tree, under the Work rows, only while a run is live (or,
  * once it ended, until your next prompt).
@@ -146,26 +129,10 @@ const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max'];
 /** Details row icons: the Details names for the shared set (icons.tsx). */
 const DF_ICON: Record<string, IconName> = {
   model: 'model', effort: 'effort', mode: 'mode', fast: 'fast', thinking: 'thinking', compact: 'compact',
-  clear: 'close', open: 'open', run: 'run', file: 'file', tasks: 'list', plug: 'plug', memory: 'memory',
+  clear: 'close', open: 'open', run: 'run', server: 'server', file: 'file', tasks: 'list', plug: 'plug', memory: 'memory',
   chat: 'chat', clock: 'clock', usage: 'usage', stash: 'stash', warn: 'warn', copy: 'copy', rename: 'rename', check: 'check', branch: 'branch',
 };
 const DfIcon = ({ n, cls = 'df-ic' }: { n: string; cls?: string }) => <Ico n={DF_ICON[n]} className={cls || undefined} />;
-
-/** The ask, as a Details row says it: 'Approve edit to App.tsx'. */
-export function askWords(p: NonNullable<WireState['pending']>): string {
-  const i = p.input ?? {};
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
-  const path = str(i.file_path) || str(i.notebook_path) || str(i.path);
-  const file = path.replace(/\\/g, '/').split('/').pop() ?? '';
-  const one = (t: string) => t.replace(/\s+/g, ' ').trim();
-  if (p.tool === 'ExitPlanMode') return 'Review the plan';
-  if (p.tool === 'AskUserQuestion') return 'Answer the question';
-  if (p.tool === 'Write') return file ? `Approve write to ${file}` : 'Approve a write';
-  if (/^(Edit|MultiEdit|NotebookEdit)$/.test(p.tool)) return file ? `Approve edit to ${file}` : 'Approve an edit';
-  if (/^(Bash|PowerShell)$/.test(p.tool) && str(i.command)) return `Approve: ${one(str(i.command))}`;
-  if (p.tool === 'WebFetch' && str(i.url)) return `Approve fetch ${one(str(i.url))}`;
-  return `Approve ${toolName(p.tool)}`;
-}
 
 /** One Details row: a command with its current value or key hint. Sub-rows (parent) list under an open group. */
 type DfRow = {
@@ -176,12 +143,13 @@ type DfRow = {
   value?: React.ReactNode;
   /** A key cap or slash command ('Shift Tab', '/compact'). */
   hint?: string;
-  run?: () => void;
+  /** By mouse with its event; from the list's keys without. */
+  run?: (e?: React.MouseEvent) => void;
   /** Left / Right on the row (effort). */
   step?: (d: number) => void;
   disabled?: boolean;
   title?: string;
-  tone?: 'need' | 'warn';
+  tone?: 'need' | 'warn' | 'bad';
   parent?: string;
   /** This group is open (its sub-rows show). */
   open?: boolean;
@@ -194,184 +162,28 @@ type DfRow = {
   extra?: DfExtra | DfExtra[];
 };
 type DfExtra = { label: string; title: string; onClick: () => void; tone?: 'bad' };
-const DF_CHANGED_CAP = 8;
 const SCRIPTS_CAP = 8;
-/**
- * Claude's task list (TaskCreate / TaskUpdate, else TodoWrite), owned by Details since 2026-11-24: a progress
- * ladder and n/m, then a lamp per task (done green, in progress teal and bright, next unlit). Ctrl+T opens it.
- */
 type LampTone = 'working' | 'waiting' | 'done' | 'error' | 'warn' | 'off';
-/** A unit's head: its lamp and name, a rule, then its readout. The whole bar folds the unit to this one line and back. */
+/** A unit's head: its name, and while folded its state and readout (open, the rows say them). The whole bar folds and unfolds it. */
 function UnitHead({ id, folded, lamp = 'off', read }: { id: DetailsUnit; folded: boolean; lamp?: LampTone; read?: React.ReactNode }) {
   const name = UNIT_NAME[id];
   return (
     <button className="df-lbl" aria-expanded={!folded} title={folded ? `Open ${name}` : `Fold ${name} to one line`} onClick={() => toggleDetailsFold(id)}>
-      <span className={`hf-lamp ${lamp}`} aria-hidden="true" />
       <span className="hf-label">{name}</span>
+      {folded && lamp !== 'off' && <span className={`hf-lamp ${lamp}`} aria-hidden="true" />}
       <span className="hf-rule" />
-      {read !== undefined && read !== '' && <span className="df-lbl-v">{read}</span>}
-      <Ico n={folded ? 'chevron-right' : 'chevron-down'} size={10} />
+      {folded && read !== undefined && read !== '' && <span className="df-lbl-v" title={typeof read === 'string' ? read : undefined}>{read}</span>}
+      <Ico n={folded ? 'chevron-right' : 'chevron-down'} size={11} />
     </button>
   );
 }
-/** Per session: the finished list you dismissed (its ids and states); it shows again when Claude changes the list. */
-const tasksDismissed = new Map<string, string>();
-const tasksKey = (tasks: TaskItem[]) => tasks.map((t) => `${t.id}:${t.status}`).join('|');
-
-function DfTasks({ laneId, tasks, folded }: { laneId: string; tasks: TaskItem[]; folded: boolean }) {
-  const [, redraw] = useState(0);
-  const done = tasks.filter((t) => t.status === 'completed').length;
-  const key = tasksKey(tasks);
-  // All done: the list stays for review until you dismiss it; a new or changed task brings it back.
-  if (tasksDismissed.get(laneId) === key) return null;
-  const order = (t: TaskItem) => (t.status === 'in_progress' ? 0 : t.status === 'pending' ? 1 : 2);
-  // Open work first (in progress, then next), finished last; each group keeps Claude's order.
-  const rows = [...tasks].sort((a, b) => order(a) - order(b));
-  return (
-    <section className={`df-sec df-tasks${folded ? ' df-folded' : ''}`} aria-label="Tasks" data-unit="tasks">
-      <UnitHead id="tasks" folded={folded} lamp={done === tasks.length ? 'done' : 'working'} read={`${done}/${tasks.length}`} />
-      {done === tasks.length && (
-        <button className="df-tasks-x" aria-label="Dismiss the finished task list" title="Done: dismiss (it comes back when Claude makes new tasks)" onClick={() => (tasksDismissed.set(laneId, key), redraw((n) => n + 1))}>
-          <Ico n="close" size={10} />
-        </button>
-      )}
-      <div className="df-tasks-list">
-        {rows.map((t) => (
-          <div key={t.id} className={`df-task-row ${t.status}`} title={t.subject}>
-            <span className={`df-task-lamp ${t.status}`} aria-hidden="true" />
-            <span className="df-task-text">{t.status === 'in_progress' ? (t.activeForm ?? t.subject) : t.subject}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/** A tool call is running in this session's latest tool rows. */
-function toolRunning(entries: readonly { kind: string; calls?: { status?: string }[] }[]): boolean {
-  for (let i = entries.length - 1; i >= Math.max(0, entries.length - 30); i--) {
-    const e = entries[i];
-    if (e?.kind === 'user') return false;
-    if (e?.kind === 'tools' && e.calls?.some((c) => c.status === 'running')) return true;
-  }
-  return false;
-}
-
-/** How far through its window a limit is (0-100), from its reset time: the even-pace mark on the meter. */
-function paceOf(resetsAt: number | undefined, windowSec: number): number | undefined {
-  if (!resetsAt) return undefined;
-  const left = resetsAt - Date.now() / 1000;
-  if (left <= 0 || left > windowSec) return undefined;
-  return Math.round((1 - left / windowSec) * 100);
-}
-
-const openUsage = () => window.dispatchEvent(new Event(OPEN_USAGE));
-
 /**
- * One of the display's meters: 30 segments lit by zone (Studio colours z0-z2), amber past 75% and coral past 90%
- * like the Ladder, an optional pace mark (a lit cap where an even burn would be by now), the value on the right.
- */
-function SegMeter({ label, pct, pace, right, title, onClick }: { label: string; pct?: number; pace?: number; right: React.ReactNode; title: string; onClick?: () => void }) {
-  const n = 30;
-  const p = Math.max(0, Math.min(100, pct ?? 0));
-  const lit = Math.round((p / 100) * n);
-  const mark = pace === undefined ? -1 : Math.min(n - 1, Math.round((pace / 100) * n));
-  const tone = pct === undefined ? '' : p >= 90 ? ' hot' : p >= 75 ? ' warm' : '';
-  const segs: React.ReactNode[] = [];
-  for (let i = 0; i < n; i++) segs.push(<i key={i} className={`${i < lit ? 'on ' : ''}z${Math.min(2, Math.floor((i * 3) / n))}${i === mark ? ' pace' : ''}`} />);
-  const body = (
-    <>
-      <span className="sd-k">{label}</span>
-      <span className={`sd-segs${tone}`} aria-hidden="true">{segs}</span>
-      <span className="sd-r">{right}</span>
-    </>
-  );
-  return onClick ? <button className="sd-meter" title={title} onClick={onClick}>{body}</button> : <div className="sd-meter" title={title}>{body}</div>;
-}
-
-/**
- * Studio's Details display (design R4c, 2026-11-25): one display window in place of the meters and counts. VFD
- * readouts for context, tokens and changed; annunciators (STREAM, THINK, TOOL, AGENTS, RETRY, SRV, CHK) lit for what
- * is happening now; LED meters for context and the plan's 5-hour and weekly windows (with an even-pace mark and when
- * each resets) on a printed 0-100 scale, then task progress (left out when slim); Compact and Clear along the foot.
- */
-function StudioDisplay(p: {
-  ctxPct?: number; ctxNote: string; tokens: string; turn: string; changed: number; adds: number; dels: number; lim?: Limits;
-  stream: boolean; think: boolean; tool: boolean; agents: number; retry: boolean; tasksDone: number; tasksAll: number; onContext: (el: HTMLElement) => void;
-  slim: boolean; servers: number; check?: 'ok' | 'bad' | 'running'; checkNote: string; onChanged?: () => void; keys: DfRow[];
-}) {
-  const five = p.lim?.five_hour;
-  const week = p.lim?.seven_day;
-  const when = (sec?: number) => (!sec ? '' : sec * 1000 - Date.now() >= 86_400_000 ? new Date(sec * 1000).toLocaleDateString([], { weekday: 'short' }) : leftOf(sec));
-  const total = p.adds + p.dels;
-  return (
-    <div className="sd">
-      <div className="sd-reads">
-        <button className="sd-read" title="What fills the context" onClick={(e) => p.onContext(e.currentTarget)} disabled={p.ctxPct === undefined}>
-          <span className="sd-k">context</span>
-          {p.ctxPct === undefined ? <span className="sd-dash">-</span> : <Vfd text={`${p.ctxPct}%`} />}
-          <span className="sd-sub">{p.ctxNote}</span>
-        </button>
-        <div className="sd-read" title="Output tokens Claude has written in this session">
-          <span className="sd-k">tokens</span>
-          <Vfd text={p.tokens} />
-          <span className="sd-sub">{p.turn}</span>
-        </div>
-        <button className="sd-read" title={p.onChanged ? "Files changed in this session\nOpen the Changes tab" : 'Files changed in this session'} onClick={p.onChanged} disabled={!p.onChanged}>
-          <span className="sd-k">changed</span>
-          <Vfd text={String(p.changed)} />
-          <span className="sd-sub">{total > 0 ? <><span className="df-add">+{p.adds}</span> <span className="df-del">-{p.dels}</span></> : 'none'}</span>
-        </button>
-      </div>
-      <div className="sd-ann" aria-label="Now">
-        <span className={p.stream ? 'on' : undefined}>stream</span>
-        <span className={p.think ? 'on' : undefined}>think</span>
-        <span className={p.tool ? 'on' : undefined}>tool</span>
-        <span className={p.agents > 0 ? 'on v' : undefined}>{p.agents > 0 ? `${p.agents} ${p.agents === 1 ? 'agent' : 'agents'}` : 'agents'}</span>
-        <span className={p.retry ? 'on err' : undefined}>retry</span>
-        <span className={p.servers ? 'on' : undefined} title={p.servers ? `${p.servers} dev ${p.servers === 1 ? 'server' : 'servers'} running` : 'No dev server running'}>srv</span>
-        <span className={p.check && { ok: 'on ok', bad: 'on err', running: 'on v' }[p.check]} title={p.checkNote}>chk</span>
-      </div>
-      {!p.slim && <div className="sd-meters">
-        <SegMeter label="ctx" pct={p.ctxPct} right={p.ctxPct === undefined ? '-' : `${p.ctxPct}%`} title="Context used" />
-        {five && <SegMeter label="5h" onClick={openUsage} pct={five.pct} pace={paceOf(five.resetsAt, 5 * 3600)} right={when(five.resetsAt) || `${Math.round(five.pct)}%`} title={`5-hour window: ${Math.round(five.pct)}% used${five.resetsAt ? `, resets ${resetsPhrase(five.resetsAt)}` : ''}. The lit cap is where an even pace would be by now.\nOpen Usage`} />}
-        {week && <SegMeter label="wk" onClick={openUsage} pct={week.pct} pace={paceOf(week.resetsAt, 7 * 86400)} right={when(week.resetsAt) || `${Math.round(week.pct)}%`} title={`Weekly window: ${Math.round(week.pct)}% used${week.resetsAt ? `, resets ${resetsPhrase(week.resetsAt)}` : ''}. The lit cap is where an even pace would be by now.\nOpen Usage`} />}
-        <div className="sd-scale" aria-hidden="true"><span /><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span><span /></div>
-        {p.tasksAll > 0 && (
-          <div className="sd-meter" title={`${p.tasksDone} of ${p.tasksAll} tasks done`}>
-            <span className="sd-k">tasks</span>
-            <span className="sd-track" aria-hidden="true">{Array.from({ length: p.tasksAll }, (_, i) => <i key={i} className={i < p.tasksDone ? 'd' : undefined} />)}</span>
-            <span className="sd-r">{p.tasksDone}/{p.tasksAll}</span>
-          </div>
-        )}
-      </div>}
-      <div className="sd-foot">
-        {p.keys.map((r) => (
-          <button key={r.id} title={r.title} disabled={r.disabled} onClick={r.run}>{r.label}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** A running agent's or shell's time in its Details row, ticking on its own (the column does not re-render each second). */
-function RunTime({ from }: { from: number }) {
-  useTick(true);
-  return <>{fmtDuration(Date.now() - from).replace(/ /g, '')}</>;
-}
-
-/**
- * Details (Ctrl I): the home for what the CLI makes you run a command to see or change. Header (name, branch, folder,
- * Rack, Copy resume, Rename), the display (StudioDisplay), then the rack: what waits on you, always first, and the
- * units in your order (core/viewprefs.ts, DetailsMenu): Tasks, Git (branch and sync, the working tree, the worktree,
- * last commits), Work (servers, agents, shells, changed files), Scripts (the check, what the project can run), Limits
- * (every account), Notes (the session's, the project's), Files, Outline (your prompts), Coordinating (workers), Session
- * (switches, model, effort, mode), Quick actions, Project (connectors, GitHub, memory, conversations). Each unit's head
- * folds it to one line; a unit with nothing to show hides. Up / Down move
- * between rows, Enter runs; a followed session is read-only.
+ * Details (Ctrl I): the home for what the CLI makes you run a command to see or change. The Now block, then the units in
+ * your order (core/viewprefs.ts, DetailsMenu), each with what the block does not already say; one with nothing to show
+ * hides. Up / Down move between rows, Enter runs; a followed session is read-only.
  *
- * Memoised: App passes the focused session's state without its transcript (Details reads entries only for the TOOL
- * lamp), a slim L (this session's summary, limits, accounts, its project) and stable callbacks.
+ * Memoised: App passes the focused session's state without its transcript, a slim L (this session's summary, limits,
+ * accounts, its project) and stable callbacks.
  */
 export const Details = React.memo(function Details({ s, L, onAccounts, onCollapse, onBeside, onSplit, onOpenFile, onMentionFile }: {
   /** The Files unit, as the rail's tree: open beside the chat, or put the path in the prompt. */
@@ -383,7 +195,8 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   onBeside: (id: string) => void;
   s: WireState;
   L: LanesWire;
-  onCollapse: () => void;
+  /** Left out while Details is compact: there is no collapsed form to go to. */
+  onCollapse?: () => void;
   onAccounts: () => void;
 }) {
   const rack = useDetailsRack();
@@ -391,11 +204,9 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [allSessions, setAllSessions] = useState(false);
   const [memory, setMemory] = useState<{ path: string; label: string }[]>([]);
-  const [copied, setCopied] = useState<number>();
   /** The server row opened in place (its log and keys show under it). */
-  const [srvOpen, setSrvOpen] = useState<string>();
-  // Studio (theme id night) draws the big numbers as VFD digits.
-  const [open, setOpen] = useState<string | undefined>(() => detailsNext.group);
+  const [srvOpen, setSrvOpen] = useState(SHOT_OPEN ? 'demo-atlas-api' : undefined);
+  const [open, setOpen] = useState<string | undefined>();
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     window.quill.listSessions().then(setSessions, () => setSessions([]));
@@ -403,20 +214,46 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   useEffect(() => {
     window.quill.sessionInfo(s.laneId).then((i) => setMemory(i?.memory ?? []), () => setMemory([]));
   }, [s.laneId, s.cwd]);
+  /** A Now section, a unit or a row to go to. Kept until it is drawn, as a failed check is known only after the column
+   *  mounts; another reveal, a collapse or another session drops it. */
+  const wanted = useRef<{ group: string; focus?: boolean; laneId: string }>(undefined);
+  const laneNow = useRef(s.laneId);
+  laneNow.current = s.laneId;
+  const [, retry] = useReducer((n: number) => n + 1, 0);
+  const reveal = (group: string, focus?: boolean) => {
+    wanted.current = { group, focus, laneId: laneNow.current };
+    retry();
+  };
   useEffect(() => {
-    if (copied === undefined) return;
-    const t = setTimeout(() => setCopied(undefined), 1400);
-    return () => clearTimeout(t);
-  }, [copied]);
-  // A thin-rail tile opens the column at its group.
-  useEffect(() => {
-    const group = detailsNext.group;
-    detailsNext.group = undefined;
-    // Its unit may be folded (Project is by default).
-    const unit = group && (DETAILS_UNITS.find((u) => u === group) ?? rows.find((r) => r.id === group)?.sec);
-    if (unit && unit !== 'wait' && rack.folds.includes(unit)) toggleDetailsFold(unit);
-    if (group) requestAnimationFrame(() => list.current?.querySelector(`[data-drow="${group}"], [data-unit="${group}"]`)?.scrollIntoView({ block: 'nearest' }));
+    const go = () => {
+      const { group, focus } = detailsNext;
+      if (!group) return;
+      detailsNext.group = undefined;
+      detailsNext.focus = false;
+      reveal(group, focus);
+    };
+    go();
+    window.addEventListener(REVEAL_EVENT, go);
+    return () => window.removeEventListener(REVEAL_EVENT, go);
   }, []);
+  useEffect(() => {
+    const w = wanted.current;
+    if (!w) return;
+    if (w.laneId !== s.laneId) return void (wanted.current = undefined);
+    const unit = DETAILS_UNITS.find((u) => u === w.group) ?? rows.find((r) => r.id === w.group)?.sec;
+    // Unfolding draws again, and this runs again.
+    if (unit && unit !== 'wait' && rack.folds.includes(unit)) return toggleDetailsFold(unit);
+    const el = list.current?.querySelector<HTMLElement>(`[data-now="${w.group}"], [data-drow="${w.group}"], [data-unit="${w.group}"]`);
+    if (!el) return;
+    wanted.current = undefined;
+    el.scrollIntoView({ block: 'nearest' });
+    el.classList.remove('now-lit');
+    void el.offsetWidth;
+    el.classList.add('now-lit');
+    // The keyboard may have moved on while this waited.
+    const held = document.activeElement;
+    if (w.focus && (!held || held === document.body || held.closest('.df-tab'))) (el.matches('button:not(:disabled)') ? el : el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
+  });
   // Another session: its own lists start closed.
   const shownLane = useRef(s.laneId);
   useEffect(() => {
@@ -428,25 +265,14 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
 
   const me = L.lanes.find((l) => l.id === s.laneId);
   const name = me?.name || 'This session';
-  const [edited, outside] = useMemo(() => splitTouched(s.touched, s.root), [s.touched, s.root]);
-  const [stats, setStats] = useState<Record<string, ChangeStat>>({});
-  useEffect(() => {
-    if (!edited.length) return setStats({});
-    let on = true;
-    window.quill.changeStats(s.laneId, edited).then((x) => on && setStats(x ?? {}), () => {});
-    return () => void (on = false);
-  }, [s.laneId, edited.join('|'), s.busy]);
-  const adds = edited.reduce((n, p) => n + (stats[p]?.add ?? 0), 0);
-  const dels = edited.reduce((n, p) => n + (stats[p]?.del ?? 0), 0);
-  const agents = s.agents.filter((a) => a.status === 'running');
+  const data = useNow(s, me);
+  const { edited } = data;
   const viewingAgent = useViewingAgent(s.laneId);
   const talkAgent = viewingAgent ? s.agents.find((x) => x.id === viewingAgent) : undefined;
   const shells = s.tasks.filter((t) => t.status === 'running');
-  const tasks = taskItems(s.taskList, s.todos);
-  const ports = [...(me?.ports ?? [])].sort((a, b) => a.port - b.port);
   const follow = !!s.follow;
   const idle = !s.busy && !follow;
-  const { check, last, checking, state: checkState, note: checkNote, run: runCheck } = useLaneCheck(s, me);
+  const { check, last, checking, note: checkNote, run: runCheck } = useLaneCheck(s, me);
   const project = L.userProjects?.find((p) => p.id === me?.projectId);
   const toggle = (id: string) => setOpen((v) => (v === id ? undefined : id));
   const shows = (u: DetailsUnit) => !rack.hidden.includes(u);
@@ -475,12 +301,13 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     setEffortTo(effortSteps[Math.min(effortSteps.length - 1, Math.max(0, i + d))]);
   };
   const noEffort = !!curModel && !curModel.effort && !s.effortLevels;
-  const ctxPct = s.ctxTokens > 0 ? Math.round((s.ctxTokens / s.ctxMax) * 100) : 0;
   const lim = L.limitsByAccount[s.accountId];
+  const compact = compactRule({ following: follow, busy: s.busy, used: s.ctxTokens });
+  const compactGuard = useAnswerGuard(s.laneId, !compact.off);
   const multi = L.accounts.length > 1;
   const runs = detailsRuns(s.workflows, follow, s.startedAt);
   const busyNote = 'Wait for the turn to finish';
-  const folder = s.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || s.cwd;
+  const folder = blank ? 'No project' : s.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || s.cwd;
 
   const rows: DfRow[] = [];
   // Waiting on you: the ask (a click puts focus on its box) and hidden characters to look at.
@@ -493,7 +320,6 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
       tone: 'need',
       label: <>{words}{p.agent && <span className="dim"> · {agentLabel(p.agent)}</span>}</>,
       value: s.waiting > 0 ? `+${s.waiting}` : undefined,
-      hint: 'Enter',
       title: follow ? FOLLOW_NOTE : `${p.summary || words}\nGo to the question`,
       disabled: follow,
       run: () => {
@@ -515,6 +341,37 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
       run: () => window.quill.openTrustFile(s.laneId, t.file),
     });
   }
+
+  // A crash is said here only; a failed check in its own unit too.
+  for (const x of data.now.crashed) {
+    const on = srvOpen === x.id;
+    rows.push({
+      id: `down:${x.id}`,
+      sec: 'wait',
+      icon: 'server',
+      tone: 'bad',
+      label: `${x.name} crashed`,
+      value: `exit ${me?.crashed?.find((c) => c.server === x.id)?.code}`,
+      title: `${x.name} on :${x.port}\n${on ? 'Hide' : 'Show'} its output, Restart, Dismiss`,
+      open: on,
+      run: () => setSrvOpen(on ? undefined : x.id),
+    });
+    if (on)
+      rows.push({ id: `srv:${x.id}`, sec: 'wait', label: '', block: <div className="srv-open in-df now-in"><ServerLog id={x.id} live={false} /><ServerKeys laneId={s.laneId} id={x.id} url={`http://localhost:${x.port}`} exited /></div> });
+  }
+  const checkSec = shows('scripts') ? 'scripts' : 'work';
+  if (check.cmd && last && !last.ok && !checking)
+    rows.push({
+      id: 'check-failed',
+      sec: 'wait',
+      icon: 'warn',
+      tone: 'bad',
+      label: 'Check failed',
+      value: ago(last.at),
+      title: checkNote,
+      run: shows(checkSec) ? () => reveal('check') : runCheck,
+      extra: { label: 'Run', title: `Run ${check.cmd} again`, onClick: runCheck },
+    });
 
   // Session: each control's current value; activating it changes it here.
   // On the default choice, say the model it is (Opus 5.5), not the picker's 'Default (recommended)'.
@@ -646,7 +503,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     run: () => window.quill.setVerify(s.laneId, !me?.verify),
   });
 
-  // The two commands that change the context: keys on the display's foot, or rows under Session while it is off.
+  // The two commands that change the context: keys under Usage, or rows under Session while that is off.
   const contextKeys: DfRow[] = [];
   contextKeys.push({
     id: 'compact',
@@ -654,9 +511,9 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     icon: 'compact',
     label: 'Compact',
     hint: '/compact',
-    title: follow ? FOLLOW_NOTE : idle ? '/compact: summarise the conversation to free context' : busyNote,
-    disabled: !idle || !s.ctxTokens,
-    run: () => window.quill.send(s.laneId, '/compact'),
+    title: compact.title,
+    disabled: compact.off,
+    run: (e) => (e ? compactGuard.may(e) : compactGuard.ready()) && compactSession(s.laneId),
   });
   contextKeys.push({
     id: 'clear',
@@ -671,50 +528,17 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
 
   if (rack.display === 'off') rows.push(...contextKeys);
 
-  // Work: servers, running agents and shells, changed files, the worktree, the check.
-  for (const p of ports) {
-    const url = `http://localhost:${p.port}`;
-    if (p.server) {
-      // A server the app runs (dev_server): the row opens in place with its output and keys.
-      const id = p.server;
-      const on = srvOpen === id;
-      rows.push({
-        id: `port:${p.port}`,
-        sec: 'work',
-        icon: 'open',
-        label: p.name,
-        mono: true,
-        value: `:${p.port} ${on ? '⌄' : '›'}`,
-        title: `${url}\nShow its output, Restart, Stop`,
-        open: on,
-        run: () => setSrvOpen(on ? undefined : id),
-        extra: { label: 'Open', title: `Open ${url} in the browser`, onClick: () => window.open(url) },
-      });
-      if (on)
-        rows.push({ id: `srv:${id}`, sec: 'work', label: '', block: <div className="srv-open in-df"><ServerLog id={id} live /><ServerKeys laneId={s.laneId} id={id} url={url} exited={false} /></div> });
-      continue;
-    }
-    rows.push({
-      id: `port:${p.port}`,
-      sec: 'work',
-      icon: 'open',
-      label: `Open :${p.port}`,
-      value: p.name || 'dev server',
-      title: `Open ${url} in the browser`,
-      run: () => window.open(url),
-      extra: { label: copied === p.port ? 'Copied' : 'Copy', title: `Copy ${url}`, onClick: () => navigator.clipboard.writeText(url).then(() => setCopied(p.port), () => {}) },
-    });
-  }
-  // App servers that exited: the row says so and opens on their last output, Restart and Dismiss.
+  // Work: what the Now block leaves out. A server that ended without crashing keeps its output, Restart and Dismiss here.
   for (const c of me?.crashed ?? []) {
+    if (data.now.crashed.some((x) => x.id === c.server)) continue;
     const on = srvOpen === c.server;
     rows.push({
-      id: `crashed:${c.server}`,
+      id: `ended:${c.server}`,
       sec: 'work',
-      icon: 'warn',
+      icon: 'server',
       label: c.name,
       mono: true,
-      value: <span className="df-del">exited {c.code ?? '?'} {on ? '⌄' : '›'}</span>,
+      value: <>ended {on ? '⌄' : '›'}</>,
       title: `${c.name} exited with code ${c.code ?? '?'}\nShow its output, Restart`,
       open: on,
       run: () => setSrvOpen(on ? undefined : c.server),
@@ -722,17 +546,6 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     if (on)
       rows.push({ id: `srv:${c.server}`, sec: 'work', label: '', block: <div className="srv-open in-df"><ServerLog id={c.server} live={false} /><ServerKeys laneId={s.laneId} id={c.server} url={`http://localhost:${c.port}`} exited /></div> });
   }
-  for (const a of agents)
-    rows.push({
-      id: `agent:${a.id}`,
-      sec: 'work',
-      icon: 'run',
-      label: <>{agentLabel(a.name)} <span className="dim">{a.summary ?? a.lastTool ?? a.description}</span></>,
-      value: <RunTime from={a.startedAt} />,
-      title: `${a.name}: ${a.description}\nOpen it`,
-      run: () => openAgentIn(s.laneId, a.id),
-      extra: !follow && a.background ? { label: 'Stop', title: 'Stop this agent', tone: 'bad', onClick: () => void window.quill.stopTask(s.laneId, a.id) } : undefined,
-    });
   for (const t of shells)
     rows.push({
       id: `shell:${t.id}`,
@@ -744,39 +557,6 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
       title: `${t.command ?? t.description}\nOpen its output`,
       run: () => openTaskIn(s.laneId, t.id),
       extra: !follow ? { label: 'Stop', title: 'Stop this command', tone: 'bad', onClick: () => void window.quill.stopTask(s.laneId, t.id) } : undefined,
-    });
-  const showFiles = open === 'changed' ? edited : edited.slice(0, DF_CHANGED_CAP);
-  for (const p of showFiles) {
-    const st = stats[p];
-    const slash = p.lastIndexOf('/');
-    rows.push({
-      id: `file:${p}`,
-      sec: 'work',
-      icon: 'file',
-      mono: true,
-      label: <>{p.slice(slash + 1)}{st?.status === 'new' && <span className="dim"> new</span>}</>,
-      value: st && !st.binary ? <><span className="df-add">+{st.add}</span> <span className="df-del">-{st.del}</span></> : st?.binary ? 'bin' : undefined,
-      title: `${p}\nOpen the diff`,
-      run: () => openChangeIn(s.laneId, p),
-    });
-  }
-  if (edited.length > DF_CHANGED_CAP)
-    rows.push({
-      id: 'files-more',
-      sec: 'work',
-      label: <span className="dim">{open === 'changed' ? 'Show fewer' : `Show all ${edited.length} changed files`}</span>,
-      run: () => toggle('changed'),
-    });
-  // Files outside the folder: one row; the Changes tab lists them readably, grouped, with what changed (design W4).
-  if (outside.length)
-    rows.push({
-      id: 'outside',
-      sec: 'work',
-      icon: 'file',
-      label: `${outside.length} ${outside.length === 1 ? 'file' : 'files'} outside the project`,
-      value: 'All changes ›',
-      title: outside.map((p) => tilde(p, s.home)).join('\n'),
-      run: () => openChangeIn(s.laneId, `outside:${outside[0]}`),
     });
   // Review with another agent what is not committed; a worktree with commits reviews its whole branch below instead.
   const wt = s.worktree;
@@ -798,7 +578,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   if (check.cmd)
     rows.push({
       id: 'check',
-      sec: shows('scripts') ? 'scripts' : 'work',
+      sec: checkSec,
       icon: 'check',
       label: 'Check',
       value: checking ? <span className="df-on">running</span> : last ? <span className={last.ok ? 'df-pass' : 'df-fail'}>{last.ok ? `PASS ${(last.ms / 1000).toFixed(1)}s` : 'FAIL'}</span> : <span className="dim">never run</span>,
@@ -825,14 +605,12 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   const g = git.info;
   const gitSec = shows('git') ? 'git' : 'work';
   if (g) {
-    const sync = !g.upstream ? <span className="dim">local</span> : g.ahead || g.behind ? <>{g.ahead > 0 && <span className="dg-up">{'\u2191'}{g.ahead}</span>}{g.ahead > 0 && g.behind > 0 && ' '}{g.behind > 0 && <span className="df-warn-t">{'\u2193'}{g.behind}</span>}</> : 'in sync';
     rows.push({
       id: 'git-branch',
       sec: 'git',
       icon: 'branch',
-      mono: true,
-      label: g.branch ?? 'detached',
-      value: sync,
+      // The branch itself is in the head.
+      label: !g.upstream ? 'Local branch' : g.ahead || g.behind ? <>{g.ahead > 0 && `${g.ahead} to push`}{g.ahead > 0 && g.behind > 0 && ' \u00b7 '}{g.behind > 0 && <span className="df-warn-t">{g.behind} to pull</span>}</> : 'In sync',
       title: `${g.branch ?? 'No branch checked out'}\n${g.upstream ? `Follows ${g.upstream}: ${g.ahead} to push, ${g.behind} to pull` : 'A local branch: it follows no remote one'}`,
       extra: [
         { label: git.op === 'fetch' ? 'Fetching' : 'Fetch', title: 'git fetch: see what is new on the remote', onClick: () => git.act('fetch') },
@@ -1035,7 +813,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
       sec: 'project',
       icon: 'usage',
       label: 'Accounts',
-      value: resetsShort(lim) || undefined,
+      value: rack.display === 'full' ? undefined : resetsShort(lim) || undefined,
       title: `${resetsLine(lim) || 'Plan limits'}\nOpen Accounts`,
       run: onAccounts,
     });
@@ -1050,10 +828,10 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   // An open group shows its sub-rows. Session leads with its switches and what will wake it, then the model.
   const rank = (r: DfRow) => (r.sec !== 'session' ? 0 : r.id.startsWith('cron-') ? 3 : ['verify', 'thinking', 'fast'].includes(r.id) ? ['verify', 'thinking', 'fast'].indexOf(r.id) : 4);
   const shown = rows.filter((r) => !r.parent || r.parent === open).sort((a, b) => rank(a) - rank(b));
-  /** Every signed-in account, this session's first; one alone is on the display already. */
+  /** Usage has this session's account while it is on Full. */
   const allAccounts = limitAccounts(L);
-  const accounts = allAccounts.length > 1 || rack.display !== 'full' ? [...allAccounts.filter((a) => a.id === s.accountId), ...allAccounts.filter((a) => a.id !== s.accountId)] : [];
-  const five = lim?.five_hour && !(lim.five_hour.resetsAt && lim.five_hour.resetsAt * 1000 <= Date.now()) ? Math.round(lim.five_hour.pct) : undefined;
+  const others = allAccounts.filter((a) => a.id !== s.accountId);
+  const accounts = rack.display === 'full' ? others : [...allAccounts.filter((a) => a.id === s.accountId), ...others];
   /** The parts of a unit that are not rows. Files and Outline are only made while open. */
   const own: Partial<Record<DetailsUnit, React.ReactNode>> = {
     coord: me && !follow && (!blank || mates.length > 0 || !!me.teamNote) && <TeamUnit key={s.laneId} me={me} onBeside={onBeside} />,
@@ -1063,31 +841,60 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     files: !blank && (isOpen('files') ? <FilesUnit laneId={s.laneId} root={s.root} touched={s.touched} busy={!!s.busy} onOpen={onOpenFile} onMention={onMentionFile} /> : <i />),
     outline: turns.length > 1 && (isOpen('outline') ? <OutlineUnit laneId={s.laneId} turns={turns} /> : <i />),
   };
+  const live = shells.length + runs.filter((r) => r.status === 'running').length;
   /** Each unit's lamp (state only) and its readout on the head. */
   const heads: Partial<Record<DetailsUnit, { lamp?: LampTone; read?: React.ReactNode }>> = {
-    git: { lamp: g && (g.changed + g.untracked > 0 || g.behind > 0) ? 'warn' : 'off', read: syncText(g) || (g && g.changed + g.untracked > 0 ? g.changed + g.untracked : undefined) },
-    work: { lamp: me?.crashed?.length ? 'error' : agents.length || shells.length || runs.some((r) => r.status === 'running') ? 'working' : edited.length && s.dirty ? 'warn' : ports.length ? 'done' : 'off', read: edited.length + outside.length || undefined },
-    scripts: { lamp: checking ? 'working' : last ? (last.ok ? 'done' : 'error') : 'off', read: runnable.length || undefined },
-    limits: { lamp: five === undefined ? 'off' : five >= 90 ? 'waiting' : five >= 75 ? 'warn' : 'off', read: five === undefined ? undefined : `5h ${five}%` },
-    files: { read: edited.length || undefined },
+    git: { read: g && ([g.ahead > 0 && `${g.ahead} to push`, g.behind > 0 && `${g.behind} to pull`, g.changed > 0 ? `${g.changed} modified` : g.untracked > 0 && `${g.untracked} untracked`].filter(Boolean).join(' \u00b7 ') || 'Clean') },
+    work: { lamp: live ? 'working' : 'off', read: live ? `${live} running` : undefined },
+    scripts: { lamp: checking ? 'working' : last && !last.ok ? 'error' : 'off', read: runnable.length || undefined },
     outline: { read: turns.length || undefined },
     coord: { lamp: mates.some((w) => w.status === 'waiting') ? 'waiting' : mates.some((w) => w.status === 'working') ? 'working' : 'off', read: mates.length || undefined },
     session: { lamp: me?.crons?.length ? 'warn' : 'off' },
   };
   const [ghAt, setGhAt] = useState<{ x: number; y: number } | null>(null);
   /** Up / Down between the row buttons themselves (Tab works too); Left / Right step effort. */
-  const rowKey = (e: React.KeyboardEvent<HTMLButtonElement>, r: DfRow) => {
+  const rowKey = (e: React.KeyboardEvent<HTMLElement>, r?: DfRow) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      const all = [...(list.current?.querySelectorAll<HTMLButtonElement>('.df-row:not(:disabled)') ?? [])];
-      const i = all.indexOf(e.currentTarget);
+      // A folded unit's rows are there but not drawn, and focus() on one does nothing.
+      const all = [...(list.current?.querySelectorAll<HTMLButtonElement>(':is(.df-row, .now-b):not(:disabled)') ?? [])].filter((x) => x.checkVisibility());
+      const i = all.indexOf(e.target as HTMLButtonElement);
       const next = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
       next?.focus();
       e.preventDefault();
-    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && r.step) {
+    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && r?.step) {
       r.step(e.key === 'ArrowRight' ? 1 : -1);
       e.preventDefault();
     }
   };
+
+  const rowView = (r: DfRow) => r.block ? (
+    <div key={r.id} className="df-line df-block">{r.block}</div>
+  ) : (
+    <div key={r.id} className={`df-line${r.parent ? ' sub' : ''}`}>
+      <button
+        data-drow={r.id}
+        className={`df-row${r.tone ? ` ${r.tone}` : ''}${r.on ? ' on' : ''}${!r.run ? ' static' : ''}`}
+        disabled={r.disabled || !r.run}
+        aria-expanded={r.open !== undefined ? r.open : undefined}
+        aria-current={r.on || undefined}
+        title={r.title}
+        onClick={(e) => r.run?.(e)}
+        onKeyDown={(e) => rowKey(e, r)}
+      >
+        {r.tone === 'need' ? <span className="df-dot hf-lamp waiting" aria-hidden="true" /> : r.icon ? <DfIcon n={r.icon} /> : r.parent ? <span className="df-mark" aria-hidden="true">{r.on ? '✔' : ''}</span> : <span className="df-ic" />}
+        <span className={`df-main${r.mono ? ' mono' : ''}`}>{r.label}</span>
+        {r.value !== undefined && r.value !== '' && <span className="df-v">{r.value}</span>}
+        {r.hint && <span className="df-k">{r.hint}</span>}
+      </button>
+      {(Array.isArray(r.extra) ? r.extra : r.extra ? [r.extra] : []).map((x) => (
+        <button key={x.label} className={`df-x${x.tone ? ` ${x.tone}` : ''}`} title={x.title} onClick={x.onClick}>
+          {x.label}
+        </button>
+      ))}
+    </div>
+  );
+  const waiting = shown.filter((r) => r.sec === 'wait');
+  const where = `${tilde(s.cwd, s.home).replace(/\\/g, '/')}${s.version ? `\nClaude Code ${s.version} (${s.cli === 'installed' ? 'installed' : 'bundled'})` : ''}`;
 
   return (
     <aside
@@ -1100,45 +907,41 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
       }}
     >
       {rackMenu && <DetailsMenu at={rackMenu} onClose={() => setRackMenu(undefined)} onRail={onCollapse} open />}
-      {/* Name on its own full-width line (two lines at most); where it runs and the actions share the line below. */}
+      {onCollapse && <DetailsToggle open onClick={onCollapse} />}
       <header className="df-head">
-        <span className="df-name" title={name}>{name}</span>
+        <span className="df-name" title={name}>
+          {me && (me.swatch || me.color) && <Swatch l={me} />}
+          <span className="now-t">{rowText(name, me?.swatch)}</span>
+        </span>
         <div className="df-sub">
-        <div className="df-who">
-          {s.branch && (
-            <span className="df-where ellipsis" title={s.dirty ? `${s.branch}, with uncommitted changes` : s.branch}>
-              <span className="df-branch">{s.branch}</span>
-              {s.dirty && <span className="df-dirty"> *</span>}
-            </span>
-          )}
-          <span className="df-where ellipsis" title={`${s.cwd}${s.version ? `\nClaude Code ${s.version} (${s.cli === 'installed' ? 'installed' : 'bundled'})` : ''}`}>
-            {tilde(s.cwd, s.home).replace(/\\/g, '/')}
+          <span className="df-where ellipsis" title={s.branch ? `${s.branch}${s.dirty ? ', with uncommitted changes' : ''}\n${where}` : where}>
+            {s.branch ?? folder}{s.dirty && <span className="df-dirty"> *</span>}
           </span>
-        </div>
-        <div className="df-acts">
-        <button
-          className="df-rack"
-          aria-haspopup="menu"
-          title="The rack: presets, the display's size, which units show and their order (also a right-click anywhere in Details)"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            setRackMenu({ x: r.left, y: r.bottom + 4 });
-          }}
-        >
-          Rack
-        </button>
-        {s.sessionId && (
-          <CopyResume
-            className="df-btn"
-            icon
-            cmd={resumeCommand(s.cwd, s.sessionId)}
-            title={`Copy resume command\n${resumeCommand(s.cwd, s.sessionId)}\nPaste in a terminal to carry on there. claude -c won't pick up sessions started here.`}
-          />
-        )}
-        <button className="df-btn" aria-label="Rename" title="Rename this session (F2)" onClick={() => window.dispatchEvent(new CustomEvent(RENAME_EVENT, { detail: s.laneId }))}>
-          <DfIcon n="rename" cls="" />
-        </button>
-        </div>
+          <div className="df-acts">
+            {s.sessionId && (
+              <CopyResume
+                className="df-btn"
+                icon
+                cmd={resumeCommand(s.cwd, s.sessionId)}
+                title={`Copy resume command\n${resumeCommand(s.cwd, s.sessionId)}\nPaste in a terminal to carry on there. claude -c won't pick up sessions started here.`}
+              />
+            )}
+            <button className="df-btn" aria-label="Rename" title="Rename this session (F2)" onClick={() => window.dispatchEvent(new CustomEvent(RENAME_EVENT, { detail: s.laneId }))}>
+              <DfIcon n="rename" cls="" />
+            </button>
+            <button
+              className="df-btn"
+              aria-label="Details menu"
+              aria-haspopup="menu"
+              title="What Details shows and in what order (also a right-click anywhere in it)"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setRackMenu({ x: r.left, y: r.bottom + 4 });
+              }}
+            >
+              <Ico n="menu" />
+            </button>
+          </div>
         </div>
       </header>
       {s.warnings.map((w) => (
@@ -1154,32 +957,6 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
           </RackMenu>
         ) : null;
       })()}
-      {/* This session's own readouts, and the two keys that change its context. */}
-      {rack.display !== 'off' && <StudioDisplay
-          slim={rack.display === 'slim'}
-          servers={ports.length}
-          check={checkState}
-          checkNote={checkNote}
-          keys={contextKeys}
-          onChanged={edited.length + outside.length > 0 ? () => openChangeIn(s.laneId) : undefined}
-          ctxPct={s.ctxTokens > 0 ? ctxPct : undefined}
-          ctxNote={s.ctxTokens > 0 ? `${k(s.ctxTokens)} / ${k(s.ctxMax)}` : 'not started'}
-          tokens={k(s.totalTokens + (s.busy ? s.turnTokens : 0))}
-          turn={s.busy && s.turnTokens > 0 ? `${k(s.turnTokens)} this turn` : 'out'}
-          changed={edited.length + outside.length}
-          adds={adds}
-          dels={dels}
-          lim={lim}
-          stream={s.busy && s.streamDir === 'down' && !s.thinkingAt}
-          think={!!s.thinkingAt}
-          tool={toolRunning(s.entries)}
-          agents={agents.length}
-          retry={!!s.retry}
-          tasksDone={tasks.filter((t) => t.status === 'completed').length}
-          tasksAll={tasks.length}
-          onContext={(el) => openContext(s.laneId, el)}
-        />}
-
       {talkAgent && (
         // Only while this session's pane shows an agent: where the prompt goes, and the way back.
         <div className="df-talk" title={`${talkAgent.name}: ${talkAgent.description}`}>
@@ -1189,57 +966,32 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
         </div>
       )}
 
-      <div className="df-list" ref={list}>
-        {/* Suggestions (design S1): only when something needs you. */}
-        <Suggest s={s} L={L} />
-        {(['wait', ...rack.order.filter((u) => !rack.hidden.includes(u))] as const).map((sec) => {
-          // What waits on you is always first and always open.
-          const folded = sec !== 'wait' && rack.folds.includes(sec);
-          if (sec === 'tasks') return tasks.length > 0 && <DfTasks key={sec} laneId={s.laneId} tasks={tasks} folded={folded} />;
+      <div className="df-list" ref={list} onKeyDown={(e) => (e.target as HTMLElement).matches('.now-b') && rowKey(e)}>
+        <NowBlock
+          s={s}
+          me={me}
+          data={data}
+          needs={waiting.length > 0 ? waiting.map(rowView) : undefined}
+          suggest={<Suggest s={s} L={L} />}
+          server={srvOpen}
+          onServer={setSrvOpen}
+          usage={rack.display === 'off' ? undefined : { lim, slim: rack.display === 'slim', keys: contextKeys }}
+        />
+        {/* CSS hides it when no unit follows. */}
+        <h3 className="now-l df-more">More</h3>
+        {rack.order.filter((u) => !rack.hidden.includes(u) && !IN_NOW.includes(u)).map((sec) => {
+          const folded = rack.folds.includes(sec);
           const mine = shown.filter((r) => r.sec === sec);
           const flow = sec === 'work' && runs.length > 0;
-          const extra = sec === 'wait' ? undefined : own[sec];
+          const extra = own[sec];
           if (!mine.length && !flow && !extra) return null;
           return (
-            <section key={sec} className={`df-sec df-sec-${sec}${folded ? ' df-folded' : ''}`} aria-label={sec === 'wait' ? 'Waiting on you' : UNIT_NAME[sec]} data-unit={sec}>
-              {sec === 'wait' ? (
-                <div className="df-lbl">
-                  <span className={`hf-lamp ${s.pending ? 'waiting' : 'warn'}`} aria-hidden="true" />
-                  <span className="hf-label">Waiting on you</span>
-                  <span className="hf-rule" />
-                </div>
-              ) : (
-                <UnitHead id={sec} folded={folded} {...heads[sec]} />
-              )}
+            <section key={sec} className={`df-sec df-sec-${sec}${folded ? ' df-folded' : ''}`} aria-label={UNIT_NAME[sec]} data-unit={sec}>
+              <UnitHead id={sec} folded={folded} {...heads[sec]} />
               {extra && <div className="df-own">{extra}</div>}
               {/* Design DA: a section's rows sit in one recessed panel. */}
               {mine.length > 0 && (<div className="df-well">
-              {mine.map((r) => r.block ? (
-                <div key={r.id} className="df-line df-block">{r.block}</div>
-              ) : (
-                <div key={r.id} className={`df-line${r.parent ? ' sub' : ''}`}>
-                  <button
-                    data-drow={r.id}
-                    className={`df-row${r.tone ? ` ${r.tone}` : ''}${r.on ? ' on' : ''}${!r.run ? ' static' : ''}`}
-                    disabled={r.disabled || !r.run}
-                    aria-expanded={r.open !== undefined ? r.open : undefined}
-                    aria-current={r.on || undefined}
-                    title={r.title}
-                    onClick={() => r.run?.()}
-                    onKeyDown={(e) => rowKey(e, r)}
-                  >
-                    {r.tone === 'need' ? <span className="df-dot hf-lamp waiting" aria-hidden="true" /> : r.icon ? <DfIcon n={r.icon} /> : r.parent ? <span className="df-mark" aria-hidden="true">{r.on ? '✔' : ''}</span> : <span className="df-ic" />}
-                    <span className={`df-main${r.mono ? ' mono' : ''}`}>{r.label}</span>
-                    {r.value !== undefined && r.value !== '' && <span className="df-v">{r.value}</span>}
-                    {r.hint && <span className="df-k">{r.hint}</span>}
-                  </button>
-                  {(Array.isArray(r.extra) ? r.extra : r.extra ? [r.extra] : []).map((x) => (
-                    <button key={x.label} className={`df-x${x.tone ? ` ${x.tone}` : ''}`} title={x.title} onClick={x.onClick}>
-                      {x.label}
-                    </button>
-                  ))}
-                </div>
-              ))}
+              {mine.map(rowView)}
               </div>)}
               {flow && (
                 <div data-drow="flow">
@@ -1250,15 +1002,6 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
           );
         })}
       </div>
-
-      <footer className="df-foot">
-        {/* Rail rules (docs/systems/sessions-and-panes.md): collapse sits in the foot, at the corner nearest the chat. */}
-        <button className="rail-toggle df-collapse" aria-label="Collapse Details" title="Collapse Details (Ctrl Shift I)" onClick={onCollapse}>
-          <Ico n="panel-right-collapse" />
-        </button>
-        <span className="ellipsis" title={s.version ? `Claude Code ${s.version} (${s.cli === 'installed' ? 'installed' : 'bundled'})` : undefined}>{s.version ? `v${s.version}` : ''}</span>
-        <span className="df-foot-keys"><span className="hf-key">↑↓</span> move <span className="hf-key">Enter</span> run</span>
-      </footer>
     </aside>
   );
 });

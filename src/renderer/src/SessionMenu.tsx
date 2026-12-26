@@ -1,5 +1,5 @@
 /**
- * Right-click on a session (rail row or strip item): the Windows Terminal tab menu. Change tab color,
+ * Right-click on a session (sidebar row or strip tile): the Windows Terminal tab menu. Change tab color,
  * Rename tab, Duplicate tab; the colour flyout with WT's 16 colours, Reset and Custom; Custom widens the
  * flyout into a spectrum picker (hue x saturation, brightness slider, More for hex and R/G/B, OK).
  * Wording and colours copy Windows Terminal on purpose (ADR 0002 amendment).
@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import type { LaneSummary } from '../../main/index';
 import { Ico } from './icons';
 import { noProject } from './common';
-import { PairList, useOpenLanes } from './Team';
+import { openBeside, PairList, useOpenLanes } from './Team';
 
 /** Windows Terminal's tab colours, in its order (4 x 4). The names are its tooltips. */
 /** Close a session the way Ctrl W does (App asks first when it works or has unsaved edits). */
@@ -103,6 +103,7 @@ export function SessionMenu({
   l,
   at,
   stage: firstStage = 'menu',
+  onScreen,
   onClose,
   onRename,
 }: {
@@ -110,6 +111,8 @@ export function SessionMenu({
   /** Where the right-click landed (client px). */
   at: { x: number; y: number };
   stage?: SessionMenuStage;
+  /** A window shows it already: nothing to open beside. */
+  onScreen?: boolean;
   /** refocus: Esc or a pick (focus goes back to the row); false for a click outside or a rename. */
   onClose: (refocus: boolean) => void;
   onRename: () => void;
@@ -224,7 +227,7 @@ export function SessionMenu({
       <div key={flyout ? 'flyout' : 'menu'} tabIndex={-1} className={`smenu-panel${flyout ? ' flyout' : ''}`} style={size ? { width: w, height: h } : undefined} data-gutter={stage === 'menu' ? l.name : 'Tab color'} data-state={l.status}>
         <div className="smenu-in" ref={inner}>
           {stage === 'menu' ? (
-            <MenuItems l={l} onColors={() => setStage('colors')} onRename={onRename} onClose={onClose} />
+            <MenuItems l={l} onScreen={onScreen} onColors={() => setStage('colors')} onRename={onRename} onClose={onClose} />
           ) : (
             <ColorFlyout l={l} custom={stage === 'custom'} setCustom={(on) => setStage(on ? 'custom' : 'colors')} onClose={onClose} />
           )}
@@ -234,10 +237,11 @@ export function SessionMenu({
   );
 }
 
-function MenuItems({ l, onColors, onRename, onClose }: { l: LaneSummary; onColors: () => void; onRename: () => void; onClose: (refocus: boolean) => void }) {
+function MenuItems({ l, onScreen, onColors, onRename, onClose }: { l: LaneSummary; onScreen?: boolean; onColors: () => void; onRename: () => void; onClose: (refocus: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [pairing, setPairing] = useState(false);
   const lanes = useOpenLanes();
+  const overlap = l.conflicts[0] && lanes.find((x) => x.id === l.conflicts[0].id);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
   }, []);
@@ -271,7 +275,7 @@ function MenuItems({ l, onColors, onRename, onClose }: { l: LaneSummary; onColor
       <button
         className="smenu-item"
         role="menuitem"
-        title={l.pinned ? 'Back among the others' : 'Keep it at the top of its group, whatever the sort'}
+        title={l.pinned ? 'Back among the others' : 'Keep it above the others'}
         onClick={() => {
           window.quill.lanePin(l.id, !l.pinned);
           onClose(true);
@@ -281,6 +285,24 @@ function MenuItems({ l, onColors, onRename, onClose }: { l: LaneSummary; onColor
         <span>{l.pinned ? 'Unpin' : 'Pin to top'}</span>
       </button>
       <div className="smenu-grp" role="separator">Work<i /></div>
+      {!onScreen && (
+        <button className="smenu-item" role="menuitem" title="In another window than the one you are in (Alt click its row)" onClick={() => (onClose(false), openBeside(l.id))}>
+          <Ico n="split" className="smenu-ico" />
+          <span>Open in another window</span>
+        </button>
+      )}
+      {l.status === 'error' && !l.following && (
+        <button className="smenu-item" role="menuitem" title={l.error} onClick={() => (window.quill.retryLane(l.id), onClose(true))}>
+          <Ico n="sync" className="smenu-ico" />
+          <span>Retry</span>
+        </button>
+      )}
+      {overlap && (
+        <button className="smenu-item" role="menuitem" title={`Both edited ${l.conflicts.length === 1 ? 'the same file' : `${l.conflicts.length} of the same files`}`} onClick={() => (onClose(false), openBeside(overlap.id))}>
+          <Ico n="warn" className="smenu-ico" />
+          <span>Overlaps {overlap.name}: open it</span>
+        </button>
+      )}
       {/* Poke: a stopped session (the app closed under it) picks its work back up. Not while it works or asks. */}
       {!l.blank && l.status !== 'working' && l.status !== 'waiting' && !l.following && (
         <button

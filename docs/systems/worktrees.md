@@ -7,7 +7,7 @@ away by themselves.
 ## Making one
 
 - Right-click a session (`SessionMenu`): New session in a worktree; or Session > New session in a worktree in the
-  title bar (`MenuApp.newWorktree`, disabled without a project). Main's `newWorktreeSession` channel makes it from the
+  menus (`MenuApp.newWorktree`, disabled without a project). Main's `newWorktreeSession` channel makes it from the
   session's repo (a worktree session's own repo when made from one) and opens the new session right after the
   source, focused, with its account, model and effort.
 - Use worktree on the start screen (`Before` in `Home.tsx`), for a blank session in a repo's plain checkout: it makes one
@@ -24,7 +24,6 @@ away by themselves.
 - `refreshGit()` reads `worktreeOf()` beside branch and dirty for any folder under `.claude/worktrees` (so Claude
   Code's own worktrees count too): `WorktreeInfo` on `Meta.worktree` and `LaneSummary.worktree` (repo, branch, the
   branch the repo has checked out as `into`, ahead / behind, merged).
-- The rail groups a worktree session under its repo (`railGroups()`), and its mark uses the repo as seed.
 - Details > Project > Worktree: `N ahead of <into>` (and behind), `merged into <into>` or `nothing to merge yet`;
   Enter merges (disabled mid-turn or with nothing to merge), Discard beside it.
 

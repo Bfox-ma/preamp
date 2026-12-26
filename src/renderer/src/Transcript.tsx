@@ -8,7 +8,6 @@ import { SendToKey } from './Team';
 import { AgentCommsCard } from './AgentComms';
 import { parseAgentMessage } from '../../core/orchestration';
 import { Ico } from './icons';
-import { WAVE_FLAT, waveLongFrame } from '../../core/wave';
 import { tok, AgentRow, useTick } from './Agents';
 import { CouncilCallRow } from './Council';
 import { WorkflowCallTail } from './Workflow';
@@ -20,7 +19,7 @@ import { thoughtLine } from '../../core/turns';
 import { groupEntries, segText, type Group } from '../../core/groups';
 import { langForPath, tokenize, tokenizeCached, tokenStyle, type ThemedToken } from './highlight';
 import { doneWord, spinnerWord, useWords } from './verbs';
-import { WaveDots } from './SessionList';
+import { ActivityMark } from './ActivityMark';
 import { DraftRow } from './Draft';
 import { ChatImages } from './ChatImages';
 
@@ -1023,8 +1022,8 @@ function RunningLine({ c }: { c: ToolCall }) {
 }
 
 /**
- * The Fine wave (three cells, rolling on the wall clock in step with the rail, ADR 0024) and the CLI's gerund
- * while Claude works: '<wave> Pondering… (12s · ↓ 1.2k tokens · thinking with high effort)'. Drawn by `Working`.
+ * The activity mark (ADR 0046) and the CLI's gerund
+ * while Claude works: '<mark> Pondering… (12s · ↓ 1.2k tokens · thinking with high effort)'. Drawn by `Working`.
  */
 
 /** The spinner's thinking word (Xn in 2.1.x), with the effort suffix (' with high effort') while thinking. */
@@ -1039,7 +1038,7 @@ function RetryLine({ r }: { r: RetryState }) {
   const left = r.retryAt ? Math.max(0, Math.ceil((r.retryAt - Date.now()) / 1000)) * 1000 : 0;
   const wait = left >= 300_000 ? `${Math.round(left / 60_000)}m` : cliDuration(left);
   const max = r.maxAttempts ?? 10;
-  const mark = (cls: string) => <span className={`star ${cls}`} aria-hidden="true"><WaveDots frame={WAVE_FLAT} /></span>;
+  const mark = (cls: string) => <span className={`star ${cls}`} aria-hidden="true"><Ico n="warn" /></span>;
   if (r.kind === 'stalled')
     return <div className="working-line" role="status">{mark('st-error')}<span className="st-error">Waiting for API response</span><span className="dim"> {'\u00b7'} will retry in {wait} {'\u00b7'} check your network</span></div>;
   if (r.kind === 'auto_mode_unavailable')
@@ -1099,7 +1098,7 @@ export const Working = React.memo(function Working({
   retry?: RetryState;
   compacting?: boolean;
 }) {
-  useTick(true, 120);
+  useTick(true, 250);
   const w = useWords();
   // 'thought for Ns' once a thinking block ends: after at least 2 s of 'thinking', for 2 s, then gone (the CLI's qe()).
   const thought = useRef<{ ms?: number; at: number }>({ at: 0 });
@@ -1124,7 +1123,7 @@ export const Working = React.memo(function Working({
   const bracket = !!think || !!compacting || tokens > 0 || ms > 16_000 || !!where;
   return (
     <div className="working-line" role="status" aria-label={`${verb}, ${time}`}>
-      <span className="star" aria-hidden="true"><WaveDots frame={waveLongFrame(now)} /></span>
+      <span className="star" aria-hidden="true"><ActivityMark /></span>
       <span className="verb">{verb}{'\u2026'}</span>
       {/* The CLI's own line, unthemed (ADR 0001): HiFi leaves transcript text as the terminal draws it. */}
       {/* ADR 0026: no brackets; the time and tokens are readouts in the secondary ink. */}

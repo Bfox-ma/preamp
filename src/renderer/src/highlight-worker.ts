@@ -3,8 +3,8 @@
 // mounted). One shared highlighter; grammars load on first use; JS regex engine, so no WASM.
 import { createHighlighter, createJavaScriptRegexEngine, type BundledLanguage, type Highlighter } from 'shiki';
 
-/** Nord's purple (numbers, some keywords) drawn in its frost blue instead (ADR 0002: no purple). */
-const NO_PURPLE: Record<string, string> = { '#b48ead': '#81a1c1', '#B48EAD': '#81A1C1' };
+/** Nord's purple drawn as frost blue (ADR 0002: no purple). Comment grey and frost blue lifted to Lc 55 on the code well, white to --ink-0 (ADR 0045). */
+const RECOLOR: Record<string, string> = { '#b48ead': '#8fafce', '#B48EAD': '#8FAFCE', '#81a1c1': '#8fafce', '#81A1C1': '#8FAFCE', '#616e88': '#a3aabb', '#616E88': '#A3AABB', '#eceff4': '#e2e2e6', '#ECEFF4': '#E2E2E6' };
 let hl: Promise<Highlighter> | undefined;
 const get = () => (hl ??= createHighlighter({ themes: ['nord'], langs: [], engine: createJavaScriptRegexEngine() }));
 
@@ -13,7 +13,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; code: string; lang: string
   try {
     const h = await get();
     if (!h.getLoadedLanguages().includes(lang)) await h.loadLanguage(lang as BundledLanguage);
-    const toks = h.codeToTokensBase(code, { lang: lang as BundledLanguage, theme: 'nord', colorReplacements: NO_PURPLE });
+    const toks = h.codeToTokensBase(code, { lang: lang as BundledLanguage, theme: 'nord', colorReplacements: RECOLOR });
     self.postMessage({ id, toks });
   } catch (err) {
     self.postMessage({ id, error: String(err) });

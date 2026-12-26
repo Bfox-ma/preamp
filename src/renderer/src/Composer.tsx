@@ -1,10 +1,12 @@
-import { leftOf } from './common';
+import { leftOf, meterTone } from './common';
 import { SNIP_ASK_EVENT } from './Snip';
+import { FIXED_LOOK } from './Themes';
 import { TuningDial, type Pulse } from './TuningDial';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PromptImage } from '../../core/session';
 import { findCommand, noteCommand, pinnedCommands, recentCommands, slashRows, SlashMenu, togglePin, type Cmd } from './Commands';
+import { TickPause } from './instant';
 import { Ladder, Ro, Vfd } from './ui';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorCss, colorSolid, colorStops } from '../../core/app';
@@ -176,6 +178,8 @@ const TOKEN_ANY = /\[(?:Image #\d+|(?:Pasted text|\.\.\.Truncated text) #\d+(?: 
 /** The CLI collapses a paste over 800 characters or more than 2 line breaks. */
 /** An @-mention in the draft ('@src/a.ts', '@"C:/a b/c.png"'), marked like the other tokens. */
 const MENTION_RE = /(^|\s)@(?:"[^"\n]+"|[^\s@"]+)/;
+/** A ref: runs when the element mounts or becomes the selected one. Module-level, or every render would scroll. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 const BIG_PASTE = (t: string) => t.length > 800 || (t.match(/\n/g)?.length ?? 0) > 2;
 /** A draft longer than this is cut to its first and last TRUNCATE_KEEP / 2 characters around a token. */
 const TRUNCATE_AT = 10_000;
@@ -589,6 +593,13 @@ export const Composer = React.memo(function Composer({
   /** The '/' menu: matching commands and the highlighted row; slashOff is the draft it was dismissed on. */
   const [slash, setSlash] = useState<{ items: Cmd[]; at: number; pinned: number; recent: number }>();
   const slashOff = useRef<string | undefined>(undefined);
+  // The keyboard went to another window: nothing stays open over a prompt that is not drawn.
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (!paused) return;
+    setPop(undefined);
+    setSlash(undefined);
+  }, [paused]);
   const ctrlDAt = useRef(0);
   const ctrlCAt = useRef(0);
   /** Ctrl+X pressed: the next key finishes a chord (the CLI's ctrl+x ctrl+k, ctrl+x ctrl+s, ...). */
@@ -650,7 +661,8 @@ export const Composer = React.memo(function Composer({
     const t = el();
     t.focus();
     t.setSelectionRange(start, end);
-    const ok = text ? document.execCommand('insertText', false, text) : start === end || document.execCommand('delete');
+    // Not in a window without the keyboard (inert): execCommand would type into the prompt that has it.
+    const ok = document.activeElement !== t ? false : text ? document.execCommand('insertText', false, text) : start === end || document.execCommand('delete');
     if (!ok) {
       setInput(t.value.slice(0, start) + text + t.value.slice(end));
       caretAfter.current = start + text.length;
@@ -911,7 +923,7 @@ export const Composer = React.memo(function Composer({
     el().focus();
   };
   attachRef.current = (blob) => void attach(blob).then(() => el().focus());
-  useEffect(() => () => void (attachRef.current = undefined), []);
+  useEffect(() => () => void ((attachRef.current = undefined), (dropRef.current = undefined)), []);
   const onPaste = (ev: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const cd = ev.clipboardData;
     const text = cd.getData('text/plain');
@@ -1147,7 +1159,8 @@ export const Composer = React.memo(function Composer({
     const now = Date.now();
     if (now - escAt.current > 800) {
       escAt.current = now;
-      if (input.trim()) flash('Esc again to clear', 800);
+      if (!input.trim()) return false; // armed, and App's Esc still runs (it leaves focus mode)
+      flash('Esc again to clear', 800);
       return true;
     }
     escAt.current = 0;
@@ -1465,6 +1478,8 @@ export const Composer = React.memo(function Composer({
   // ---- keys
   const onKeyDown = (ev: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (ev.nativeEvent.isComposing) return;
+    // Held Enter: it may have gone down on something else (WaitingMark), whose press brought the keyboard here.
+    if (ev.repeat && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && actionOf(ev, 'Chat') !== 'chat:newline') return ev.preventDefault();
     const t = ev.currentTarget;
     const v = t.value;
     const i = t.selectionStart;
@@ -1821,16 +1836,16 @@ export const Composer = React.memo(function Composer({
           dropRef.current?.(e.dataTransfer);
         }}
       >
-        <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />
-        {queue?.map((q, i) => (
-          <div key={i} className="pc-queue" title="Up in an empty prompt takes every queued message back">
+        {!FIXED_LOOK && <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />}
+        {!!queue?.length && <div className="pc-queues">{queue.map((q, i) => (
+          <div key={i} ref={i === queue.length - 1 ? intoView : undefined} className="pc-queue" title="Up in an empty prompt takes every queued message back">
             <Ico n="return" />
             <span className="pc-queue-tag">Queued · after turn</span>
             <span className="pc-queue-text">{q}</span>
             <button className="pc-queue-btn" tabIndex={-1} onMouseDown={keep} onClick={() => onQueueEdit?.(i)}>Edit</button>
             <button className="pc-queue-btn" tabIndex={-1} onMouseDown={keep} onClick={() => onQueueRemove?.(i)}>Remove</button>
           </div>
-        ))}
+        ))}</div>}
         {thumbs.length > 0 && (
           <div className="qc-thumbs">
             {thumbs.map(([n, img]) => (
@@ -1957,7 +1972,7 @@ export const Composer = React.memo(function Composer({
             {fiveLive && (
               <>
                 <Ladder pct={five!.pct} n={10} />
-                <span className="pc-acct-pct">{Math.round(five!.pct)}%</span>
+                <span className={`pc-acct-pct${meterTone(five!.pct)}`}>{Math.round(five!.pct)}%</span>
                 {five!.resetsAt ? <span className="pc-acct-left">{leftOf(five!.resetsAt)}</span> : null}
               </>
             )}
@@ -1985,7 +2000,7 @@ export const Composer = React.memo(function Composer({
         )}
         <span className="pc-grow" />
         {fiveLive && !account && (
-          <span className="pc-cell pc-five" title={five.resetsAt ? `5-hour limit ${Math.round(five.pct)}%, resets ${new Date(five.resetsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `5-hour limit ${Math.round(five.pct)}%`}>
+          <span className={`pc-cell pc-five${meterTone(five.pct)}`} title={five.resetsAt ? `5-hour limit ${Math.round(five.pct)}%, resets ${new Date(five.resetsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `5-hour limit ${Math.round(five.pct)}%`}>
             <span className="hf-label">5h</span>
             <Ladder pct={five.pct} n={6} />
             <Vfd className="pc-num" text={`${Math.round(five.pct)}%`} />
@@ -1993,7 +2008,7 @@ export const Composer = React.memo(function Composer({
           </span>
         )}
         {ctxPct > 0 && (
-          <button className="pc-cell pc-ctx" tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
+          <button className={`pc-cell pc-ctx${meterTone(ctxPct, 'context')}`} tabIndex={-1} aria-label={`Context ${ctxPct}% used`} title={ctxTip ? `${ctxTip} · what fills it` : 'What fills the context'} onMouseDown={keep} onClick={(e) => onContext?.(e.currentTarget)}>
             <span className="hf-label">Ctx</span>
             <Ladder pct={ctxPct} n={10} />
             <Vfd className="pc-num" text={`${ctxPct}%`} />
@@ -2054,6 +2069,7 @@ export const Composer = React.memo(function Composer({
                     return (
                       <button
                         key={p}
+                        ref={n === pop.at ? intoView : undefined}
                         role="option"
                         aria-selected={n === pop.at}
                         tabIndex={-1}
@@ -2075,6 +2091,7 @@ export const Composer = React.memo(function Composer({
                   return (
                     <button
                       key={p}
+                      ref={n === pop.at ? intoView : undefined}
                       role="option"
                       aria-selected={n === pop.at}
                       tabIndex={-1}

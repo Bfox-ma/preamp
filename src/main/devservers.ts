@@ -72,6 +72,11 @@ function remember(folder: string, name: string, port: number) {
   }
 }
 
+/** Demo runs: a server with no process behind it. */
+export function seedServer(s: Omit<DevServer, 'url' | 'logFile'>, lines: string[]) {
+  servers.set(s.id, { ...s, url: `http://localhost:${s.port}`, logFile: '', lines, ask: { action: 'start', command: s.command, name: s.name, folder: s.folder } });
+}
+
 export function initServers(h: ServerHost) {
   host = h;
   app.on('will-quit', stopAllServers);
@@ -268,6 +273,7 @@ export const serverLogFile = (id: string) => servers.get(id)?.logFile;
 export async function restartServer(id: string): Promise<{ ok: boolean; text: string }> {
   const s = servers.get(id);
   if (!s) return { ok: false, text: 'That server is gone.' };
+  if (host.demo) return { ok: false, text: 'Demo run: nothing is started.' };
   return serverTool(s.laneId, s.ask);
 }
 /** A session's servers (running or starting), for its ports and Details. */
