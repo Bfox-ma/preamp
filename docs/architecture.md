@@ -172,7 +172,8 @@ back from the end of the transcript instead of copying it.
 | `src/main/ipc-settings.ts` | IPC: notes, added folders, settings editing (`editSettings()`, `editJson()`, `settingsLayers()`), /permissions rules, /memory files, /status, /config (`configRows()`, `configWrite()`) | [commands](systems/commands.md) |
 | `src/main/ipc-automode.ts` | IPC: /permissions Auto mode (`autoBuiltins()`, `autoWrite()`) and the /memory toggles | [commands](systems/commands.md) |
 | `src/main/ipc-session.ts` | IPC: per-session actions: /stats (`statsInWorker()`), transcript export, clipboard, `listProjectFiles()`, interrupt / modes, agent logs, background tasks, MCP, chat paths and images, trust, rewind / fork | [commands](systems/commands.md) |
-| `src/main/ipc-changes.ts` | IPC: the Changes tab (files outside the folder, `changeStatsOf()`) and the external editor | [files-and-editor](systems/files-and-editor.md) |
+| `src/main/changestats.ts` | lines added and removed per file against HEAD (`changeStatsOf()`) | [files-and-editor](systems/files-and-editor.md) |
+| `src/main/ipc-changes.ts` | IPC: the Changes tab (files outside the folder, `changeStats`) and the external editor | [files-and-editor](systems/files-and-editor.md) |
 | `src/main/ipc-plans.ts` | IPC: /plan (`planFile()`), /copy, /hooks, default model / effort, model successors, new sessions | [commands](systems/commands.md) |
 | `src/main/ipc-usage.ts` | IPC: the Usage screen and limit pace, the context report, GitHub accounts and logins, terminals, session records | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/main/ipc-git.ts` | IPC: commits and PRs named in chat (ADR 0027), the project brief and summary, Details' Git (`laneGitInfo`, `laneGitAction`) and Scripts (`laneScripts`) | [projects](systems/projects.md) |

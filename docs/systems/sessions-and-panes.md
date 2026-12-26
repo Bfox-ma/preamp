@@ -227,7 +227,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   set to collapsed.
 - Details can be a 48px strip instead of the column (`DetailsRail` in `Rails.tsx`, ADR 0044): the Now block's sections as an icon and a figure
   each, absent when there is nothing to show. Top to bottom: the toggle; what needs you (everything in that card, counted; yellow for a question, red for a crash or a failed check); plan `4/7`; agents; `+128` over `−34`; servers that are up; context as a ring, captioned Ctx. A hover card says it in words, and a click opens the
-  column at that section (`detailsNext`, `data-now`; kept for 3 s until the section is drawn). Beside the Council it is only the toggle (`CouncilRail`). When a key swaps the two forms with the focus inside, the toggle takes it (`holdDetailsFocus()`). Ctrl+I, Ctrl+Shift+I or the toggle switches, remembered per machine (`DETAILS_THIN_KEY`). Only Compact
+  column at that section (`detailsNext`, `data-now`; kept until the section is drawn, or another reveal, a collapse or another session). Beside the Council it is only the toggle (`CouncilRail`). When a key swaps the two forms with the focus inside, the toggle takes it (`holdDetailsFocus()`). Ctrl+I, Ctrl+Shift+I or the toggle switches, remembered per machine (`DETAILS_THIN_KEY`). Only Compact
   (its right-click menu) hides it, until the pointer or the keyboard reaches it. No window width collapses it by itself. In dev builds devtools moved to F12 only.
 - The rail's foot (ADR 0013 amendment 2026-11-15): a `Files · <project>` row (with the count of files this
   session changed) shows or hides the file tree under the session list, as Ctrl+Shift+E does; closed by
@@ -455,10 +455,10 @@ you run a command to see or change, laid out as one command list in the terminal
     session's task list counts, or its todo list (TodoWrite, Codex's plan) while it has no task list. All done, an x dismisses it until the list changes or Ctrl+T, which opens the steps.
   - Agents: the running ones, three then "Show N more": its assignment, time (`runFrom`, without the gaps between runs), then its kind and latest step. A click opens the agent; Stop shows on hover.
   - Changes: lines added and removed (`changeStats`, only read in `useNow()`; its answer is keyed in lower case), the file count and how many have no measured lines. Asked again, 200 ms after the last change,
-    when `LaneSummary.changeRev` goes up: `dropChangeStats()` bumps it for the folder on every edit, save, revert, git action and turn end. The files open from it, most
+    when `LaneSummary.changeRev` goes up: `dropChangeStats()` bumps it for the folder on every edit, save, revert, checkpoint rewind, git action here and turn end. Known gap: a background shell that writes files between turns does not bump it. The files open from it, most
     changed first, eight then the rest, then the files outside the project. A click opens the diff via `openChangeIn()`.
   - Servers: [dev-servers](dev-servers.md).
-  - Usage: context (a click opens the Context display), 5 hours and week (a click opens Usage) with the even-pace mark, each with a card (`Hover`) on hover and keyboard focus: tokens in use and in all, the running turn's too (`noteTokens()`), resets, pace. Then Compact and Clear. Full, Slim
+  - Usage: context (a click opens the Context display), 5 hours and week (a click opens Usage) with the even-pace mark, each with a card (`Hover`) on hover and keyboard focus: tokens in use and in all once context usage has arrived (`noteTokens()`: with the running turn, but on Antigravity only up to the last finished one, as its live count is in another unit), resets, pace. Then Compact and Clear. Full, Slim
     (context only) or Off (Compact and Clear become rows of Session).
   - Which of Plan, Agents, Changes and Servers are unfolded, and a dismissed plan, are kept per session for the window's life, over a collapse too. An open server log is not.
 - The units under it, the rack (2026-12-22; `src/core/viewprefs.ts`, `useDetailsRack()`): twelve units (`DETAILS_UNITS`), each of which can be hidden, folded (a click

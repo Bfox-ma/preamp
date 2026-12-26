@@ -29,7 +29,7 @@ block's sections as icons and figures; a click opens Details there. Beside the C
 
 ## Consequences
 
-- Gone from Details as text: the tokens figure (now in the Context row's card, running turn included); the stream, think, tool and retry words (the window's header and the
+- Gone from Details as text: the tokens figure (now in the Context row's card, once the session has a context reading; with the running turn, but on Antigravity only up to the last finished one); the stream, think, tool and retry words (the window's header and the
   working line say them); a passed check outside its own row; the folder path (a tooltip on the branch, so not by keyboard); the foot with the version and key hints.
 - Gone from the strip: Git, shells, workflow, model, effort, mode, connectors, conversations, team, 5-hour use, tokens and the next wake-up. All but 5-hour use and tokens (Usage) are in a unit that starts folded, so opening Details and then the unit; Mode is also at the prompt.
 - Shells and a workflow's phases are in Work, folded in Studio; its heading says how many run.
