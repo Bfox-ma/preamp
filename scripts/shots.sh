@@ -14,7 +14,9 @@ for v in "${views[@]}"; do
   png="$out/$v.png"; rm -f "$png" "$png.log"
   view="$v"; [ "$v" = main ] && view=""
   size="${QUILL_SNAP_SIZE:-}"; [ "$v" = meters-narrow ] && size=930x640
-  QUILL_SNAP_SIZE="$size" QUILL_SNAPSHOT="$png" QUILL_DEMO=1 QUILL_VIEW="$view" timeout 40 ./node_modules/electron/dist/electron.exe . >/dev/null 2>&1
+  # The sheet opens only once four windows are dealt out: on a busy machine later than the usual 2.5 s.
+  wait="${QUILL_SNAP_WAIT:-}"; case "$v" in slash-grid|skills-grid) wait="${wait:-6000}";; esac
+  QUILL_SNAP_WAIT="$wait" QUILL_SNAP_SIZE="$size" QUILL_SNAPSHOT="$png" QUILL_DEMO=1 QUILL_VIEW="$view" timeout 40 ./node_modules/electron/dist/electron.exe . >/dev/null 2>&1
   if [ -f "$png" ]; then echo "$v ok $(stat -c %s "$png")"; else echo "$v MISSING"; fi
   [ -f "$png.log" ] && head -c 600 "$png.log"
 done
