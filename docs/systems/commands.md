@@ -187,8 +187,9 @@ What Stop does to a running compaction: Claude Code and Codex end it, and the co
 ## Key symbols
 - `src/core/wrapup.ts`: `HANDOFF`, `KEEP`, `compactCommand()`, `reduceWrapup()`, `statusLine()`, `endNote()`, `Wrapup`, `WrapupWire`
 - `src/core/ownturn.ts`: `OwnTurn`, `TurnEvent`
-- `src/renderer/src/Commands.tsx`: `LOCAL`, `TERMINAL_ONLY`, `mergeCommands()`, `sourceOf()`, `matchCommands()`, `slashRows()`, `recentCommands()`, `noteCommand()`, `pinnedCommands()`, `togglePin()`, `findCommand()`, `SlashMenu`, `runLocalCommand()`, `parseCommand()`, `CommandCtx`, `DialogReq`, `ModelPicker`, `resumeCommand()`, `effectiveEffort()`
-- `src/renderer/src/commandGroups.ts`: `byGroup()`, `groupHeads()`
+- `src/renderer/src/Commands.tsx`: `LOCAL`, `TERMINAL_ONLY`, `mergeCommands()`, `matchCommands()`, `slashRows()`, `recentCommands()`, `noteCommand()`, `pinnedCommands()`, `togglePin()`, `findCommand()`, `SlashMenu`, `runLocalCommand()`, `parseCommand()`, `CommandCtx`, `DialogReq`, `ModelPicker`, `resumeCommand()`, `effectiveEffort()`
+- `src/renderer/src/commandGroups.ts`: `byGroup()`, `groupHeads()`, `withCommand()`
+- `src/core/commandsource.ts`: `sourceOf()`, `folderOnly()`
 - `src/renderer/src/Composer.tsx`: `showRows()`, `slashKey()`, `takeSlash()`, `takeBrowsed()`
 - `src/renderer/src/common.ts`: `browseCommands()`, `BROWSE_EVENT`
 - `src/renderer/src/Dialogs.tsx`: `SettingsDialog`, `HelpDialog`, `ShortcutsGrid`, `PermissionsDialog`, `AddDirDialog`, `ContextGridView`, `McpDialog`, `TasksDialog`, `ResumePane`, `MemoryDialog`, `EffortDialog`, `ExportDialog`, `CopyPicker`, `ThinkingDialog`, `HooksDialog`, `HOOK_EVENTS`, `cfgKind()`, `CFG_COMPARE`, `amItems()`, `hookWhere()`
@@ -217,17 +218,17 @@ What Stop does to a running compaction: Claude Code and Codex end it, and the co
 ## / sheet (design D, 2026-11-15)
 The menu floats by the prompt over the transcript (`.sc-sheet`), so the prompt and footer never move. It is in the top layer (`popover`, a child of `.composer`):
 `useSheetPlace()` keeps it inside the app window, above the prompt up to a little over half the window's height, or below it when under `SHEET_ROOM` fits above and more fits below.
-It scrolls inside itself, the picked row always in view. Rows: `❯ /name <args>`, the description, and a label for where the command comes from;
+It follows the prompt when something around it scrolls or resizes, and scrolls inside itself, the picked row always in view. Rows: `❯ /name <args>`, the description, and a label for where the command comes from;
 the picked row is tinted and shows `enter`. A foot line reads `↑↓ to move · tab to complete · enter to run · ctrl+shift+p to pin ·
 esc to close`; the keys are unchanged (Composer's Autocomplete bindings).
 - Recent: the last 3 commands run in this session (`noteCommand()` on submit, by name or alias, stored as the
-  canonical name) that match what is typed come first under 'Recent in this session', then the other matches under
-  'Matching "x"' (that head only when Pinned or Recent has rows). A name or
-  alias typed in full is picked over Recent (`slashRows()`). Kept per session in memory and in localStorage
+  canonical name) that match what is typed come first under 'Recent', then, past a hairline, the other matches. A name or
+  alias typed in full is picked over Recent, and over a row moved to (`slashRows()`, `exact`). Kept per session in memory and in localStorage
   (`quill.recentCommands`, last 40 sessions, try/catch: a per-machine convenience).
-- Groups (ADR 0050): with nothing typed, the rest is ordered by `byGroup()` and headed by `groupHeads()` (`commandGroups.ts`), from each row's source. A heading is never a stop for the arrows. A row shows its source
-  label only while something is typed, or under Pinned and Recent. A new source goes into `GROUPS`, or it lands under 'Other'.
-- Source labels (`sourceOf()` in `mergeCommands()`): SlashCommand only marks built-ins, so the rest is read from what
+- Groups (ADR 0050): with nothing typed, the rest is ordered by `byGroup()` and headed by `groupHeads()` (`commandGroups.ts`), from each row's source. A heading is never a stop for the arrows. A row of the menu shows its source
+  only while something is typed, or under Pinned and Recent; browsing, always. A new source goes into `GROUPS`, or it lands under 'Other'. The `skill` group reads 'Other skills' beside your, project, plugin or Claude Code's skills, else 'Skills'.
+- With nothing typed only a pinned or recent row is picked at once; else none is (`at` -1), and Enter and Tab do nothing until an arrow or a letter. Do not preselect a row of a group: '/' and Enter would run it.
+- Source labels (`sourceOf()` in `src/core/commandsource.ts`): SlashCommand only marks built-ins, so the rest is read from what
   Claude Code's `formatDescriptionWithSource()` appends to the description: ' (user)', ' (project)' (also
   'project, gitignored'), ' (managed)', ' (plugin)' or a leading '(Plugin name) ', ' (dynamic workflow)' (shown as
   workflow); MCP prompts by their `mcp__` name or '(MCP)'; a `plugin:name` command as plugin; anything else not
@@ -242,10 +243,11 @@ esc to close`; the keys are unchanged (Composer's Autocomplete bindings).
   `argumentHint` shows as grey text after the caret (`ghost` in `Composer`, drawn in the token backdrop), as the CLI
   does; commands without one show nothing.
 - Screenshot views `slash-pinned` ('/' typed, three pins, one recent) and `slash-hint` ('/code-review ' typed).
-- Browsing (ADR 0050): `browseCommands(laneId?)` (the Skills key in `Foot`, More > Skills, the palette) reaches `App`, which brings that session's window and Chat tab forward, then `PaneApi.browse()` and the Composer's
-  `browseRef`. `slash.browse` holds what its search field (`.sc-find`) has; same rows, same keys (`slashKey()`). Enter, Tab or a click is `takeBrowsed()`: `/name ` before the draft, in place of a command there, not sent.
-  It closes with Esc, the key again, or when the keyboard goes elsewhere.
-- Trap: a draft closed with Esc stays closed for that very text (`slashOff`): '/' dismissed, deleted and typed again opens nothing until something else was sent.
+- Browsing (ADR 0050): `browseCommands(laneId?)` (the Skills key in `Foot`, the palette) reaches `App`, which brings that session's window and Chat tab forward, then `PaneApi.browse()` and the Composer's
+  `browseRef`. `slash.browse` holds what its search field (`.sc-find`) has; same keys (`slashKey()`), rows of two lines, what it does over `/name <args>`. It stands in the middle of the windows over a scrim (`.sc-scrim`), at most 760 by 600px.
+  Enter, Tab or a click is `takeBrowsed()`: `withCommand()` puts `/name ` before the draft, in place of a command or alias the session knows; a path or any other slash word stays. Nothing is sent.
+- What closes either form: Esc, the keyboard going elsewhere, a modal (`useNoModal()`: the top layer is above it), another tab, a move of the windows, focus mode (the layout effect on `browseRef` in `Pane`); browsing also the key again and a press on the scrim.
+  A pick is refused when its window no longer has the keyboard (`mayPick()`).
 - Screenshot views `slash-grid` ('/' typed in the first of four windows), `skills` and `skills-grid` (browsing, in one window and in four). Real input: `npx tsx scripts/perf/probe-skills.ts`.
 - Screenshot view `slash`: the Reach session's prompt free, a command list from every source (`seedDemo()`), Recent
   seeded with /compact and /context, and '/co' typed.

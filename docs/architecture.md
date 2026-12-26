@@ -117,6 +117,7 @@ back from the end of the transcript instead of copying it.
 | `src/main/terminals.ts` | the Terminal tab's shells: several per session on a pseudo console (`startTerminal`, `shellInfos`, `killSessionTerminals`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/github.ts` | GitHub account per repo: the logins gh keeps (`loadGithub`), a repo's pick (`setGithubPick`), the session env it gives (`githubEnv`), origin owners | [projects](systems/projects.md) |
 | `src/core/ctxsteps.ts` | what each request's context was and what each tool result cost (`CtxSteps`), re-reads of unchanged files | [chat-transcript](systems/chat-transcript.md) |
+| `src/core/commandsource.ts` | where a listed command comes from (`sourceOf()`), and which ones another folder may not have (`folderOnly()`) | [commands](systems/commands.md) |
 | `src/core/cron.ts` | cron expressions of the jobs a session schedules (CronCreate, ScheduleWakeup, /loop): `nextFire`, `whenText` | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/engine.ts` | the agent engine seam: `Engine` (what main calls on a session), `EngineKind`, `Capability`, `ALL_CAPABILITIES`; `Session` is the Claude engine | [codex-plan](codex-plan.md) |
 | `src/core/codexEngine.ts` | the Codex engine (`CodexEngine`, plan phases 4-6, ADR 0028): one `codex app-server` per session, items mapped onto the transcript model, approvals and questions as boxes, resume via thread/turns/list, fork / chat rewind / compact / skills / `!` commands, added folders (`policyFor()`), `listThreads()` for /resume, `State.engine` + `State.lacks`; `parseHunks()` | [codex-plan](codex-plan.md) |
@@ -251,7 +252,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/common.ts` | small helpers the UI parts share: number / time formats (`k`, `elapsed()`, `ago()`, `resetsPhrase()`), paths (`splitTouched()`, `tilde()`, `noProject()`), `modelLabel()`, the per-machine `store`, the screenshot view `INITIAL_VIEW`, window event names | this page |
 | `src/renderer/src/Composer.tsx` | the prompt card (input, queued rows, tool row) and its keys | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/Commands.tsx` | `/` menu, local commands, model picker | [commands](systems/commands.md) |
-| `src/renderer/src/commandGroups.ts` | the `/` sheet's groups: order and headings, no DOM (`byGroup()`, `groupHeads()`) | [commands](systems/commands.md) |
+| `src/renderer/src/commandGroups.ts` | the `/` sheet's groups: order and headings, and a pick's text in the prompt, no DOM (`byGroup()`, `groupHeads()`, `withCommand()`) | [commands](systems/commands.md) |
 | `src/renderer/src/Dialogs.tsx` | the CLI's command dialogs (Settings, help, permissions, mcp, tasks, resume, memory, effort, export, copy, add-dir), `/context` grid, `ShortcutsGrid` | [commands](systems/commands.md) |
 | `src/renderer/src/Prompts.tsx` | permission / plan / question / trust boxes, CLI diffs | [permissions](systems/permissions.md) |
 | `src/renderer/src/StatsChart.tsx` | /stats extras: the Models tab's Tokens per Day chart (`tokenChart()`, `TokensPerDay`) and ctrl+s's picture (`copyLines()`, `linesToPng()`) | [commands](systems/commands.md) |
@@ -359,7 +360,7 @@ brackets where it differs.
 
 | Word | Meaning |
 |---|---|
-| menus | Files · Servers · Team · Commands · Settings, then Session · Edit · View · Go · Window · Help, behind the More key in the sidebar's foot (`MenuBar`) |
+| menus | Files · Servers · Team · Commands · Settings, then Session · Edit · View · Go · Window · Help, behind the More key in the sidebar's foot (`MenuBar`). Skills is a key of its own beside it |
 | limits | each AI's 5-hour and weekly use at the sidebar's foot (`SidebarUsage`); a click has every account |
 | rail | code name of the sidebar, the left column: Recents, Projects, limits, Layout, Skills and More (`Rail`) |
 | strip | the sidebar collapsed to 56px: an emoji or a letter per session, its state at the corner (`RailStrip`) |
@@ -384,7 +385,7 @@ brackets where it differs.
 | prompt | the input inside the prompt card (placeholder 'Message <session name>') |
 | instrument strip | the recessed strip docked under the prompt card: MODE, MODEL, ACCT, AGENTS, CTX cells and attach (`.pc-strip`) |
 | composer | the prompt card grown taller for a long draft (5+ lines or Alt+E) |
-| slash palette | the sheet that opens when you type '/', or taller, to browse, from the Skills key (`SlashMenu`) |
+| slash palette | the sheet that opens when you type '/', or in the middle of the windows, to browse, from the Skills key (`SlashMenu`) |
 | hint row | the line under the strip: the status line on the left, key hints (or 'esc to interrupt', passing hints, notices) on the right (`.pc-hints`) |
 | status line | the user's own Claude Code status line, dim, at the left of the hint row (only when `statusLine.command` is set) |
 | mode line | gone with ADR 0022 (its parts are on the instrument strip); a followed session still shows it |

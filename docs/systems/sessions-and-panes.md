@@ -387,7 +387,7 @@ There is no title row ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)); 
 - Details starts below the buttons. With Details thin or compact, `--corner` (set by `areaStyle()` in `App` on the top right area only) keeps that
   pane's header clear of them by `--cap-over`; the other center screens start lower.
 - `MenuBar` (`src/renderer/src/MenuBar.tsx`) is always mounted in `App`, as it owns the palette, About and the Alt tap. Its list of titles shows
-  over the sidebar's More key (`.rl-menu`, `OPEN_MENUS`), or at the window's bottom left while the sidebar is hidden. Its first five, Files, Servers, Team, Skills and Commands, act by themselves
+  over the sidebar's More key (`.rl-menu`, `OPEN_MENUS`), or at the window's bottom left while the sidebar is hidden. Its first four, Files, Servers, Team and Commands, act by themselves
   (`MenuDef.run`) and Settings comes next; a rule, then the menus. An Alt tap starts on Session, below them.
 - Menus and items (each calls the same function as its shortcut; `MenuApp` is built in `App`, and the pane's
   part comes from `PaneApi`: `command()` runs `/resume`, `/rewind`, `/help` through `runLocalCommand()`, `find()`
