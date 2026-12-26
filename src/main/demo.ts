@@ -9,6 +9,7 @@ import type { SessionSummary } from './conversations';
 import { recordTeamEvent } from './team';
 import { cliTool, COUNCIL_TOOL, DRAFT_TOOL, foldOf, gitOps, pendingEditHunks, SHOW_CODE_TOOL, toolResult } from '../core/tools';
 import type { Engine } from '../core/engine';
+import { HANDOFF, statusLine } from '../core/wrapup';
 import { AGENT_NAME, pointsOf, type Agent, type CouncilTurn, type Reaction, type CouncilWire, type Seat, type SeatWire, type Verdict } from '../core/council';
 import { dirname, join } from 'node:path';
 import { editHunkCache } from './conflicts';
@@ -584,7 +585,7 @@ export function seedDemo() {
   // nothing running; details-quiet, a session with none of them.
   const finished = process.env.QUILL_VIEW === 'details-done';
   /** Focus mode and windows without the keyboard (ADR 0047); App deals these sessions out over the windows. */
-  const windowsView = /^(focus|quiet|meters)/.test(process.env.QUILL_VIEW ?? '');
+  const windowsView = /^(focus|quiet|meters|wrapup)/.test(process.env.QUILL_VIEW ?? '');
   const details = !windowsView && !process.env.QUILL_VIEW?.startsWith('details-') ? undefined : process.env.QUILL_VIEW === 'details-quiet'
     ? mk('C:\\Dev\\acme-notes', 'Release notes wording', 'n4t6e2', (s) => {
         push(s, { kind: 'user', at: at(6), text: 'Is "ships with" or "comes with" better in the release notes?', uuid: 'dq1' });
@@ -640,7 +641,7 @@ export function seedDemo() {
     });
     Object.assign(sync, { errored: true, finishedAt: Date.now() - 6 * 60_000 });
     // Sessions of the other AIs, as tabs beside Claude's (ADR 0048).
-    if (process.env.QUILL_VIEW?.startsWith('meters')) {
+    if (/^(meters|wrapup)/.test(process.env.QUILL_VIEW ?? '')) {
       const other = (where: string, name: string, engine: 'codex' | 'antigravity', used: number, max: number, ask: string, reply: string) => {
         const l = mk(where, name, `m-${name}`, (s) => {
           push(s, { kind: 'user', at: at(16), text: ask, uuid: `m-${name}` });
@@ -653,6 +654,15 @@ export function seedDemo() {
       other('C:\\Dev\\acme-atlas', 'Checkout review', 'codex', 318_000, 475_000, 'Review the checkout move so far.', 'One thing to fix: the shipping form still sends the old address field. The rest reads the new cart.');
       other('C:\\Dev\\acme-sync', 'Import cleanup', 'codex', 100_000, 475_000, 'Drop the unused import paths.', 'Four unused paths are gone and the check passes.');
       other('C:\\Dev\\acme-reach', 'Layout notes', 'antigravity', 147_000, 1_048_576, 'Compare the two hero layouts.', 'The one-line hero leaves room for the proof points on a phone. The two-line one does not.');
+    }
+    // The wrap-up (ADR 0049): one queued behind its turn by a real press, one at its note (no agent runs here to write it).
+    if (process.env.QUILL_VIEW?.startsWith('wrapup')) {
+      details!.wrapup.press();
+      push(notes.session, { kind: 'user', at: at(0), text: HANDOFF, uuid: 'w-handoff' });
+      push(notes.session, { kind: 'assistant', at: at(0), text: '**Goal.** Release notes for 2.4 from the merged work.\n\n**Finished.** `docs/releases/2.4.md`: six features, nine fixes and the breaking change, with how to move to the new export format.', streaming: true });
+      Object.assign(notes.session.state, { busy: true, startedAt: Date.now() - 12_000 });
+      Object.defineProperty(notes.wrapup, 'line', { value: statusLine({ phase: 'handoff', turn: 'demo' }, 'Claude') });
+      Object.defineProperty(notes.wrapup, 'allowed', { value: false });
     }
     harbor.session.state.trace.push({ at: at(0), name: 'Update', summary: 'src/app/reports/story_card.tsx' });
     Object.assign(reach, { pendingId: 1, waitingSince: Date.now() - 130_000 });

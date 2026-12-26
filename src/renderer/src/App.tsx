@@ -82,7 +82,7 @@ const WINDOW_VIEWS: Record<string, { names: string[]; tabs?: string[][]; on: num
   'focus-3': { names: ['Atlas checkout', 'phase 2 copy', 'Release notes'], on: 1 },
   'focus-rest': { names: ['renderers demo', 'Order sync', 'New session', 'Release notes'], on: 0 },
   quiet: { names: FOUR, on: 1 },
-  ...Object.fromEntries(['meters', 'meters-pop', 'meters-narrow', 'meters-focus'].map((v) => [v, { names: AIS.map((t) => t[0]), tabs: AIS, on: 0 }])),
+  ...Object.fromEntries(['meters', 'meters-pop', 'meters-narrow', 'meters-focus', 'wrapup', 'wrapup-pop', 'wrapup-focus'].map((v) => [v, { names: AIS.map((t) => t[0]), tabs: AIS, on: 0 }])),
   'meters-split': { names: [AIS[1][0], AIS[2][0]], tabs: [[AIS[1][0], AIS[0][1], AIS[3][1]], AIS[2]], on: 0 },
   'quiet-marks': { names: ['Atlas checkout', 'Harbor', 'renderers demo', 'Release notes'], on: 0 },
 };

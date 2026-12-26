@@ -69,7 +69,7 @@ export const WindowMeters = React.memo(function WindowMeters({ id, active, limit
     if (!active) setOpen(false);
   }, [active]);
   useEffect(() => {
-    if (INITIAL_VIEW !== 'meters-pop' || !active) return;
+    if (!/^(meters|wrapup)-pop$/.test(INITIAL_VIEW) || !active) return;
     const t = setTimeout(() => {
       if (!initialShown) setOpen(true);
       initialShown = true;
