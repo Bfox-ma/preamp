@@ -9,7 +9,7 @@ stopping point and compact while preserving quality information", and the same k
 
 ## Decision
 
-**Every Compact key runs a wrap-up** (`compactSession()`, the `wrapup` IPC, `Wrapup` in `src/core/wrapup.ts`), in two real prompts that stand in the chat as they are:
+**A Compact key runs a wrap-up**, in every session but those whose turn ends are watched (below) (`compactSession()`, the `wrapup` IPC, `Wrapup` in `src/core/wrapup.ts`), in two real prompts that stand in the chat as they are:
 
 1. `HANDOFF`: reach a clean stopping point, start nothing new, write a handoff note. The chat shows two lines of it.
 2. Only when that very turn ends well, with something written: `compactCommand()`. Claude and Antigravity get `/compact` with the `KEEP` rules, Codex its own compaction.
@@ -19,7 +19,7 @@ stopping point and compact while preserving quality information", and the same k
 - **The note is a turn of its own** (`OwnTurn`). The queues join plain messages into one prompt; the note is never joined, and never steers. Its end is known by id: Claude's by the message ids a result answers, Codex's by the turn id, Antigravity's
   by the request it answers. Another turn's end never counts, and an end that cannot be told to be the note's ends the wrap-up as failed. So does a turn cut short (tokens, requests, a refusal, an error, a usage limit).
 - **A compaction counts once the agent showed that it compacted**: Claude's `compact_boundary`, Codex's `contextCompaction` item of that turn, a smaller context reported by Antigravity. A printed reply is not enough.
-- **Main decides** (`Wrapup.allowed`): not when followed, loading, empty, compacting, or wrapping up already, nor while a message of yours with the note's exact text is queued (the queue is plain text, so the two could not be told apart). A second press does nothing.
+- **Main decides** (`Wrapup.allowed`): not when followed, loading, empty, compacting, or wrapping up already, nor while a message of yours with the note's exact text is queued already. One queued later is an ordinary prompt: the note is known by its place in the queue. A second press does nothing.
 - **Stop cancels it.** While it waits, the note is taken back; while it is written, nothing is compacted, even if the note ended well in that moment; while it compacts, the agent is asked to stop. A stopped or failed end is said once in the chat (`endNote()`).
 - **What the surfaces say** (`LaneSummary.wrapup`): while the note waits, the session is still at its work, and the working line, header and cards keep saying so; a card adds "Compact queued", the sidebar's preview card "compact after this turn".
   From the note on they say the step. The Compact keys are off meanwhile, read "Queued" and then "Wrapping up", and name the step and how to cancel it. A card has no Compact key then.
@@ -39,6 +39,8 @@ have replaced the prompt in the user's own config, for typed and automatic compa
 - On Codex your own messages stay word for word. What is kept of the note is encrypted; in a real run a code word that only the agent had said was still known afterwards.
 - Antigravity was not seen to report its context during a `/compact`. If it does not, the wrap-up ends there with "not confirmed", although it may have compacted.
 - Turn Verify on, and Compact loses its note in that session.
+- As before this: a bare `/compact` on a watched Claude or Antigravity session goes busy and then idle, and who watches it sees a turn end.
+- As before this: a `/clear` that you queue behind the note runs after the compaction.
 - For the wrap-up a compacting Codex session is busy, so Stop reaches it and messages wait. Codex refuses a message during a typed `/compact`, as before.
 - A usage limit on the turn before takes the queued note back. A note that hits one ends the wrap-up. When the session continues by itself later it sends the note again, as any prompt, without the compaction.
 - A message steered into Claude's note is answered first; the compaction waits for that.
