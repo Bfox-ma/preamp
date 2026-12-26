@@ -159,8 +159,8 @@
   --c-d9564e: #dda3ae;
   --c-d9564e-rgb: 221 163 174;
   --c-e8828f: #dda3ae;
-  --c-3d4a3e: #202825;
-  --c-4a3c40: #2b2325;
+  --c-3d4a3e: #252c2b;
+  --c-4a3c40: #2f272b;
   --c-55704f: #3a5548;
   --c-714c52: #603f47;
 }
@@ -244,9 +244,9 @@
 :root[data-theme="night"] :is(.pane.split.active, .pane.split.waiting:not(.active)) .lane-head.pnx-head { box-shadow: none; }
 /* ::after: a ring on the pane itself is painted over by its children. */
 :root[data-theme="night"] .pane.split::after { content: ''; position: absolute; inset: 0; z-index: 20; border-radius: inherit; pointer-events: none; }
-:root[data-theme="night"] .pane.split.active::after { box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-theme="night"] .pane.split.active::after { box-shadow: inset 0 0 0 1px #7b7c86; } /* 4:1 on --card: the only mark of the focused pane */
 :root[data-theme="night"] .pane.split.waiting:not(.active)::after { box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.4); }
-/* Upstream's 0.6 drops text in an unfocused pane under 4.5:1; the pane's fill and ring mark the focus. */
+/* Upstream's 0.6 drops text in an unfocused pane under 4.5:1; the pane's ring marks the focus. */
 :root[data-theme="night"] .pane.split:not(.active) :is(.composer, .cbox, .lt-tier, .pc-strip, .pc-foot) { opacity: 1; }
 
 /* Upstream writes 2px and 3px corners as literals: the --r tokens do not reach these. */
@@ -622,23 +622,31 @@
 :root[data-theme="night"] :is(.sd-k, .lsc-k, .lc-lbl, .cx-mtr:not(.sub, .hot) > .cx-k, .dlg-keys, .dlg-box .dlg-foot, .sc-foot, .sc-picker .sc-foot, .hm-foot, .st-at-foot, .st-rw-foot, .st-ed-pos, .tm-foot, .set-nav-foot, .agent-back.st-ah-back, .foot-keys, .wl-hint) { color: var(--ink-3); }
 :root[data-theme="night"] :is(.cs-sw > span.lit, .cs-keys > button.on, .wd-from button.on, .seg button.on, .rk-seg button[aria-checked='true']) { background: rgb(255 255 255 / 0.13); box-shadow: none; color: var(--ink-0); text-shadow: none; }
 
-/* From here: ADR 0040. */
 :root[data-theme="night"] .pane {
   --prompt-fill: #2a2a2e;
   --r8-out: 21px;
+  --r8-ink4: #a3a4ad;
   --r8-well: var(--st-win);
   --r8-well-edge: none;
-  --t-diff-add-word: rgb(var(--c-74ba68-rgb) / 0.11);
-  --t-diff-del-word: rgb(var(--err-rgb) / 0.15);
+  --t-diff-add-word: rgb(var(--c-74ba68-rgb) / 0.06);
+  --t-diff-del-word: rgb(var(--err-rgb) / 0.14);
 }
 
 :root[data-theme="night"] .transcript > * + * { margin-top: 14px; }
 :root[data-theme="night"] .transcript > * + .you { margin-top: 30px; }
 :root[data-theme="night"] .transcript > .you.you-turn + * { margin-top: 16px; }
 :root[data-theme="night"] .transcript > :is(.cli-tool, .cli-group, .cli-group-open) + :is(.cli-tool, .cli-group, .cli-group-open, .turn-sum) { margin-top: 2px; }
-:root[data-theme="night"] .transcript > :not(.you):not(.sticky-prompt):not(.cols-probe):not(.cbox):not(.agent-head) { margin-left: 0; padding-left: 0; }
-:root[data-theme="night"] .transcript > :not(.you):not(.sticky-prompt):not(.cols-probe):not(.cbox):not(.agent-head)::before { content: none; }
-:root[data-theme="night"] .transcript > .cli-tool.cli-click:not(.you):not(.sticky-prompt):not(.cols-probe):not(.cbox):not(.agent-head) { margin-left: -8px; padding-left: 8px; border-radius: var(--r8, 8px); }
+/* studio.css hangs these off a line down the left with five :not()s, which only !important beats: set --in-m, --in-p instead of a margin. */
+:root[data-theme="night"] .transcript > :is(
+  .reply, .cli-tool, .cli-group, .cli-group-open, .cli-out, .cli-more, .turn-sum, .sys-line, .compact-line, .sc-out, .qc-shell-entry, .recap, .st-result, .unseen-rule,
+  .hm, .tx-resuming, .ac-line, .retry-row, .pnx-wait-hint, .bg-out, .wfm-head, .wfm-bar, .wfm-dots, .wfm-main, .wfm-detail, .wf-keys
+) { margin-left: var(--in-m, 0px) !important; padding-left: var(--in-p, 0px) !important; }
+:root[data-theme="night"] .transcript > :is(
+  .reply, .cli-tool, .cli-group, .cli-group-open, .cli-out, .cli-more, .turn-sum, .sys-line, .compact-line, .sc-out, .qc-shell-entry, .recap, .st-result, .unseen-rule,
+  .hm, .tx-resuming, .ac-line, .retry-row, .pnx-wait-hint, .bg-out, .wfm-head, .wfm-bar, .wfm-dots, .wfm-main, .wfm-detail, .wf-keys
+)::before { display: none !important; }
+:root[data-theme="night"] .transcript > .wfm-detail { --in-p: 14px; }
+:root[data-theme="night"] .transcript > .cli-tool.cli-click { --in-m: -8px; --in-p: 8px; border-radius: var(--r8, 8px); }
 
 /* The row stays full width (hover, jump, content-visibility measure it); the bubble is its text. */
 :root[data-theme="night"] .transcript .you.you-turn { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; background: none; box-shadow: none; border-radius: 0; }
@@ -648,17 +656,29 @@
 :root[data-theme="night"] .transcript .you.you-turn .you-meta { position: static; grid-area: 3 / 1 / 4 / 2; justify-self: end; min-height: 20px; padding: 0; background: none; }
 :root[data-theme="night"] .transcript .you.you-turn .you-head .you-time { grid-area: 3 / 2 / 4 / 3; align-self: center; height: auto; padding: 0 6px 0 0; box-shadow: none; font-weight: 400; color: var(--ink-4); }
 
-:root[data-theme="night"] .sticky-prompt.st-pin { height: 36px; margin: 6px 14px 2px; padding-left: 14px; border: 0; border-radius: var(--r12, 12px); background: var(--prompt-fill); overflow: hidden; }
+@container pnx (min-width: 1400px) {
+  :root[data-theme="night"] .transcript .you.you-turn { grid-template-columns: auto minmax(0, 1fr); }
+  :root[data-theme="night"] .transcript .you.you-turn .you-line { justify-self: start; border-radius: var(--r18, 18px) var(--r18, 18px) var(--r18, 18px) var(--r6, 6px); }
+  :root[data-theme="night"] .transcript .you.you-turn :is(.qc-you-imgs, .you-meta) { justify-self: start; }
+  :root[data-theme="night"] .transcript .you.you-turn .you-meta { grid-column: 2; }
+  :root[data-theme="night"] .transcript .you.you-turn .you-head .you-time { grid-column: 1; padding: 0 0 0 6px; }
+}
+
+:root[data-theme="night"] .sticky-prompt.st-pin { height: 36px; margin: 6px 14px 8px; padding-left: 14px; border: 0; border-radius: var(--r12, 12px); background: var(--prompt-fill); overflow: hidden; }
 :root[data-theme="night"] .sticky-prompt.st-pin:hover { background: #303035; }
 :root[data-theme="night"] :is(.st-pin-r, .st-pin-index) { box-shadow: none; }
+:root[data-theme="night"] .st-pin-index:focus-visible { border-radius: var(--r12, 12px); box-shadow: inset 0 0 0 2px var(--action); }
 :root[data-theme="night"] .st-pin-prompt { font-weight: 500; }
 :root[data-theme="night"] :is(.st-pin-kind, .st-pin-time, .st-pin-index) { font-weight: 400; color: var(--ink-3); }
 :root[data-theme="night"] .st-pin-you { color: var(--ink-3); }
 :root[data-theme="night"] .st-pin-arg { color: #a3a4ad; }
 :root[data-theme="night"] :is(.st-pin-hover, .st-turn-pop) { top: 46px; }
 :root[data-theme="night"] .tx-find.low { top: 50px; }
-:root[data-theme="night"] .st-pin ~ .transcript { mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
-:root[data-theme="night"] .st-pin ~ .transcript.fade-bottom { mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 30px), transparent 100%); }
+/* Clears a band under the pill: rows showed through beside it. */
+@container pnx (min-height: 440px) {
+  :root[data-theme="night"] .transcript-wrap:has(> .jump-latest) > .transcript.fade-bottom { mask-image: linear-gradient(to top, transparent 42px, #000 74px); }
+}
+:root[data-theme="night"] .st-pin ~ .transcript { border-top: 1px solid var(--st-line-3); }
 
 :root[data-theme="night"] .transcript .reply .md { font: 400 15px/1.6 var(--font); }
 :root[data-theme="night"] .transcript .reply .md :is(p, ul, ol, blockquote) { margin-bottom: 12px; }
@@ -675,15 +695,15 @@
 :root[data-theme="night"] .transcript .reply.reply-mid:not(:hover) .md :is(b, strong, h1, h2, h3, h4, h5, h6) { color: var(--ink-2); }
 :root[data-theme="night"] .st-result { margin: 18px 0 8px; }
 :root[data-theme="night"] .st-result-rule { background: var(--st-line); }
-:root[data-theme="night"] :is(.st-result-k, .st-result .hf-ro, .st-result .ro) { color: var(--ink-4); font-weight: 400; text-shadow: none; }
+:root[data-theme="night"] :is(.st-result-k, .st-result .hf-ro, .st-result .ro) { color: var(--r8-ink4); font-weight: 400; text-shadow: none; }
 
 :root[data-theme="night"] .cli-ihead { flex-wrap: wrap; row-gap: 0; padding: 4px 0; font-size: 12px; line-height: 18px; }
 :root[data-theme="night"] .transcript > .cli-tool > .cli-ihead > .bullet, :root[data-theme="night"] .cli-ihead > .bullet { position: static; width: 12px; height: 18px; }
 :root[data-theme="night"] .cli-ihead > .bullet > .hf-lamp, :root[data-theme="night"] .transcript > .cli-tool > .cli-ihead > .bullet > .hf-lamp { width: 6px; height: 6px; box-shadow: none; }
 :root[data-theme="night"] .cli-ihead .hf-lamp.done { background: #5f6069; }
-:root[data-theme="night"] .cli-ihead > .cli-kind { min-width: 0; font: 500 13px/18px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .cli-ihead > .cli-kind { min-width: 0; font: 500 13px/18px var(--ui-font); color: var(--ink-2); }
 /* Below 16ch the argument would wrap letter by letter: the readout takes a row of its own first. */
-:root[data-theme="night"] .cli-ihead > .cli-call { flex: 1 1 16ch; color: var(--ink-4); }
+:root[data-theme="night"] .cli-ihead > .cli-call { flex: 1 1 16ch; }
 :root[data-theme="night"] .cli-ihead > .cli-right { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
 /* rtl puts the ellipsis at the start; <bdi> keeps the path itself left to right. */
 :root[data-theme="night"] .cli-ihead > .cli-path { direction: rtl; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -691,22 +711,22 @@
 /* useCols folds output at this width: both sides of .cli-well's padding. */
 :root[data-theme="night"] .transcript .cols-probe .cli-out-body { margin-right: 28px; }
 :root[data-theme="night"] .cli-open:not(:hover) { background: none; }
-:root[data-theme="night"] .ctx-line > .cli-out-body { padding: 0; background: none; box-shadow: none; color: var(--ink-4); font-family: var(--ui-font); }
+:root[data-theme="night"] .ctx-line > .cli-out-body { padding: 0; background: none; box-shadow: none; color: var(--r8-ink4); font-family: var(--ui-font); }
 :root[data-theme="night"] .ctx-k { font-weight: 600; color: var(--warn); text-shadow: none; }
 :root[data-theme="night"] .ctx-line.waste .ctx-k { color: var(--err); text-shadow: none; }
-:root[data-theme="night"] .ctx-arg { font-weight: 400; color: var(--ink-3); }
+:root[data-theme="night"] .ctx-arg { font-weight: 400; color: var(--ink-2); }
 
 :root[data-theme="night"] .cli-strip, :root[data-theme="night"] .cli-group:hover > .cli-strip { height: 26px; border-radius: 0; background: none; box-shadow: none; }
-:root[data-theme="night"] .cli-strip-lead { gap: 9px; padding: 0 9px 0 0; color: var(--ink-4); }
+:root[data-theme="night"] .cli-strip-lead { gap: 9px; padding: 0 9px 0 0; color: var(--ink-3); }
 :root[data-theme="night"] .cli-strip-lead > svg { width: 12px; }
 :root[data-theme="night"] .cli-strip-lead > .hf-lamp { order: 1; }
 :root[data-theme="night"] .cli-strip-lead > .hf-lamp.done { display: none; }
 :root[data-theme="night"] .cli-strip-cell { gap: 5px; padding: 0 14px 0 0; }
 :root[data-theme="night"] .cli-strip-cell + .cli-strip-cell::before { content: none; }
-:root[data-theme="night"] .cli-strip-cell > .hf-label { font-size: 13px; color: var(--ink-4); }
-:root[data-theme="night"] .cli-strip-cell > :is(.cli-strip-n, .cli-strip-arg) { font-weight: 400; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+:root[data-theme="night"] .cli-strip-cell > .hf-label { font-size: 13px; color: var(--ink-3); }
+:root[data-theme="night"] .cli-strip-cell > :is(.cli-strip-n, .cli-strip-arg) { font-weight: 400; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 :root[data-theme="night"] .cli-strip-cell > .cli-strip-arg { font-size: 12px; }
-:root[data-theme="night"] .cli-strip-t { color: var(--ink-4); font-weight: 400; font-variant-numeric: tabular-nums; }
+:root[data-theme="night"] .cli-strip-t { color: var(--r8-ink4); font-weight: 400; font-variant-numeric: tabular-nums; }
 :root[data-theme="night"] .cli-group:hover > .cli-strip :is(.hf-label, .cli-strip-n, .cli-strip-arg, .cli-strip-lead) { color: var(--ink-1); }
 :root[data-theme="night"] .cli-group:focus-visible > .cli-strip { outline: 1.5px solid var(--action); outline-offset: 2px; border-radius: var(--r6, 6px); }
 :root[data-theme="night"] .cli-group-calls::before { left: 5.5px; border-left-color: var(--st-line); }
@@ -722,24 +742,47 @@
 :root[data-theme="night"] :is(.transcript, .dlg) .cdiff { margin: 4px 0 8px; padding: 8px 0; border-radius: var(--r12, 12px); background: var(--st-win); box-shadow: none; line-height: 20px; }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl :is(.cln, .sg) { line-height: 20px; }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl.del .tx { color: #cfc0c4; }
-:root[data-theme="night"] :is(.transcript, .dlg) .cdl.add { background: rgb(var(--c-74ba68-rgb) / 0.09); }
-:root[data-theme="night"] :is(.transcript, .dlg) .cdl.del { background: rgb(var(--err-rgb) / 0.09); }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdl.add { background: rgb(var(--c-74ba68-rgb) / 0.13); }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdl.del { background: rgb(var(--err-rgb) / 0.13); }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl.add .sg { color: var(--success); }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl.del .sg { color: var(--err); }
-:root[data-theme="night"] :is(.transcript, .dlg) .cdl .w { border-radius: 3px; }
+/* The line carries the change: a stronger fill takes the syntax colours under 4.5:1. */
+:root[data-theme="night"] :is(.cdl, .chg-cell).add .w { box-shadow: inset 0 -2px 0 rgb(var(--c-74ba68-rgb) / 0.75); }
+:root[data-theme="night"] :is(.cdl, .chg-cell).del .w { box-shadow: inset 0 -2px 0 rgb(var(--err-rgb) / 0.75); }
 :root[data-theme="night"] .cdiff.dimmed .cdl > * { opacity: 1; }
 
-/* Upstream's pnx is the whole pane: beside an open file the chat is narrower and .pc-strip's cells overlap. */
-:root[data-theme="night"] .fpcol-chat { container: pnx / inline-size; }
-/* Without a floor, a long .agent-panel in a short pane squeezes this to 1px and .st-pin covers .spin-sub. */
-:root[data-theme="night"] .transcript-wrap { min-height: 84px; }
-:root[data-theme="night"] .dock { min-height: 0; }
-:root[data-theme="night"] .dock > * { flex: none; }
-:root[data-theme="night"] .dock > .agent-panel { flex: 0 1 auto; min-height: 0; padding-bottom: 14px; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(to top, transparent, #000 14px); }
+/* Upstream's pnx is the whole pane: beside an open file the chat is narrower and .pc-strip's cells overlap. size: for cqh below. */
+:root[data-theme="night"] .fpcol-chat { container: pnx / size; overflow: hidden auto; }
+/* The dock never shrinks, so what grows in it is capped against the pane; the transcript takes the rest, down to nothing. */
+:root[data-theme="night"] .dock, :root[data-theme="night"] .dock > * { flex: none; }
+:root[data-theme="night"] .transcript-wrap:not(:has(> :is(.st-pin-hover, .st-turn-pop, .tx-find))) { overflow: clip; }
+:root[data-theme="night"] .composer textarea { max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
+:root[data-theme="night"] .composer.qc-grown textarea { min-height: min(9em, max(48px, calc(100cqh - 300px))); max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
+:root[data-theme="night"] .composer.qc-folded textarea { max-height: 1.5em; }
+:root[data-theme="night"] .pc-queues { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: max(28px, calc(100cqh - 480px)); margin-left: -8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+:root[data-theme="night"] .pc-queues > .pc-queue { flex: none; margin-left: 0; }
+:root[data-theme="night"] .lt-list { max-height: max(36px, min(196px, calc(100cqh - 400px))); }
+:root[data-theme="night"] .dock > .qc-pop.st-at { max-height: max(72px, calc(100cqh - 380px)); overflow-y: auto; }
+:root[data-theme="night"] .dock > .agent-panel { max-height: max(120px, calc(100cqh - 340px)); padding-bottom: 14px; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(to top, transparent, #000 14px); }
+/* No height for a whole agent card here: pills in one row, scrolled sideways. */
+@container pnx (max-height: 440px) {
+  :root[data-theme="night"] .dock > .agent-panel { display: flex; flex-direction: row; align-items: center; gap: 6px; max-height: none; padding: 0; overflow: auto hidden; mask-image: linear-gradient(to left, transparent, #000 24px); }
+  :root[data-theme="night"] .agent-panel > :is(.agent-cards, .agent-chips) { flex: none; display: flex; flex-wrap: nowrap; gap: 6px; margin: 0; }
+  :root[data-theme="night"] .agent-panel > .agent-panel-head { flex: none; order: 1; margin: 0 24px 0 0; }
+  :root[data-theme="night"] .agent-panel > .agent-panel-head > :is(.hf-label, .hf-rule), :root[data-theme="night"] .agent-pick.agent-card > :is(.agent-card-now, .agent-card-meta, .wf-card-bar) { display: none; }
+  :root[data-theme="night"] .agent-pick.agent-card { flex-direction: row; align-items: center; gap: 8px; max-width: 280px; height: 24px; padding: 0 10px 0 9px; border-radius: var(--r12, 12px); }
+  :root[data-theme="night"] .agent-card-task { margin: 0; }
+}
+@container pnx (max-height: 320px) {
+  :root[data-theme="night"] .spin-sub:has(.spin-tip) { display: none; }
+}
+@container pnx (max-height: 270px) {
+  :root[data-theme="night"] .sticky-prompt.st-pin { display: none; }
+}
 
 :root[data-theme="night"] .pane .cbox.dlg {
   --ask-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z'/%3E%3Cpath d='M8.8 12l2.2 2.2 4.2-4.4'/%3E%3C/svg%3E");
-  gap: 12px; padding: 16px 18px; scroll-margin-bottom: 20px; border-radius: var(--r16, 16px); outline: 0; background: var(--raised); box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.22);
+  gap: 9px; padding: 13px 16px 12px; scroll-margin-bottom: 20px; border-radius: var(--r16, 16px); outline: 0; background: var(--raised); box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.22);
 }
 :root[data-theme="night"] .pane .cbox.dlg.cbox-ask { --ask-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.7'/%3E%3Cpath d='M12 16.6v.1'/%3E%3C/svg%3E"); }
 :root[data-theme="night"] .pane .cbox.dlg.cbox-plan { --ask-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='3.5' width='15' height='17' rx='3'/%3E%3Cpath d='M8.5 8.5h7M8.5 12h7M8.5 15.5h4'/%3E%3C/svg%3E"); }
@@ -748,9 +791,9 @@
 :root[data-theme="night"] .pane .cbox.dlg .dlg-title { font: 600 15px/1.4 var(--ui-font); color: var(--ink-0); }
 :root[data-theme="night"] .pane .cbox.dlg .dlg-head .cbox-title { font-weight: 600 !important; } /* styles.css: .dock .cbox-title, 400 !important */
 :root[data-theme="night"] .pane .cbox.dlg .cbox-from { font-weight: 400; color: var(--ink-3); }
-/* Only the folder may shrink, never the file's name. */
-:root[data-theme="night"] .pane .cbox.dlg .dlg-target { display: flex; font-size: 12.5px; line-height: 21px; color: var(--ink-1); }
-:root[data-theme="night"] .dlg-target > .dim { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The name is a bare text node and takes no flex rules: the folder gets the order and only the room left. */
+:root[data-theme="night"] .pane .cbox.dlg .dlg-target { display: flex; align-items: baseline; gap: 10px; font-size: 13px; line-height: 21px; color: var(--ink-0); white-space: normal; overflow-wrap: anywhere; }
+:root[data-theme="night"] .pane .cbox.dlg .dlg-target > .dim { order: 1; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-3); }
 :root[data-theme="night"] .dlg-badge { padding: 0; box-shadow: none; }
 :root[data-theme="night"] .dlg-head > .dlg-badge { order: 1; }
 :root[data-theme="night"] .dlg-head > .dlg-fill { order: 2; }
@@ -766,26 +809,28 @@
 :root[data-theme="night"] .dlg .cbox-inner:has(> .cdiff) { padding: 0; background: none; }
 :root[data-theme="night"] .dlg .cbox-inner > .cdiff { margin: 0; }
 :root[data-theme="night"] .dlg .cmenu { gap: 4px; border-radius: 0; box-shadow: none; }
-:root[data-theme="night"] .dlg .cmenu-row { min-height: 36px; padding: 6px 10px; border-radius: var(--r10, 10px); background: rgb(255 255 255 / 0.03); }
+:root[data-theme="night"] .dlg .cmenu-row { min-height: 32px; padding: 5px 10px; border-radius: var(--r10, 10px); background: rgb(255 255 255 / 0.03); }
 :root[data-theme="night"] .dlg .cmenu-row + .cmenu-row { box-shadow: none; }
 :root[data-theme="night"] .dlg .cmenu-row:hover { background: rgb(255 255 255 / 0.06); }
-:root[data-theme="night"] .dlg .cmenu-row.on, :root[data-theme="night"] .dlg .cmenu-row + .cmenu-row.on { background: rgb(184 173 227 / 0.15); box-shadow: inset 0 0 0 1px rgb(184 173 227 / 0.5); }
+:root[data-theme="night"] .dlg .cmenu-row.on, :root[data-theme="night"] .dlg .cmenu-row + .cmenu-row.on { background: rgb(184 173 227 / 0.22); box-shadow: inset 0 0 0 1.5px var(--action); }
 :root[data-theme="night"] .dlg .cmenu-row:focus-visible { outline: 1.5px solid var(--action); outline-offset: 1px; border-radius: var(--r10, 10px); }
 :root[data-theme="night"] .dlg .cmenu-row .dlg-cap { min-width: 22px; height: 20px; background: rgb(255 255 255 / 0.07); }
 :root[data-theme="night"] .dlg .cmenu-row.on .dlg-cap { background: var(--action); color: var(--accent-ink); }
 :root[data-theme="night"] .dlg-batch-rows { border: 0; border-radius: var(--r12, 12px); background: rgb(255 255 255 / 0.03); }
-:root[data-theme="night"] .dlg-batch-row { min-height: 40px; }
+:root[data-theme="night"] .dlg-batch-row { min-height: 36px; }
 :root[data-theme="night"] .dlg-batch-row > .dlg-badge { min-width: 34px; }
-:root[data-theme="night"] .dlg-batch-row.on { background: rgb(184 173 227 / 0.13); }
+:root[data-theme="night"] .dlg-batch-row.on { background: rgb(184 173 227 / 0.22); }
+:root[data-theme="night"] .dlg-batch-row.on :is(.dim, .hf-ro, .dlg-badge:not(.warn) .hf-label) { color: var(--ink-1); }
+:root[data-theme="night"] .dlg-batch-row.on .dlg-link { color: var(--action-hi); }
 :root[data-theme="night"] .dlg-check.on { background: var(--action); border-color: var(--action); color: var(--accent-ink); }
 :root[data-theme="night"] .dlg-docbar { border: 0; border-radius: var(--r14, 14px); background: #2a2a2e; box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.22), 0 -10px 24px rgb(0 0 0 / 0.35); }
 
 :root[data-theme="night"] :is(.composer.pc-card, .composer.pc-card.pc-work) { padding: 14px 10px 8px 18px; border-radius: var(--r20, 20px) var(--r20, 20px) 0 0; background: var(--raised); box-shadow: none; }
-:root[data-theme="night"] :is(.pc-strip, .pc-strip.pc-work) { height: 38px; padding: 0 8px 4px; border-radius: 0 0 var(--r20, 20px) var(--r20, 20px); background: var(--raised); box-shadow: none; }
+:root[data-theme="night"] :is(.pc-strip, .pc-strip.pc-work) { height: var(--strip-h); padding: 0 8px 4px; border-radius: 0 0 var(--r20, 20px) var(--r20, 20px); background: var(--raised); box-shadow: none; }
 :root[data-theme="night"] :is(.lt-tier, button.lt-tier.lt-closed, .lt-head) { border-radius: var(--r20, 20px) var(--r20, 20px) 0 0; }
 :root[data-theme="night"] :is(.lt-tier, button.lt-tier.lt-closed) { border: 0; background: var(--raised); box-shadow: inset 0 -1px 0 var(--st-line); }
-/* 38px: .pc-strip's height; the ring runs round both boxes. */
-:root[data-theme="night"] .dock > .composer.pc-card::after { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: -38px; z-index: 1; width: auto; height: auto; border-radius: var(--r20, 20px); background: none; box-shadow: inset 0 0 0 1px var(--st-line-2); pointer-events: none; transition: box-shadow 0.2s var(--ease-out); }
+:root[data-theme="night"] .dock { --strip-h: 40px; }
+:root[data-theme="night"] .dock > .composer.pc-card::after { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: calc(-1 * var(--strip-h)); z-index: 1; width: auto; height: auto; border-radius: var(--r20, 20px); background: none; box-shadow: inset 0 0 0 1px var(--st-line-2); pointer-events: none; transition: box-shadow 0.2s var(--ease-out); }
 :root[data-theme="night"] .composer.pc-card.pc-tiered { border-radius: 0; }
 :root[data-theme="night"] .dock > .composer.pc-card.pc-tiered::after { border-radius: 0 0 var(--r20, 20px) var(--r20, 20px); clip-path: inset(1px 0 0); }
 :root[data-theme="night"] .dock > .lt-tier { --ring: var(--st-line-2); position: relative; }
@@ -795,7 +840,13 @@
 :root[data-theme="night"] .dock > .composer.pc-card.pc-work::after { background: none; box-shadow: inset 0 0 0 1px rgb(var(--work-rgb) / 0.3); }
 :root[data-theme="night"] .dock > .composer.pc-card.qc-shell::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--qc-bash) 60%, transparent); }
 :root[data-theme="night"] .dock > .composer.pc-card:not(.qc-shell):focus-within::after { box-shadow: inset 0 0 0 1px rgb(184 173 227 / 0.6); }
-:root[data-theme="night"] .pc-strip .pc-cell { border-radius: var(--r8, 8px); text-shadow: none; font-weight: 400; color: var(--ink-3); }
+:root[data-theme="night"] .pc-strip .pc-cell { border-radius: var(--r8, 8px); text-shadow: none; font-weight: 400; color: var(--ink-2); }
+:root[data-theme="night"] .dock > .pc-strip :is(.pc-cell, .pc-cell *):not(.pc-lamp, .acct-mark, svg, svg *) { font-size: 13px !important; } /* the 12px list above outranks any selector here */
+:root[data-theme="night"] .pc-strip .pc-cell.pc-ib > svg { width: 16px; height: 16px; }
+@container pnx (max-width: 480px) {
+  :root[data-theme="night"] .dock > .pc-strip :is(.pc-cell, .pc-cell *):not(.pc-lamp, .acct-mark, svg, svg *) { font-size: 12px !important; }
+  :root[data-theme="night"] .dock > .pc-strip .pc-cell.pc-cell { gap: 5px; padding: 0 5px; }
+}
 :root[data-theme="night"] .pc-strip .pc-cell + .pc-cell::before { content: none; }
 :root[data-theme="night"] .pc-strip > .pc-cell.pc-acct.pc-acct-lit { margin: 0; padding: 0 10px; border: 0; border-radius: var(--r8, 8px); background: none; box-shadow: none; }
 :root[data-theme="night"] .pc-strip > .pc-cell.pc-acct.pc-acct-lit:hover { background: rgb(255 255 255 / 0.05); }
@@ -809,29 +860,33 @@
 :root[data-theme="night"] .hm { scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: transparent transparent; gap: 22px; }
 :root[data-theme="night"] .hm:hover { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
 /* 10px: its scrollbar, outside the column, or the cards end short of the prompt card. */
-:root[data-theme="night"] .transcript > .hm:not(.you):not(.sticky-prompt):not(.cols-probe):not(.cbox):not(.agent-head) { width: calc(min(880px, 100%) + 10px); margin-left: max(0px, calc((100% - 880px) / 2)); }
+:root[data-theme="night"] .transcript > .hm { --in-m: max(0px, calc((100% - 880px) / 2)); width: calc(min(880px, 100%) + 10px); }
 :root[data-theme="night"] .fpcol-chat:has(.hm) > .dock { padding-inline: max(28px, calc((100% - 880px) / 2 - 7px)) max(42px, calc((100% - 880px) / 2 + 7px)); }
 :root[data-theme="night"] .hm-disp { margin: 12px 0 0; padding: 10px; border-radius: var(--r16, 16px); background: var(--raised); box-shadow: none; }
-:root[data-theme="night"] .hm-mtr { height: 30px; border-radius: var(--r8, 8px); font-weight: 400; font-size: 13px; }
+:root[data-theme="night"] .hm-mtr { height: 30px; border-radius: var(--r8, 8px); font-weight: 400; font-size: 13px; color: var(--ink-1); }
+:root[data-theme="night"] :is(.hm-rst, .hm-mtr .hm-wk:not(.w, .c)) { color: var(--ink-2); }
 :root[data-theme="night"] .hm-mtr.on { background: rgb(255 255 255 / 0.06); box-shadow: none; }
 :root[data-theme="night"] .hm-mtr.on .hm-mn { font-weight: 600; color: var(--ink-0); }
 :root[data-theme="night"] .hm-key > span:last-child:not(.hm-lamp):not(.hm-dot) { color: #a3a4ad; }
 :root[data-theme="night"] .hm-set { margin-top: 8px; padding: 10px 6px 2px; border-top-color: var(--st-line); }
 :root[data-theme="night"] .hm-hd { height: auto; padding: 0 4px; background: none; }
-:root[data-theme="night"] .hm-hd h2 { font: 600 14px/20px var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .hm-hd h2 { font: 600 15px/20px var(--ui-font); color: var(--ink-0); }
 :root[data-theme="night"] .hm-hd > .hm-lamp:not(.on) { display: none; }
-:root[data-theme="night"] .hm-hv { font-weight: 400; color: var(--ink-4); }
+:root[data-theme="night"] .hm-hv { font-weight: 400; color: var(--ink-2); }
 :root[data-theme="night"] .hm-ub { padding: 10px 0 0; }
 :root[data-theme="night"] .hm-keys { gap: 8px; }
-:root[data-theme="night"] .hm-key { height: 28px; padding: 0 10px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.05); box-shadow: none; font: 400 12.5px/1 var(--ui-font); }
-:root[data-theme="night"] .hm-chip { height: 34px; padding: 0 13px; border-radius: var(--r10, 10px); background: var(--raised); box-shadow: none; font: 400 13px/1 var(--ui-font); }
+:root[data-theme="night"] .hm-key { height: 28px; padding: 0 10px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.08); box-shadow: none; font: 400 12.5px/1 var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .hm-chip { height: 34px; padding: 0 13px; border-radius: var(--r10, 10px); background: rgb(255 255 255 / 0.08); box-shadow: none; font: 500 13px/1 var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .hm-chip:disabled { opacity: 0.6; }
+:root[data-theme="night"] .hm-dot { background: var(--proj, #6b6c75); }
 :root[data-theme="night"] .hm-chip.cmd { font-family: var(--ui-font); }
-:root[data-theme="night"] .hm-chip.add { background: none; box-shadow: inset 0 0 0 1px var(--st-line-3); }
-:root[data-theme="night"] :is(.hm-key, .hm-chip):hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
+:root[data-theme="night"] .hm-chip.add { background: none; box-shadow: inset 0 0 0 1px var(--st-lit); }
+:root[data-theme="night"] :is(.hm-key, .hm-chip):hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
 :root[data-theme="night"] :is(.hm-chip.sel, .hm-key.sel, .hm-key.lit) { background: rgb(184 173 227 / 0.15); box-shadow: inset 0 0 0 1px rgb(184 173 227 / 0.5); color: var(--ink-0); }
 :root[data-theme="night"] .hm-search { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--r12, 12px); background: var(--raised); box-shadow: none; }
 :root[data-theme="night"] .hm-search:focus-within { box-shadow: inset 0 0 0 1px rgb(184 173 227 / 0.6); }
 :root[data-theme="night"] .hm-search input { font: 400 13px/20px var(--ui-font); }
+:root[data-theme="night"] .hm-search input::placeholder { color: #a3a4ad; }
 :root[data-theme="night"] .hm-crow { padding: 9px 8px; border-bottom-color: var(--st-line-2); }
 :root[data-theme="night"] .hm-crow.on { background: rgb(255 255 255 / 0.05); box-shadow: none; border-radius: var(--r8, 8px); }
 :root[data-theme="night"] .hm-go { font-weight: 400; letter-spacing: normal; }
@@ -840,7 +895,7 @@
 :root[data-theme="night"] .pane .spin-sub .elbow, :root[data-theme="night"] .spin-tip .hf-label::after { display: none; }
 :root[data-theme="night"] .spin-tip { display: inline; } /* flex: clipped with no ellipsis */
 :root[data-theme="night"] .spin-tip .hf-label { margin-right: 8px; }
-:root[data-theme="night"] .transcript > .cli-out.sys { padding-left: 21px; }
+:root[data-theme="night"] .transcript > .cli-out { --in-p: 21px; }
 :root[data-theme="night"] .transcript > .cli-out.sys .elbow { display: none; }
 /* Sticky counts from inside the scroller's 18px padding; the -20px shadow hides text scrolling through the 6px left above. */
 :root[data-theme="night"] .transcript.agent-view .agent-head.st-ah { top: -12px; --ink-4: #a3a4ad; --hf-label: #a3a4ad; border-radius: var(--r14, 14px); background: var(--prompt-fill); box-shadow: 0 -20px 0 var(--st-bg), 0 8px 20px rgb(0 0 0 / 0.3); }

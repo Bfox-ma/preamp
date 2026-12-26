@@ -1823,7 +1823,7 @@ export const Composer = React.memo(function Composer({
         }}
       >
         {!FIXED_LOOK && <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />}
-        {queue?.map((q, i) => (
+        {!!queue?.length && <div className="pc-queues">{queue.map((q, i) => (
           <div key={i} className="pc-queue" title="Up in an empty prompt takes every queued message back">
             <Ico n="return" />
             <span className="pc-queue-tag">Queued · after turn</span>
@@ -1831,7 +1831,7 @@ export const Composer = React.memo(function Composer({
             <button className="pc-queue-btn" tabIndex={-1} onMouseDown={keep} onClick={() => onQueueEdit?.(i)}>Edit</button>
             <button className="pc-queue-btn" tabIndex={-1} onMouseDown={keep} onClick={() => onQueueRemove?.(i)}>Remove</button>
           </div>
-        ))}
+        ))}</div>}
         {thumbs.length > 0 && (
           <div className="qc-thumbs">
             {thumbs.map(([n, img]) => (

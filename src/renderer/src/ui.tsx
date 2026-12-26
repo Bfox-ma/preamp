@@ -341,7 +341,7 @@ export function CallHead({ label, arg, lamp, right, children }: { label: string;
       <span className="bullet" aria-hidden="true"><span className={`hf-lamp ${lamp}`} /></span>
       <span className="cli-kind">{kind}</span>
       <span className={`cli-call${file ? ' cli-path' : ''}`} title={file ? text : undefined}>
-        {file ? <bdi>{text}</bdi> : text}
+        {file ? <bdi dir="ltr">{text}</bdi> : text}
         {children}
       </span>
       {right && <span className="cli-right">{right}</span>}
