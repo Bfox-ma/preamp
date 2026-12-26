@@ -5,13 +5,15 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChangeStat, LaneSummary, WireState } from '../../main/index';
 import { nowSummary, planLine, type Now } from '../../core/now';
-import { agentLabel, fmtDuration } from '../../core/tools';
+import { rowText } from '../../core/rowname';
+import { agentLabel, engineLabel, fmtDuration } from '../../core/tools';
 import { INITIAL_VIEW, k, meterTone, openChangeIn, resetsPhrase, splitTouched, tilde } from './common';
 import { openAgentIn, useTick } from './Agents';
 import { openContext } from './Context';
 import type { Limits } from './Accounts';
 import { Hover } from './Hover';
-import { Ico } from './icons';
+import { AccountMark, Ico, type AccountMarkKind } from './icons';
+import type { AiMeter } from './Meters';
 import { ServerKeys, ServerLog } from './Servers';
 import { OPEN_USAGE } from './Usage';
 import { toolName } from './ui';
@@ -373,14 +375,14 @@ function paceOf(resetsAt: number | undefined, windowSec: number): number | undef
 }
 const openUsage = () => window.dispatchEvent(new Event(OPEN_USAGE));
 
-function SegMeter({ label, pct, pace, right, more, onClick }: { label: string; pct?: number; pace?: number; right: string; more: string[]; onClick: (el: HTMLElement) => void }) {
+function SegMeter({ label, ai, pct, pace, right, more, onClick }: { label: string; ai?: AccountMarkKind; pct?: number; pace?: number; right: string; more: string[]; onClick: (el: HTMLElement) => void }) {
   const n = 30;
   const lit = Math.round((Math.max(0, Math.min(100, pct ?? 0)) / 100) * n);
   const mark = pace === undefined ? -1 : Math.min(n - 1, Math.round((pace / 100) * n));
   return (
     <Hover side="left" card={() => more.map((x, i) => <div key={i} className={i ? 'hv-item' : 'hv-title'}>{x}</div>)}>
     <button className="now-b sd-meter" aria-label={more.join(', ')} onClick={(e) => onClick(e.currentTarget)}>
-      <span className="sd-k">{label}</span>
+      <span className="sd-k">{ai && <AccountMark kind={ai} size={12} glow={false} />}{label}</span>
       <span className={`sd-segs${meterTone(pct, label === 'Context' ? 'context' : 'usage')}`} aria-hidden="true">
         {Array.from({ length: n }, (_, i) => <i key={i} className={`${i < lit ? 'on ' : ''}z${Math.min(2, Math.floor((i * 3) / n))}${i === mark ? ' pace' : ''}`} />)}
       </span>
@@ -391,15 +393,17 @@ function SegMeter({ label, pct, pace, right, more, onClick }: { label: string; p
 }
 
 export type UsageKey = { id: string; label: React.ReactNode; title?: string; disabled?: boolean; run?: () => void };
-function ContextMeter({ s }: { s: WireState }) {
+/** ai: named once the window has more than one. */
+function ContextMeter({ s, ai }: { s: WireState; ai?: AccountMarkKind }) {
   const live = useTokens();
   const pct = s.ctxTokens > 0 ? Math.round((s.ctxTokens / s.ctxMax) * 100) : undefined;
   const n = live.laneId === s.laneId ? live.n : s.totalTokens;
   const total = `${k(n)} tokens ${s.engine ? 'used' : 'written'} in this session${s.engine === 'antigravity' && s.busy ? ', before this turn' : ''}`;
-  return <SegMeter label="Context" onClick={(el) => pct !== undefined && openContext(s.laneId, el)} pct={pct} right={pct === undefined ? '-' : `${pct}%`} more={pct === undefined ? ['Context: nothing sent yet'] : [`Context: ${pct}% used`, `${k(s.ctxTokens)} of ${k(s.ctxMax)} tokens`, total]} />;
+  const what = ai ? `${engineLabel(ai)} context` : 'Context';
+  return <SegMeter label="Context" ai={ai} onClick={(el) => pct !== undefined && openContext(s.laneId, el)} pct={pct} right={pct === undefined ? '-' : `${pct}%`} more={pct === undefined ? [`${what}: nothing sent yet`] : [`${what}: ${pct}% used`, `${k(s.ctxTokens)} of ${k(s.ctxMax)} tokens`, total]} />;
 }
 
-function UsageSec({ s, lim, slim, keys }: { s: WireState; lim?: Limits; slim: boolean; keys: UsageKey[] }) {
+function UsageSec({ s, lim, slim, keys, others }: { s: WireState; lim?: Limits; slim: boolean; keys: UsageKey[]; others: AiMeter[] }) {
   const meter = (label: string, what: string, w: { pct: number; resetsAt?: number } | undefined, sec: number) => {
     if (slim || !w) return null;
     const pct = Math.round(w.pct);
@@ -408,7 +412,10 @@ function UsageSec({ s, lim, slim, keys }: { s: WireState; lim?: Limits; slim: bo
   };
   return (
     <Sec id="usage" label="Usage">
-      <ContextMeter s={s} />
+      <ContextMeter s={s} ai={others.length ? (s.engine ?? 'claude') : undefined} />
+      {others.map(({ l, kind, pct }) => (
+        <SegMeter key={kind} label="Context" ai={kind} onClick={(el) => openContext(l.id, el)} pct={pct} right={`${pct}%`} more={[`${engineLabel(kind)} context: ${pct}% used`, rowText(l.name, l.swatch), `${k(l.ctxTokens)} of ${k(l.ctxMax)} tokens`]} />
+      ))}
       {meter('5 hours', '5-hour window', lim?.five_hour, 5 * 3600)}
       {meter('Week', 'Weekly window', lim?.seven_day, 7 * 86400)}
       <div className="sd-foot">
@@ -428,7 +435,7 @@ export function NowBlock({ s, me, data, needs, suggest, server, onServer, usage 
   server?: string;
   onServer: (id: string | undefined) => void;
   /** Left out while the rack has it off. */
-  usage?: { lim?: Limits; slim: boolean; keys: UsageKey[] };
+  usage?: { lim?: Limits; slim: boolean; keys: UsageKey[]; others: AiMeter[] };
 }) {
   const { now } = data;
   return (

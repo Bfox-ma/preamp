@@ -918,6 +918,8 @@
 :root[data-theme="night"] .pnx-info .pnx-step { flex: 1 1 120px; max-width: max-content; padding-block: 0; line-height: 20px; }
 :root[data-theme="night"] .pnx-where { flex: 0 1 auto; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme="night"] .pnx-where > .dirty-dot { display: inline-block; width: 5px; height: 5px; margin-left: 6px; vertical-align: middle; }
+/* The meters keep their width: what .pnx-info says gives way first. */
+:root[data-theme="night"] .pnx-info:has(+ .mts) { flex: 1000 1 0; }
 :root[data-theme="night"] .pnx-head .pnx-act { flex: none; width: 28px; height: 28px; border-radius: var(--r7, 7px); }
 :root[data-theme="night"] .pnx-head .tabs { height: 28px; }
 :root[data-theme="night"] .pnx-head .tabs button > svg { display: none; }
@@ -1014,6 +1016,64 @@
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 4px; }
 }
 
+/*
+ * Context meters (ADR 0048). As the header narrows, in this order: the other AIs' bars and Compact, a third AI, the tab in view's
+ * Compact, the other AIs, its own bar. Its mark and percent never go. The popover has all of it at any width.
+ */
+:root[data-theme="night"] :is(.mts, .mt) { display: flex; align-items: center; }
+:root[data-theme="night"] .mts { flex: none; gap: 2px; margin-right: 4px; }
+:root[data-theme="night"] .mt { flex: none; gap: 6px; font: 500 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+:root[data-theme="night"] .mts > .mt { height: 26px; padding: 0 6px; border-radius: var(--r7, 7px); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .mts > .mt:is(:hover, [aria-expanded='true']) { background: var(--st-hover); }
+:root[data-theme="night"] .mt > .acct-mark { color: var(--ink-3); }
+:root[data-theme="night"] .mt.warm > span:last-child { color: var(--warn); }
+:root[data-theme="night"] .mt.hot > span:last-child { color: var(--err); }
+:root[data-theme="night"] .mt-bar { width: 30px; height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
+:root[data-theme="night"] .mt-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--ink-2); }
+:root[data-theme="night"] .mt.warm > .mt-bar > i { background: var(--warn); }
+:root[data-theme="night"] .mt.hot > .mt-bar > i { background: var(--err); }
+:root[data-theme="night"] .mt-pill { flex: none; height: 22px; padding: 0 9px; border-radius: 11px; background: rgb(var(--err-rgb) / 0.13); font: 500 12px/16px var(--ui-font); color: var(--err); white-space: nowrap; transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .mt-pill:not([aria-disabled='true']):hover { background: rgb(var(--err-rgb) / 0.26); }
+:root[data-theme="night"] .mt-pill[aria-disabled='true'] { background: rgb(255 255 255 / 0.05); }
+:root[data-theme="night"] :is(.mts > .mt, .mt-pill, .mtp-key):focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
+@container (max-width: 760px) { :root[data-theme="night"] .mts > .mt-pill.mt-o, :root[data-theme="night"] .mts > .mt-o > .mt-bar { display: none; } }
+@container (max-width: 640px) { :root[data-theme="night"] .mts > .mt-o ~ .mt-o { display: none; } }
+@container (max-width: 620px) {
+  :root[data-theme="night"] .mts:has(> .mt-o) > .mt-pill { display: none; }
+  /* Three tabs or more need its room sooner. */
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; }
+}
+@container (max-width: 520px) { :root[data-theme="night"] .mts > .mt-pill { display: none; } }
+@container (max-width: 500px) { :root[data-theme="night"] .mts > .mt-o { display: none; } }
+@container (max-width: 440px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; } }
+@container (max-width: 340px) { :root[data-theme="night"] .mts > .mt > .mt-bar { display: none; } }
+@container (max-width: 300px) {
+  :root[data-theme="night"] .mts { margin-right: 0; }
+  :root[data-theme="night"] .mts > .mt { gap: 5px; padding: 0 3px; }
+}
+/* Four windows beside a wide Details, in the smallest app window. */
+@container (max-width: 240px) {
+  :root[data-theme="night"] .pnx-head .tabs { --view-pad: 2px; }
+  :root[data-theme="night"] .pnx-head .tabs .count { display: none; }
+}
+
+:root[data-theme="night"] .sb-pop.mtp { width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 12px 14px 14px; overflow-y: auto; transform-origin: top right; animation: cl-pop var(--spring-small-t) var(--spring-small); }
+:root[data-theme="night"] .mtp-ai + .mtp-ai { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--st-line-3); }
+:root[data-theme="night"] .mtp-ai > h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 2px; font: 600 13px/20px var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .mtp-tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--ink-3); }
+:root[data-theme="night"] .mtp-t { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; column-gap: 8px; font: 400 12px/22px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .mtp-t > .uc-m { margin-top: 0; font-size: 13px; color: var(--ink-1); }
+:root[data-theme="night"] .mtp-t > .uc-m > small { width: 84px; }
+:root[data-theme="night"] .mtp-ai > p { margin: 6px 0 0; font: 400 13px/18px var(--ui-font); color: var(--ink-1); }
+:root[data-theme="night"] .mtp-acts { display: flex; gap: 6px; margin-top: 10px; }
+:root[data-theme="night"] .mtp-key { height: 28px; padding: 0 11px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.07); font: 500 12px/16px var(--ui-font); color: var(--ink-0); white-space: nowrap; transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .mtp-key[aria-disabled='true'] { background: none; box-shadow: inset 0 0 0 1px var(--st-line-3); }
+:root[data-theme="night"] .mtp-key:not([aria-disabled='true']):hover { background: rgb(255 255 255 / 0.13); }
+:root[data-theme="night"] .mtp-key.pri:not([aria-disabled='true']) { background: var(--action); color: var(--accent-ink); }
+:root[data-theme="night"] .mtp-key.pri:not([aria-disabled='true']):hover { background: var(--action-hi); }
+/* Said once: the header has the figure, its popover what this cell opened. */
+:root[data-theme="night"] .pc-strip .pc-ctx { display: none; }
+
 :root[data-theme="night"] .pnx-drop, :root[data-theme="night"] .pnx-swap { left: 0; right: 0; width: auto; border-radius: var(--r14, 14px); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--action); }
 :root[data-theme="night"] .drop-zone.pnx-swap { top: auto; bottom: 8px; height: calc(28% - 8px); }
 :root[data-theme="night"] .drop-zone:is(.pnx-drop, .pnx-swap).off { background: rgb(184 173 227 / 0.06); box-shadow: inset 0 0 0 1px var(--edge); }
@@ -1039,7 +1099,7 @@
 :root[data-theme="night"] .pane[data-moving] > :is(.plate, .pcd) { width: var(--hold); }
 
 :root[data-theme="night"] .pane.carded > .plate { display: none; }
-:root[data-theme="night"] .pane.carded > .pnx-head :is(.pnx-info, .tabs, .pnx-key, .pnx-sep, .pnx-act:not(.pnx-focus, .pane-close)) { display: none; }
+:root[data-theme="night"] .pane.carded > .pnx-head :is(.pnx-info, .mts, .tabs, .pnx-key, .pnx-sep, .pnx-act:not(.pnx-focus, .pane-close)) { display: none; }
 :root[data-theme="night"] .pcd { container: pcd / size; flex: 1; min-height: 0; display: flex; flex-direction: column; cursor: default; }
 :root[data-theme="night"] .pcd p { margin: 0; }
 :root[data-theme="night"] .pcd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 0; overflow: hidden; }
@@ -1075,11 +1135,8 @@
 :root[data-theme="night"] .pcd-btn.pri:hover { background: var(--action-hi); }
 :root[data-theme="night"] :is(.pcd-btn, .qw-mark):focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 :root[data-theme="night"] .pcd-foot { flex: none; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 16px; font: 400 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
-:root[data-theme="night"] .pcd-ctx { flex: none; display: flex; align-items: center; gap: 8px; }
-:root[data-theme="night"] .pcd-ctx.warm { color: var(--warn); }
-:root[data-theme="night"] .pcd-ctx.hot { color: var(--err); }
-:root[data-theme="night"] .pcd-bar { width: 44px; height: 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.1); }
-:root[data-theme="night"] .pcd-bar > i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+@container pcd (max-width: 420px) { :root[data-theme="night"] .pcd-foot > .mt-o > .mt-bar { display: none; } }
+@container pcd (max-width: 320px) { :root[data-theme="night"] .pcd-foot :is(.mt-bar, .mt-pill.mt-o) { display: none; } }
 :root[data-theme="night"] .pcd-diff { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 
 /* Details (ADR 0044): one surface, hairlines between sections, a raised card only for what needs you. */
@@ -1163,6 +1220,8 @@
 :root[data-theme="night"] .now .srv-open.in-df { padding: 4px 0 6px; }
 
 :root[data-theme="night"] .now-usage .sd-meter { display: grid; width: calc(100% + 12px); min-height: 22px; padding: 2px 6px; }
+:root[data-theme="night"] .now-usage:has(.sd-k > .acct-mark) .sd-meter { grid-template-columns: 68px minmax(0, 1fr) auto; }
+:root[data-theme="night"] .now-usage .sd-k > .acct-mark { width: 12px; margin-right: 6px; vertical-align: -1.5px; color: var(--ink-3); }
 :root[data-theme="night"] .now-usage .sd-r { min-width: 36px; font-size: 12px; }
 :root[data-theme="night"] .now-usage .sd-foot { margin-top: 8px; }
 

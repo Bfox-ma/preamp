@@ -27,14 +27,15 @@ import type { Entry } from '../../core/session';
 import { toggleDense, useRailAutoHide, useDetailsAutoHide, getColumnWidth, resetColumnWidth, setColumnWidth } from './viewPrefs';
 import type { Column } from '../../core/viewprefs';
 import { rowText } from '../../core/rowname';
-import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, SWAP_FROM, tabMoves, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
+import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, joins, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, SWAP_FROM, tabMoves, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
 import { PaneGrid } from './PaneGrid';
+import { metersOf, type AiMeter } from './Meters';
 import { TAB_MS, WindowTabsCtx, type TabActions } from './WindowTabs';
 import { linkInfo } from '../../core/orchestration';
 import { openOrder } from '../../core/recents';
 import { TideDefs } from './ActivityMark';
 import { Rail, RailStrip, StripPeek, type RailProps } from './Sidebar';
-import { splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT } from './common';
+import { splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, FOLLOW_NOTE } from './common';
 import { RENAME_EVENT, draggedId, endSessionDrag, RAIL_FILTER_EVENT, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
 import { NEW_PROJECT_EVENT } from './common';
 import { limitAccounts, Settings, type SettingsTab } from './Accounts';
@@ -42,7 +43,7 @@ import { Onboarding } from './Welcome';
 import { OPEN_PALETTE } from './Palette';
 import { ImageViewerHost } from './ChatImages';
 import { GhLoginHost } from './GhLogin';
-import { FOLLOW_NOTE, Details } from './Details';
+import { Details } from './Details';
 import { detailsNext, holdDetailsFocus, noteTokens, revealPlan } from './DetailsNow';
 import { CouncilRail, DetailsRail } from './Rails';
 import { initialAgentShown, type LaneView, TAB_ORDER, type Toast, type PaneApi, PaneShell, Pane, type Carry } from './Pane';
@@ -74,12 +75,16 @@ const DETAILS_THIN_KEY = 'quill.detailsThin';
 
 /** Screenshot views of several windows: the session in each quadrant (or one per window), and which has the focus. */
 const FOUR = ['phase 2 copy', 'Atlas checkout', 'Release notes', 'renderers demo'];
-const WINDOW_VIEWS: Record<string, { names: string[]; on: number } | undefined> = {
+/** meters-*: windows with tabs on more than one AI, the tab in view first. */
+const AIS = [['Atlas checkout', 'Checkout review'], ['Release notes'], ['Import cleanup', 'Order sync'], ['phase 2 copy', 'Layout notes']];
+const WINDOW_VIEWS: Record<string, { names: string[]; tabs?: string[][]; on: number } | undefined> = {
   'focus-tl': { names: FOUR, on: 0 }, 'focus-tr': { names: FOUR, on: 1 }, 'focus-bl': { names: FOUR, on: 2 }, 'focus-br': { names: FOUR, on: 3 },
   'focus-2': { names: ['Atlas checkout', 'phase 2 copy'], on: 0 },
   'focus-3': { names: ['Atlas checkout', 'phase 2 copy', 'Release notes'], on: 1 },
   'focus-rest': { names: ['renderers demo', 'Order sync', 'New session', 'Release notes'], on: 0 },
   quiet: { names: FOUR, on: 1 },
+  ...Object.fromEntries(['meters', 'meters-pop', 'meters-narrow', 'meters-focus'].map((v) => [v, { names: AIS.map((t) => t[0]), tabs: AIS, on: 0 }])),
+  'meters-split': { names: [AIS[1][0], AIS[2][0]], tabs: [[AIS[1][0], AIS[0][1], AIS[3][1]], AIS[2]], on: 0 },
   'quiet-marks': { names: ['Atlas checkout', 'Harbor', 'renderers demo', 'Release notes'], on: 0 },
 };
 
@@ -643,14 +648,18 @@ export function App() {
 
   /** The pane Ctrl J last opened into, while you stay on it. */
   const jumpSlot = useRef<{ slot: number; id: string } | null>(null);
+  /** Sessions made by Continue on another agent that have had their first place. */
+  const placed = useRef(new Set<string>());
   // follow() in core/panes.ts: every way to focus a session lands here.
   useEffect(() => {
     const f = L.focused;
     if (!f) return;
     if (jumpSlot.current && jumpSlot.current.id !== f) jumpSlot.current = null; // you moved by hand
     const was = prevFocused.current; // read now: the updater below runs after the ref moves on
+    const from = placed.current.has(f) ? undefined : L.lanes.find((l) => l.id === f)?.continues;
+    if (from) placed.current.add(f);
     setWork((w) => {
-      const next = follow(w, f, was, known);
+      const next = follow(w, f, joins(w, f, was, from), known);
       return sameJson(w, next) ? w : next;
     });
     prevFocused.current = f;
@@ -943,14 +952,16 @@ export function App() {
     // focus-tl / tr / bl / br: that window of four large. focus-rest: the cards of a stopped, a new and a finished session.
     const windowsView = WINDOW_VIEWS[initial];
     if (windowsView && !dealt.current) {
-      const ids = windowsView.names.map((n) => L.lanes.find((l) => l.name.includes(n))?.id ?? null);
+      const named = (n: string) => L.lanes.find((l) => l.name.includes(n))?.id ?? null;
+      const ids = windowsView.names.map(named);
       if (ids.some((id, q) => !id && windowsView.names[q])) return;
       dealt.current = true;
       if (initial === 'quiet-marks') drafts.current[ids[3]!] = 'Hold the export change back until the migration note is reviewed';
       const slots = ids.length === 4 ? ids : packSlots(ids as string[]);
       const extra = initial.startsWith('focus-') && ids.length === 4 ? L.lanes.filter((l) => !ids.includes(l.id) && !l.blank).slice(0, 3).map((l) => l.id) : [];
-      setWork(settle({ slots, stacks: slots.map((id, q) => (id ? [id, ...(q === 1 ? extra.slice(0, 1) : q === 2 ? extra.slice(1) : [])] : [])) }));
-      if (initial.startsWith('focus-')) setFocusedAt(ids.length);
+      const tabs = (id: string) => windowsView.tabs?.[ids.indexOf(id)]?.slice(1).flatMap((n) => named(n) ?? []) ?? [];
+      setWork(settle({ slots, stacks: slots.map((id, q) => (id ? [id, ...tabs(id), ...(q === 1 ? extra.slice(0, 1) : q === 2 ? extra.slice(1) : [])] : [])) }));
+      if (/^focus-|-focus$/.test(initial)) setFocusedAt(ids.length);
       const at = ids[windowsView.on]!;
       if (at !== L.focused) window.quill.focusLane(at);
     }
@@ -1509,6 +1520,10 @@ export function App() {
     () => ({ lanes: detailsLanes, focused: stateFocus, visible: [], limitsByAccount: L.limitsByAccount, accounts: L.accounts, codexAccount: L.codexAccount, agyAccount: L.agyAccount, defaultAccountId: L.defaultAccountId, github: L.github, userProjects: detailsProjects }),
     [detailsLanes, detailsProjects, stateFocus, L.limitsByAccount, L.accounts, L.codexAccount, L.agyAccount, L.defaultAccountId, L.github],
   );
+  const otherAisRef = useRef<AiMeter[]>([]);
+  const aisNow = metersOf(wins, L.lanes, stateFocus).filter((m) => m.l.id !== stateFocus);
+  if (aisNow.length !== otherAisRef.current.length || aisNow.some((m, i) => m.l !== otherAisRef.current[i].l)) otherAisRef.current = aisNow;
+  const otherAis = otherAisRef.current;
   /** Council is no session's: its Details keep the app's Display. */
   const detailsDisplay = appView === 'council' ? undefined : displayOf.get(stateFocus);
   const detailsScope = useDisplayScope(detailsDisplay);
@@ -1842,7 +1857,7 @@ export function App() {
             <CouncilDetails accounts={limitAccounts(L)} onCollapse={detailsAuto ? undefined : collapseDetails} onLeave={() => setAppView('lanes')} />
           ) : (
             inspecting &&
-            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={detailsAuto ? undefined : collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
+            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} otherAis={otherAis} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={detailsAuto ? undefined : collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
           )}
           </PaneDisplay.Provider>
         </div>

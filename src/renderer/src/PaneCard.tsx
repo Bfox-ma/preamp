@@ -5,11 +5,12 @@ import type { LaneSummary, WireState } from '../../main/index';
 import { ASK_BODY_MAX, diffLine, planLine, resultText, showsAll } from '../../core/now';
 import { agentLabel, engineLabel, relPath } from '../../core/tools';
 import { useTick } from './Agents';
-import { ago, clock, elapsed, meterTone, stepWords } from './common';
+import { ago, clock, elapsed, stepWords } from './common';
 import type { Draft } from './Composer';
 import { askWords, files, RunTime, useNow } from './DetailsNow';
 import { Ico } from './icons';
 import { useAnswerGuard, useSteady } from './instant';
+import { CardMeters } from './Meters';
 import { askAnswers, bgLive, DiffLines } from './SessionRail';
 
 type Kind = 'working' | 'needs' | 'done' | 'idle' | 'error';
@@ -118,12 +119,7 @@ export const PaneCard = React.memo(function PaneCard({ s, me, onReview }: { s: W
         )}
       </div>
       <div className="pcd-foot">
-        {me.ctxPct > 0 && (
-          <span className={`pcd-ctx${meterTone(me.ctxPct, 'context')}`} title={`Context ${me.ctxPct}% used`}>
-            <i className="pcd-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, me.ctxPct)}%` }} /></i>
-            {me.ctxPct}%
-          </span>
-        )}
+        <CardMeters id={me.id} />
         {changes && (
           <span className="pcd-diff">
             {diff && <><span className="df-add">+{changes.added}</span> <span className="df-del">{'\u2212'}{changes.removed}</span> {'\u00b7'} </>}

@@ -114,6 +114,16 @@ export const meterTone = (pct: number | undefined, scale: 'usage' | 'context' = 
 /** The same tone as a colour, for SVG fills; `base` below the warning. */
 export const meterFill = (pct: number | undefined, base: string) => ({ '': base, ' warm': 'var(--warn)', ' hot': 'var(--err)' })[meterTone(pct)];
 
+/** What a followed session says to keys that would act on it (send, interrupt, mode, rewind). */
+export const FOLLOW_NOTE = 'Read-only while it runs in the terminal · Continue here to take it over';
+/** The one call behind every Compact key. */
+export const compactSession = (laneId: string) => window.quill.send(laneId, '/compact');
+/** When Compact in Details, a header and a card may run, and its tooltip. */
+export const compactRule = (x: { following: boolean; busy: boolean; used: number }) => ({
+  off: x.following || x.busy || !x.used,
+  title: x.following ? FOLLOW_NOTE : x.busy ? 'Wait for the turn to finish' : '/compact: summarise the conversation to free context',
+});
+
 /** New project (docs/systems/projects.md): App makes one of your projects and opens its menu on the rail. */
 export const NEW_PROJECT_EVENT = 'quill:project-new';
 export const openNewProject = () => window.dispatchEvent(new Event(NEW_PROJECT_EVENT));

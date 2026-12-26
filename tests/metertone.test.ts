@@ -21,3 +21,12 @@ test("meterFill: a history column keeps the account's colour below 70, then warn
   const { meterFill } = await load();
   assert.deepEqual([undefined, 30, 75, 92].map((p) => meterFill(p, '#6fa8ff')), ['#6fa8ff', '#6fa8ff', 'var(--warn)', 'var(--err)']);
 });
+
+test('compactRule: not while it works, is followed or is empty; the tooltip says why', async () => {
+  const { compactRule, FOLLOW_NOTE } = await load();
+  const at = { following: false, busy: false, used: 1000 };
+  assert.equal(compactRule(at).off, false);
+  assert.deepEqual(compactRule({ ...at, busy: true }), { off: true, title: 'Wait for the turn to finish' });
+  assert.deepEqual(compactRule({ ...at, following: true, busy: true }), { off: true, title: FOLLOW_NOTE });
+  assert.equal(compactRule({ ...at, used: 0 }).off, true);
+});

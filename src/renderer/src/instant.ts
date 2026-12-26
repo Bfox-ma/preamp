@@ -130,7 +130,7 @@ let moves = 0;
 const moveSubs = new Set<() => void>();
 /** The windows start to move (PaneGrid): what stands under the pointer is about to be something else. */
 export const stampMove = () => (moves++, moveSubs.forEach((f) => f()));
-const subscribeMoves = (fn: () => void) => (moveSubs.add(fn), () => void moveSubs.delete(fn));
+export const subscribeMoves = (fn: () => void) => (moveSubs.add(fn), () => void moveSubs.delete(fn));
 export type AnswerGuard = { armed: boolean; ready: () => boolean; may: (e: React.MouseEvent) => boolean };
 /**
  * what: names everything the answer would cover (request id, every id of a batch and the ticked ones, the page of a

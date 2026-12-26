@@ -30,6 +30,7 @@ import type { OpinionBy, OpinionWhat } from '../../main/opinions';
 import { REVISE_ROUNDS, verdictOf } from '../../core/orchestration';
 import { CHANGE_EVENT, OPINION_EVENT, TASK_EVENT, MCP_EVENT, k, base, splitTouched, tilde, modelLabel, noProject, shortAccount, elapsed, ago, clock, stepWords, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, COMMIT_PROMPT, JUMP_TURN_EVENT, RUN_IN_TERM_EVENT } from './common';
 import { RENAME_EVENT } from './SessionList';
+import { WindowMeters } from './Meters';
 import { focusWord, WindowTabs } from './WindowTabs';
 import { PaneCard, WaitingMark } from './PaneCard';
 import { OUTSIDE, OutsideDiff, OutsideList, useOutsideChanges } from './OutsideChanges';
@@ -666,7 +667,7 @@ export const Pane = React.memo(function Pane({
     }
     if (!split || (!held && e.detail < 2) || !getSelection()?.isCollapsed) return;
     const a = document.activeElement;
-    if (a?.closest('input, textarea, select, .xterm, .cm-editor, .pcard, [aria-modal="true"], [role="menu"]')) return;
+    if (a?.closest('input, textarea, select, .xterm, .cm-editor, .pcard, [aria-modal="true"], [role="menu"], .sb-pop')) return;
     (inputRef.current ?? e.currentTarget.querySelector<HTMLElement>('.pcard'))?.focus({ preventScroll: true });
   };
   const onClickCapture = (e: React.MouseEvent) => {
@@ -2060,6 +2061,7 @@ export const Pane = React.memo(function Pane({
             {s.dirty && <span className="dirty-dot" title="Uncommitted changes" />}
           </span>
         </div>
+        <WindowMeters id={id} active={active} limits={limitsByAccount} />
         {tabs.length > 1 && (
           <div
             className="tabs"

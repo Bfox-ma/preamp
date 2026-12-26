@@ -1,26 +1,29 @@
 // Plan limits at the sidebar's foot (ADR 0046): a line per AI, and the card with every account behind it
-// (docs/systems/accounts-and-limits.md). Also the popover the card and the strip's Projects open in.
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+// (docs/systems/accounts-and-limits.md). Also the popover the card, the strip's Projects and a window's meters open in.
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LanesWire } from '../../main/index';
 import type { LimitPace } from '../../main/usage';
 import { limitAccounts, liveWindow, resetShort, type Limits } from './Accounts';
 import { leftOf, meterTone, shortAccount } from './common';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
-import { useTick } from './instant';
+import { subscribeMoves, TickPause, useTick } from './instant';
 
 /**
- * A card beside the sidebar. Esc, a press outside it and its anchor, the keyboard leaving it and a change of `until`
- * close it; the anchor's own press is left to its click, which toggles. Placed over the anchor, or to its right.
+ * A card beside the sidebar or under a window's meters. Esc, a press outside it and its anchor, the keyboard leaving it,
+ * a hidden pane and a change of `until` close it; the anchor's own press is left to its click, which toggles.
+ * `within`: what the anchor stands in; the windows moving, or its width changing, closes the card too.
  */
-export function SidePopover({ anchor, place, label, until, onClose, className = '', children }: {
+export function SidePopover({ anchor, place, label, until, within, onClose, className = '', children }: {
   anchor: HTMLElement;
-  place: 'over' | 'right';
+  place: 'over' | 'right' | 'under';
   label: string;
   until?: string;
+  within?: HTMLElement;
   onClose: () => void;
   className?: string;
-  children: React.ReactNode;
+  /** back: closes it and gives the keyboard back. */
+  children: React.ReactNode | ((back: () => void) => React.ReactNode);
 }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -29,15 +32,28 @@ export function SidePopover({ anchor, place, label, until, onClose, className = 
   const [from] = useState(() => document.activeElement as HTMLElement | null);
   const back = () => {
     close.current();
-    if (from?.isConnected) from.focus({ preventScroll: true });
+    // Not to a window that lost the focus meanwhile: the focus would go back with it.
+    if (from?.isConnected && !from.closest('.pane.still')) from.focus({ preventScroll: true });
   };
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (paused) close.current();
+  }, [paused]);
+  useEffect(() => {
+    if (!within) return;
+    const w = within.clientWidth;
+    const ro = new ResizeObserver(() => within.clientWidth !== w && back());
+    ro.observe(within);
+    const off = subscribeMoves(back);
+    return () => (ro.disconnect(), off());
+  }, [within]);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const put = () => {
       const r = anchor.getBoundingClientRect();
-      const top = place === 'over' ? r.top - el.offsetHeight - 8 : r.bottom - (r.top > window.innerHeight / 2 ? el.offsetHeight : r.height);
-      el.style.left = `${Math.max(8, Math.min(place === 'over' ? r.left + 4 : r.right + 10, window.innerWidth - el.offsetWidth - 8))}px`;
+      const top = place === 'over' ? r.top - el.offsetHeight - 8 : place === 'under' ? r.bottom + 8 : r.bottom - (r.top > window.innerHeight / 2 ? el.offsetHeight : r.height);
+      el.style.left = `${Math.max(8, Math.min(place === 'over' ? r.left + 4 : place === 'under' ? r.right - el.offsetWidth : r.right + 10, window.innerWidth - el.offsetWidth - 8))}px`;
       el.style.top = `${Math.max(8, Math.min(top, window.innerHeight - el.offsetHeight - 8))}px`;
     };
     put();
@@ -45,7 +61,16 @@ export function SidePopover({ anchor, place, label, until, onClose, className = 
     const ro = new ResizeObserver(put);
     ro.observe(el);
     el.focus({ preventScroll: true });
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (place !== 'under' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // React takes the card away at once: a still copy fades.
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.inert = true;
+      copy.style.animation = 'none';
+      document.body.append(copy);
+      copy.animate({ opacity: [1, 0], scale: [1, 0.98] }, { duration: 120, easing: getComputedStyle(el).getPropertyValue('--ease-out') || 'ease-out' }).onfinish = () => copy.remove();
+    };
   }, [anchor, place]);
   const first = useRef(until);
   useEffect(() => {
@@ -85,7 +110,7 @@ export function SidePopover({ anchor, place, label, until, onClose, className = 
         if (to && !e.currentTarget.contains(to) && !anchor.contains(to) && !to.closest('.rk-menu, .smenu-wrap')) close.current();
       }}
     >
-      {children}
+      {typeof children === 'function' ? children(back) : children}
     </div>,
     document.body,
   );
@@ -154,16 +179,16 @@ export function SidebarUsage({ L, onAccounts, strip }: { L: LanesWire; onAccount
   );
 }
 
-/** A window's bar, percent and reset. ghost: where this pace lands by the reset. */
-function Meter({ w, week, ghost }: { w?: Limits[string]; week?: boolean; ghost?: number }) {
+/** A window's bar, percent and reset (or `note`). ghost: where this pace lands by the reset. */
+export function LimitMeter({ w, week, ghost, scale, note }: { w?: Limits[string]; week?: boolean; ghost?: number; scale?: 'context'; note?: string }) {
   return (
-    <span className={`uc-m${meterTone(w?.pct)}`}>
+    <span className={`uc-m${meterTone(w?.pct, scale)}`}>
       <span className={`uc-bar${w ? '' : ' none'}`} aria-hidden="true">
         {w && ghost !== undefined && ghost > w.pct && <u style={{ width: `${Math.min(100, ghost)}%` }} />}
         {w && <i style={{ width: `${Math.min(100, w.pct)}%` }} />}
       </span>
       <b>{pctText(w?.pct)}</b>
-      <small title="When it resets">{w?.resetsAt ? resetShort(w.resetsAt, week) : ''}</small>
+      <small title={note === undefined ? 'When it resets' : undefined}>{note ?? (w?.resetsAt ? resetShort(w.resetsAt, week) : '')}</small>
     </span>
   );
 }
@@ -213,8 +238,8 @@ function UsageCard({ L, onAccounts }: { L: LanesWire; onAccounts: () => void }) 
         {rows.map(({ a, five, week, p, sessions }) => (
           <React.Fragment key={a.id}>
             <span className={`uc-ac${a.id === cur ? ' cur' : ''}`} title={`${a.label}${a.id === cur ? '\nThis session runs on it' : ''}`}>{nameOf(a)}</span>
-            <Meter w={five} ghost={more ? p?.pace : undefined} />
-            <Meter w={week} week />
+            <LimitMeter w={five} ghost={more ? p?.pace : undefined} />
+            <LimitMeter w={week} week />
             {more && (
               <>
                 <span className="uc-sub">{a.id === cur ? `This session${sessions > 1 ? ` + ${sessions - 1}` : ''}` : `${sessions || 'No'} ${sessions === 1 ? 'session' : 'sessions'}`}</span>

@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Ico, type IconName } from './icons';
 import { focusSession, openConversation } from './instant';
 import { openAgentIn, useTick, useViewingAgent } from './Agents';
+import type { AiMeter } from './Meters';
 import { askWords, detailsNext, DetailsToggle, NowBlock, REVEAL_EVENT, RunTime, SHOT_OPEN, useNow } from './DetailsNow';
 import { detailsRuns, openRunIn, WorkflowSection } from './Workflow';
 import { engineModes } from './Composer';
@@ -18,7 +19,7 @@ import { DetailsMenu, UNIT_NAME, useLaneCheck } from './Rails';
 import { Suggest } from './Suggest';
 import { toggleDetailsFold, useDetailsRack } from './viewPrefs';
 import { DETAILS_UNITS, IN_NOW, type DetailsUnit } from '../../core/viewprefs';
-import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, tilde, modelLabel, ago, leftOf, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT } from './common';
+import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, tilde, modelLabel, ago, leftOf, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT, compactRule, compactSession, FOLLOW_NOTE } from './common';
 import { RENAME_EVENT, Swatch } from './SessionList';
 import { rowText } from '../../core/rowname';
 import { limitAccounts, type Limits } from './Accounts';
@@ -69,8 +70,6 @@ function CopyResume({ cmd, title, className = 'link rs-copy-insp', short, icon }
   );
 }
 
-/** What a followed session says to keys that would act on it (send, interrupt, mode, rewind). */
-export const FOLLOW_NOTE = 'Read-only while it runs in the terminal · Continue here to take it over';
 export const followWhere = (src: 'terminal' | 'app') => (src === 'terminal' ? 'the terminal' : 'another session');
 
 /**
@@ -186,7 +185,7 @@ function UnitHead({ id, folded, lamp = 'off', read }: { id: DetailsUnit; folded:
  * Memoised: App passes the focused session's state without its transcript, a slim L (this session's summary, limits,
  * accounts, its project) and stable callbacks.
  */
-export const Details = React.memo(function Details({ s, L, onAccounts, onCollapse, onBeside, onSplit, onOpenFile, onMentionFile }: {
+export const Details = React.memo(function Details({ s, L, onAccounts, onCollapse, onBeside, onSplit, onOpenFile, onMentionFile, otherAis }: {
   /** The Files unit, as the rail's tree: open beside the chat, or put the path in the prompt. */
   onOpenFile: (rel: string) => void;
   onMentionFile: (rel: string) => void;
@@ -196,6 +195,8 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   onBeside: (id: string) => void;
   s: WireState;
   L: LanesWire;
+  /** The other AIs among its window's tabs. */
+  otherAis: AiMeter[];
   /** Left out while Details is compact: there is no collapsed form to go to. */
   onCollapse?: () => void;
   onAccounts: () => void;
@@ -504,15 +505,16 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
 
   // The two commands that change the context: keys under Usage, or rows under Session while that is off.
   const contextKeys: DfRow[] = [];
+  const compact = compactRule({ following: !!follow, busy: s.busy, used: s.ctxTokens });
   contextKeys.push({
     id: 'compact',
     sec: 'session',
     icon: 'compact',
     label: 'Compact',
     hint: '/compact',
-    title: follow ? FOLLOW_NOTE : idle ? '/compact: summarise the conversation to free context' : busyNote,
-    disabled: !idle || !s.ctxTokens,
-    run: () => window.quill.send(s.laneId, '/compact'),
+    title: compact.title,
+    disabled: compact.off,
+    run: () => compactSession(s.laneId),
   });
   contextKeys.push({
     id: 'clear',
@@ -974,7 +976,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
           suggest={<Suggest s={s} L={L} />}
           server={srvOpen}
           onServer={setSrvOpen}
-          usage={rack.display === 'off' ? undefined : { lim, slim: rack.display === 'slim', keys: contextKeys }}
+          usage={rack.display === 'off' ? undefined : { lim, slim: rack.display === 'slim', keys: contextKeys, others: otherAis }}
         />
         {/* CSS hides it when no unit follows. */}
         <h3 className="now-l df-more">More</h3>
