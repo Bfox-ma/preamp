@@ -54,6 +54,7 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | `scripts/shots.sh` | screenshots, above |
 | `scripts/readme-shots.sh` | every image in `docs/readme/` for the README: demo screenshots, then `make-readme-art.py` (Git Bash, after a build; `PYTHON` with Pillow) |
 | `scripts/make-readme-art.py` | draws `docs/readme/banner.svg` (the animated faceplate) and, from a shots folder, `palettes.png` |
+| `scripts/audit-text.ts` | text contrast and size (ADR 0045): every visible text node of the given views over CDP, then what is over Lc 90, under its floor or under 12px. `--app <dir>` runs a side build, `--size <W>x<H>` sets the window, `--lines` counts the transcript lines each window shows. It cannot see canvas text (the terminals), gradients, or anything positioned behind text that is not its ancestor |
 | `scripts/check-files.ts` | editor save path, no Claude ([files-and-editor](files-and-editor.md)) |
 | `scripts/smoke-core.ts` | resume the latest conversation in a folder, stream a reply, steer mid-turn (real SDK) |
 | `scripts/check-rewind.ts` | file checkpoints, rewind files, rewind chat, steering (real SDK; pass an empty temp folder) |
