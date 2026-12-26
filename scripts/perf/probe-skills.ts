@@ -121,7 +121,7 @@ await run('slash-grid', '1440x900', async (d, app) => {
   const again = await heard(app);
   check('and Enter runs it', again.length === 1 && again[0][1] === '/simplify', again);
   s = await open(d);
-  check('the Skills key: in the middle of the windows, the caret in its search, a source on every row', !!s?.browse && s.caret && s.inside && s.centred && s.heads[0] === 'Recent' && s.picked === '/simplify' && s.tags === s.rows.length, s);
+  check('the Skills key: in the middle of the windows, the caret in its search, a source only where the heading does not say it', !!s?.browse && s.caret && s.inside && s.centred && s.heads[0] === 'Recent' && s.picked === '/simplify' && s.tags === 1, s);
   await d.click(await skillsKey(d));
   await sleep(200);
   check('a second press closes it, the caret goes back', !(await sheet(d)) && (await d.focusIn(REACH)));

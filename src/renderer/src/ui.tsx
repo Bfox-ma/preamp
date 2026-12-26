@@ -391,8 +391,9 @@ export function Modal({ label, onClose, children, wide, busy, className }: { lab
   const busyRef = React.useRef(busy);
   busyRef.current = busy;
   const typed = React.useRef(false);
+  // Read while rendering: by the effect, React's autoFocus has moved the keyboard into the dialog.
+  const [before] = React.useState(() => document.activeElement as HTMLElement | null);
   React.useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
     const focusables = () =>
       [...(box.current?.querySelectorAll<HTMLElement>('input, textarea, select, button, [tabindex]:not([tabindex="-1"])') ?? [])].filter((x) => !x.hasAttribute('disabled'));
     (focusables().find((x) => x.matches('[data-autofocus], input, textarea, select')) ?? focusables()[0])?.focus();
@@ -419,8 +420,10 @@ export function Modal({ label, onClose, children, wide, busy, className }: { lab
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
+      if (before?.isConnected) return before.focus?.();
       // Gone when it was in what closed for this dialog (the '/' sheet's search field).
-      (before?.isConnected ? before : document.querySelector<HTMLElement>('.pane.active .composer textarea'))?.focus?.();
+      const now = document.activeElement;
+      if (!now || now === document.body) document.querySelector<HTMLElement>('.pane.active .composer textarea')?.focus();
     };
   }, []);
   return (

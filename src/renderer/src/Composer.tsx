@@ -1977,6 +1977,8 @@ export const Composer = React.memo(function Composer({
               rows={1}
               value={input}
               aria-label={shellMode ? 'Shell command' : 'Prompt'}
+              role={slash && !browsing ? 'combobox' : undefined}
+              aria-expanded={slash && !browsing ? true : undefined}
               aria-controls={slash && !browsing ? 'sc-list' : undefined}
               aria-activedescendant={slash && !browsing && slash.items[slash.at] ? slashRowId(slash.at) : undefined}
               placeholder={editingExternal ? 'Save and close editor to continue...' : !input && agentTarget ? `Message @${[...agentTarget].length > 20 ? `${[...agentTarget].slice(0, 19).join('')}\u2026` : agentTarget}\u2026` : !input && !shellMode && (!busy || queued > 0 || suggestion === 'Press up to edit queued messages') ? suggestion ?? placeholder : undefined}

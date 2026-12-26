@@ -371,7 +371,7 @@ export function SlashMenu({ items, at, onPick, onPin, onClose, query = '', pinne
             <span className="sc-desc" title={c.description}>{says}</span>
           </>
         )}
-        {c.source && (browse || n < pinned + recent || query) && <span className="sc-src">{c.source}</span>}
+        {c.source && (n < pinned + recent || query) && <span className="sc-src">{c.source}</span>}
         {!browse && n === at && <span className="sc-kbd" aria-hidden="true">enter</span>}
         {onPin && (
           <span
@@ -421,6 +421,8 @@ export function SlashMenu({ items, at, onPick, onPin, onClose, query = '', pinne
               value={browse.query}
               placeholder="Search skills and commands"
               aria-label="Search skills and commands"
+              role="combobox"
+              aria-expanded
               aria-controls="sc-list"
               aria-activedescendant={items[at] && slashRowId(at)}
               spellCheck={false}

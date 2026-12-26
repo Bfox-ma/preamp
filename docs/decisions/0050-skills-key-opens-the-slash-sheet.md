@@ -16,7 +16,7 @@ somewhere with organized list of skills and search". In a short window (four win
 - **Something typed ranks one flat list**, as before, and each row says its source.
 - **`/` and Enter runs only what you put on top yourself**: a pinned or recent command. Without one no row is picked until an arrow or a letter, and Enter does nothing.
 - **Browsing** is the same list in the middle of the windows, over a scrim, the same in every layout. A row leads with what it does, the command under it. A pick puts `/name ` in front of what the prompt holds, in place of a command
-  the session knows; a path or an unknown slash word stays. It never sends. Esc gives the keyboard back.
+  the session knows; a path or an unknown slash word stays. A draft of only `/` counts as empty, and a line break right after a replaced command becomes a space. It never sends. Esc gives the keyboard back.
 - **One Skills key** at the sidebar's foot, between Layout and More, also in the command palette, not in More. It acts on the focused session, whose own list it shows; the start screen has a prompt, so it works there too. It is off
   while a session is only followed, and says so when a box waits.
 - **No shortcut.** `/` is it. Ctrl+/ is what terminals send for the CLI's undo.
