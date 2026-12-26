@@ -33,7 +33,7 @@ async function main() {
       await sleep(500);
     }
     // The project page.
-    const root = (await ev(`(() => { const u = document.querySelector('.rl-uname'); return u ? (u.getAttribute('title') || '').split('\\n')[0] : ''; })()`)) as string;
+    const root = (await ev(`(() => { const u = document.querySelector('[data-project]'); return u ? (u.getAttribute('title') || '').split('\\n').at(-2) ?? '' : ''; })()`)) as string;
     if (root) {
       await fire('quill:project-open', root);
       await sleep(1800);
@@ -50,7 +50,7 @@ async function main() {
       await sleep(600);
     }
     // Settings, every tab.
-    await ev(`document.querySelector('.lsc')?.click()`);
+    await ev(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true, bubbles: true }))`);
     await sleep(1000);
     await shot('settings-accounts');
     const tabs = (await ev(`[...document.querySelectorAll('.modal [role=tab], .settings-tabs button, .st-tabs button')].map((b) => b.textContent.trim()).filter(Boolean)`)) as string[];

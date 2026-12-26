@@ -4,10 +4,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cleanList, pickWord, wordPool, type Words, type WordSource } from '../../core/words';
 import { TURN_VERBS } from '../../core/tools';
-import { waveLongFrame } from '../../core/wave';
 import { SPINNER_VERBS, useWords } from './verbs';
-import { useTick } from './Agents';
-import { WaveDots } from './SessionList';
+import { ActivityMark } from './ActivityMark';
 import { Ro } from './ui';
 import { Ico } from './icons';
 
@@ -19,7 +17,6 @@ const FROM: [WordSource, string, string][] = [
 
 /** The preview: the real working line and turn line, ticking, with the words a turn would get. */
 function Preview({ w, seed, onShuffle }: { w: Words; seed: number; onShuffle: () => void }) {
-  useTick(true, 120);
   const verb = pickWord(wordPool(w.thinking, SPINNER_VERBS, w.thinkingFrom), seed) || SPINNER_VERBS[0];
   const done = pickWord(wordPool(w.done, TURN_VERBS, w.doneFrom), seed * 7 + 3) || 'Worked';
   return (
@@ -32,7 +29,7 @@ function Preview({ w, seed, onShuffle }: { w: Words; seed: number; onShuffle: ()
       <div className="wd-prev-tx transcript">
         <div className="working-line" aria-label={`${verb}…`}>
           <span className="star" aria-hidden="true">
-            <WaveDots frame={waveLongFrame(Date.now())} />
+            <ActivityMark />
           </span>
           <span className="verb">{verb}{'…'}</span>
           <span className="dim">

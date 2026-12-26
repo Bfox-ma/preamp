@@ -4,7 +4,7 @@
 // what was turned down; changes of direction are amber. Data: record.ts in main, refreshed on its 'record' push.
 import React, { useEffect, useState } from 'react';
 import type { LaneStatus, RecordItem, RecordWire } from '../../main/index';
-import { StripWave } from './SessionList';
+import { ActivityMark } from './ActivityMark';
 import { OPINION_EVENT } from './common';
 
 const hm = (t: number) => {
@@ -100,7 +100,7 @@ export function RecordColumn({ laneId, sessionId, status, files, changed, onComm
       <div className={`rc-now${changed ? '' : ' clean'}`}>
         <div className="rc-now-h">
           <span>{changed ? 'NOW · NOT COMMITTED' : 'NOW · ALL COMMITTED'}</span>
-          {working && <StripWave kind="working" />}
+          {working && <ActivityMark />}
           <span className="grow" />
           {changed > 0 && <span className="rc-k">{changed} {changed === 1 ? 'FILE' : 'FILES'}</span>}
           {changed > 0 && (
@@ -130,7 +130,7 @@ export function RecordColumn({ laneId, sessionId, status, files, changed, onComm
               <div className={`rc-mile${live ? ' live' : ''}`}>
                 <span>{g.name}</span>
                 <span className="rc-ln" />
-                {live && working ? <StripWave kind="working" /> : <span className="rc-ct">{g.items.length || ''}</span>}
+                {live && working ? <ActivityMark /> : <span className="rc-ct">{g.items.length || ''}</span>}
               </div>
               {g.items.map((it, i) => (
                 <Item key={`${it.at}-${i}`} it={it} />

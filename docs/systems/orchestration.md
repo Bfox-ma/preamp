@@ -157,10 +157,8 @@ starts: a worker you unlink gets `spawn_agent`, `watch_session` and `link_sessio
 - **Send to** on a reply (`SendToKey`, `SendToHost`): the reply as a message in another open session; **Send & watch**
   also wakes this one when that one is done.
 - Right-click a session, **Pair with...** (`PairList`): pairs two as peers, or unpairs.
-- The rail: a plate on every linked session with its role, LEAD (and how many past one), WRK, PEER or WATCH (`LinkMark`,
-  from `linkInfo()`; its lamp is lit while someone it is linked with works, amber while its watching is paused). The
-  collapsed rail has an LED bar on the tile's right edge instead (`LinkBar`). Hovering it, or a row in
-  Details or the view, lights the whole team (`useTeamHover()`, `rl-team-hi`). The hover card says "Worker of <name>".
+- The sidebar: a linked session's row is like any other. Hovering it, or a row in Details or the view, lights the whole team (`useTeamHover()`), and its hover card
+  says "Worker of <name>" (`linkInfo()`).
 - What agents send each other is a card, not your own prompt: `parseAgentMessage()` reads back what `fromLine()`,
   `watchUpdateText()`, `workerBrief()` and the team notices wrote (a test holds them together), and `AgentCommsCard`
   (`AgentComms.tsx`) draws the sender, the parts and the reply. The sender focuses that session, Alt+click opens it beside.
@@ -176,7 +174,7 @@ same budget refusal again adds nothing. Not saved.
 
 ### The Orchestration view
 
-View > Orchestration, **Orchestration** in the palette, the rail's Team key (with more than one session open) or
+View > Orchestration, **Orchestration** in the palette, More > Team (with how many are linked) or
 Details' Open view (`OrchestrationView` in `Orchestration.tsx`; `appView` is `team`). Esc goes back.
 
 - Head: a pill per team, live counts, **+ Pair sessions**, **Stop all** and Back.

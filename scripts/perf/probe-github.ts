@@ -16,7 +16,7 @@ async function main() {
   const shot = async (name: string) => writeFileSync(join(out, `${name}.png`), Buffer.from((await page.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   try {
     await sleep(4500);
-    await ev(`(() => { const row = [...document.querySelectorAll('.lane.rl-row, .strip-item')].find((e) => e.textContent.includes('Reach phase 2')); row && row.click(); })()`);
+    await ev(`(() => { const row = [...document.querySelectorAll('.rl-row, .sb-tile')].find((e) => e.textContent.includes('Reach phase 2')); row && row.click(); })()`);
     await sleep(1500);
     console.log('rail avatars:', await ev(`document.querySelectorAll('.rl-ugh').length`), 'details row:', await ev(`!!document.querySelector('.gh-val')`), 'card:', await ev(`(() => { const d = [...document.querySelectorAll('.sg-pages button')].find((b) => b.title === 'GitHub'); d && d.click(); return !!d || [...document.querySelectorAll('.sg-card')].some((c) => c.textContent.includes('WRONG ACCOUNT')); })()`));
     console.log('units:', await ev(`[...document.querySelectorAll('.rl-unit')].map((u) => u.getAttribute('aria-label') + ':' + !!u.querySelector('.rl-ugh')).join(' | ')`));

@@ -1,8 +1,9 @@
 // Dev servers the app runs for sessions (dev_server): the Servers screen (every session's servers, grouped by
-// session, plus other listeners on the dev ports), its rail key, and the open-row block (command, the last output
+// session, plus other listeners on the dev ports), and the open-row block (command, the last output
 // lines, Open / Restart / Stop / Full log) that Details uses for one session's servers. See docs/systems/dev-servers.md.
 import React, { useEffect, useRef, useState } from 'react';
 import type { LaneSummary, ServerRow, ServersOverview } from '../../main/index';
+import { Ico } from './icons';
 import { focusSession } from './instant';
 import { BackToSessions, Vfd } from './ui';
 
@@ -11,7 +12,7 @@ const SHOW_SERVERS = 'quill:servers-show';
 let shown = false;
 export const serversShown = () => shown;
 
-/** App's center switch for the Servers screen, like the Queue's: the rail key and Go > Servers toggle it. */
+/** App's center switch for the Servers screen, like the Queue's: More > Servers and Go > Servers toggle it. */
 export function useServersSwitch<V extends string>(view: V, setView: (v: V) => void) {
   const live = useRef({ view, setView });
   live.current = { view, setView };
@@ -90,28 +91,6 @@ export function ServerKeys({ laneId, id, url, exited }: { laneId: string; id: st
     </div>
   );
 }
-
-/** The rail foot's SERVERS key: lit while any session has a server, red when one crashed; the number running. */
-export const ServersKey = React.memo(function ServersKey({ lanes, strip }: { lanes: LaneSummary[]; strip?: boolean }) {
-  const running = lanes.reduce((n, l) => n + l.ports.length, 0);
-  const crashed = lanes.reduce((n, l) => n + (l.crashed?.length ?? 0), 0);
-  const lamp = crashed ? 'error' : running ? 'done' : 'off';
-  return (
-    <button
-      className={`${strip ? 'strip-btn sw-servers' : 'pk-k rl-key'}${running || crashed ? '' : ' dim'}${shown ? ' on' : ''}`}
-      aria-label={strip ? `Servers, ${running} running` : undefined}
-      tabIndex={-1}
-      onClick={() => window.dispatchEvent(new Event(OPEN_SERVERS))}
-      title={`Servers: every session's dev servers${running ? `, ${running} running` : ''}${crashed ? `, ${crashed} crashed` : ''}`}
-    >
-      <span className="rl-key-top">
-        <span className={`hf-lamp ${lamp}`} aria-hidden="true" />
-        {running > 0 && <span className="rl-key-n">{running}</span>}
-      </span>
-      <span className="pk-g">{strip ? 'Srv' : 'Servers'}</span>
-    </button>
-  );
-});
 
 const ago = (t: number) => {
   const m = Math.max(0, Math.round((Date.now() - t) / 60_000));

@@ -17,7 +17,7 @@ A session carries `projectId` (saved with it); Unsorted is none.
 - A session stays in the project you put it in. A new session joins the project whose folder holds its folder (the
   longest match, `projectForFolder`); a session pointed at another folder (`retarget`) keeps its project; nothing
   moves it after that except you. C:\Dev itself belongs to no project.
-- First run: one project per repo the open sessions work in (`seedProjects`), so the rail keeps its groups.
+- First run: one project per repo the open sessions work in (`seedProjects`), so the sidebar has its projects.
 - IPC: `projectNew`, `projectEdit` (name, colour, note, folders), `projectDrop` (its sessions go to Unsorted),
   `projectOrder`, `laneProject` (move a session; '' is Unsorted), `newLaneInProject` (a session in its first folder),
   `startInProject` (a blank session joins a project and moves to its first folder), `railMode`.
@@ -26,13 +26,11 @@ A session carries `projectId` (saved with it); Unsorted is none.
 
 ## Ways in
 
-- The rail (`SessionList.tsx`) has two views, picked by the Flat / Projects key in its head, View > Sessions or its
-  right-click menu (`railMode`, kept with the projects):
-  Flat, every open session in one list; Projects, your projects in your order (empty ones too)
-  with their sessions, then Unsorted. Drag a session onto a project (or Unsorted) to move it there. A project's + starts
-  a session in it; a click on its name or a right-click opens its menu. + New project at the foot (Projects view only)
-  makes one and opens its menu. Ctrl 1-9, Ctrl Tab and the strip follow the same order (`railOrder(lanes, projects, mode, sort)`; sorting, pins and dragging sessions: [sessions-and-panes](sessions-and-panes.md)).
-Drag a project by its gutter (its name, on the left) above or below another to reorder them (`projectOrder`); Unsorted stays last.
+- The sidebar's Projects ([ADR 0046](../decisions/0046-sidebar-recents-and-projects.md), `Projects` in `Sidebar.tsx`): your projects in your order, empty ones too, each a folder that a
+  click opens to its closed conversations by date, then Unsorted when there are any in no project. Open sessions are in Recents, whatever their project. A closed
+  conversation belongs to the project with the closest folder over its own (`projectForFolder()` in `src/core/recents.ts`, as main's), whatever project the session was in.
+  Drop a session on a project to move it there; its hover card says which it is in when that is not its folder's name. Drag a project above or below another to reorder them (`projectOrder`).
+  Right-click it for its menu, New session here first. + beside the heading makes a new one. The Flat / Projects pick (`railMode`) is still stored with the projects and not read.
 - The start screen (`Home.tsx`, one screen for every blank session, reworked 2026-12-22; its rules without a DOM are
   `src/core/home.ts`), top to bottom:
   - The usage deck: every signed-in account (Claude, Codex, Antigravity) as a row with its 5 hours, when they reset and
@@ -52,29 +50,25 @@ Drag a project by its gutter (its name, on the left) above or below another to r
 
 ## New project
 
-Session > New project, + New project at the rail's foot, the start screen and the welcome sheet make one of your
-projects (`projectNew`) and open its menu on the rail to name it (`openNewProject`).
-
-## Folding a project on the rail
-
-A click on a unit's gutter (or its fold arrow) folds it to one flat line, its lamp (the most urgent state) then its name
-laid flat, in its colour when it has one (design R1, as Details' sections; `rl-ufolded`). A click on the line opens
-it; a search shows every unit open. Folds are kept per machine as before.
+Session > New project, + beside Projects in the sidebar, the start screen and the welcome sheet make one of your
+projects (`projectNew`) and open its menu in the sidebar to name it (`openNewProject`).
 
 ## A project's menu
 
-`ProjectMenu`: name, note (also the Notes unit of its sessions' Details, `UserProject.notes`), folders (the first is where its new sessions start; Add a folder, remove), the agent its new
+`ProjectMenu`: New session here, name, note (also the Notes unit of its sessions' Details, `UserProject.notes`), folders (the first is where its new sessions start; Add a folder, remove), the agent its new
 sessions run on (`UserProject.engine`, applied in `newLaneIn()` when the caller names none; left out: Claude Code), the
 check command of its first folder (`projectCheck` / `setProjectCheck`, by project id, never a path), colour from the
-sessions' tab colours or none, its Display, the GitHub account of its first folder, Move up / Move down, Delete (its sessions stay
+sessions' tab colours or none, the GitHub account of its first folder, Move up / Move down, Delete (its sessions stay
 open, in Unsorted).
 
 ## A project's own Display
 
-`UserProject.display`: a Display (Settings > Appearance; `src/core/themes.ts`) its sessions show instead of the app's;
+Not applied and not offered on this fork (`FIXED_LOOK`, ADR 0038); a stored one is kept. Upstream's behaviour:
+
+`UserProject.display`: a Display (`src/core/themes.ts`) its sessions show instead of the app's;
 Follow app (left out) is the default, and main drops an unknown one (`knownDisplay()`). `App` looks it up per session and
 puts it as `data-palette` on the session's pane and on the Details column (Custom also brings its variables inline,
-`useDisplayScope()`), so a split can show two. The rail, the title bar and menus keep the app's; Chassis and Glow are
+`useDisplayScope()`), so a split can show two. The rail and the menus keep the app's; Chassis and Glow are
 the app's everywhere. `npx tsx --experimental-test-module-mocks --test scripts/check-userprojects.ts` checks keeping and
 clearing it.
 
@@ -108,7 +102,7 @@ clearing it.
 the account and model new sessions there start on, and a never-do list; the briefing tells every session the check,
 the servers and the never list (`setupBrief`). The project menu
 edits the check (`patchSetup()`: every other key stays, a broken file is left alone); edit the rest by hand. Each
-run of `run_check`, of verify before done and of the check you start yourself (Details' Check row and its CHK lamp; `laneCheckInfo` / `runLaneCheck`,
+run of `run_check`, of verify before done and of the check you start yourself (Details' Check row, and Needs you when it failed; `laneCheckInfo` / `runLaneCheck`,
 `projectCheckRun()` in `agenttools.ts`, one at a time per project) is kept per machine in health.json; when the last run failed, the briefing says so with the end of
 its output, or that it is flaky when it flipped twice in its last six runs (`knownFailures`).
 

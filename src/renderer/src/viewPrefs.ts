@@ -8,8 +8,6 @@
  *   following the bottom once the latest prompt has scrolled away. Off: the plain CLI sticky prompt. On by default.
  */
 import { useSyncExternalStore } from 'react';
-import { validRailSort } from '../../core/railorder';
-import type { RailSort } from '../../core/railorder';
 import { columnWidth, COLUMN_WIDTHS, DETAILS_PRESETS, DETAILS_UNITS, detailsRack, movedUnit } from '../../core/viewprefs';
 import type { Column, DetailsDisplay, DetailsPreset, DetailsRack, DetailsUnit } from '../../core/viewprefs';
 
@@ -81,8 +79,8 @@ export const toggleNowHeader = nowHeader.toggle;
 export const useNowHeader = nowHeader.use;
 
 /**
- * The Details rack (right-click Details, or Rack in its head): the units' order, which are off or folded, and the
- * display's size. The same for every session, open or collapsed. Shapes, defaults and presets: core/viewprefs.ts.
+ * The Details rack (right-click Details, or the menu key in its head): the units' order, which are off or folded, and
+ * Usage's size. The same for every session, open or collapsed. Shapes, defaults and presets: core/viewprefs.ts.
  */
 const RACK_KEYS = { order: 'quill.detailsOrder', hidden: 'quill.detailsHidden', folds: 'quill.detailsFolds', display: 'quill.detailsDisplay' } as const;
 const rackSubs = new Set<() => void>();
@@ -112,8 +110,6 @@ export const useDetailsHidden = () => useDetailsRack().hidden;
 export const useDetailsDisplay = () => useDetailsRack().display;
 export const toggleDetailsUnit = (id: DetailsUnit) => setRack({ hidden: flip(rack.hidden, id) });
 export const toggleDetailsFold = (id: DetailsUnit) => setRack({ folds: flip(rack.folds, id) });
-/** Ctrl T: the unit shown and open, wherever it was. */
-export const showDetailsUnit = (id: DetailsUnit) => setRack({ hidden: rack.hidden.filter((x) => x !== id), folds: rack.folds.filter((x) => x !== id) });
 export const foldAllDetails = (fold: boolean) => setRack({ folds: fold ? [...DETAILS_UNITS] : [] });
 export const moveDetailsUnit = (id: DetailsUnit, dir: -1 | 1) => setRack({ order: movedUnit(rack.order, id, dir) });
 export const setDetailsDisplay = (display: DetailsDisplay) => setRack({ display });
@@ -135,17 +131,20 @@ const keepText = (key: string, v: string) => {
   }
 };
 
-/** How the rail sorts each group (core/railorder.ts): the rail, the strip, Ctrl 1-9 and Ctrl Tab all read this one. */
-const SORT_KEY = 'quill.railSort';
-let railSort: RailSort = validRailSort(text(SORT_KEY));
-const sortSubs = new Set<() => void>();
-export const getRailSort = () => railSort;
-export function setRailSort(s: RailSort) {
-  railSort = s;
-  keepText(SORT_KEY, s);
-  sortSubs.forEach((f) => f());
+/** The projects unfolded in the sidebar, by id. Folded is the default, so a new project adds one line. */
+const OPEN_PROJECTS_KEY = 'quill.railOpen';
+let openProjects: readonly string[] = (() => {
+  const v = read(OPEN_PROJECTS_KEY);
+  return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+})();
+const openSubs = new Set<() => void>();
+export function setOpenProjects(ids: readonly string[]) {
+  openProjects = ids;
+  keepText(OPEN_PROJECTS_KEY, JSON.stringify(ids));
+  openSubs.forEach((f) => f());
 }
-export const useRailSort = () => useSyncExternalStore((fn) => (sortSubs.add(fn), () => void sortSubs.delete(fn)), getRailSort);
+export const setProjectOpen = (id: string, open: boolean) => setOpenProjects(open ? [...new Set([...openProjects, id])] : openProjects.filter((x) => x !== id));
+export const useOpenProjects = () => useSyncExternalStore((fn) => (openSubs.add(fn), () => void openSubs.delete(fn)), () => openProjects);
 
 /** The open columns' widths: variables on <html>, so a drag moves the layout without rendering anything. Set here, as
  *  this loads before the first paint. */

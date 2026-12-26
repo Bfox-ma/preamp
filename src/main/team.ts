@@ -104,6 +104,7 @@ export function hopsSpent(l: Lane, to: Lane) {
 /** Stop a session's turn: a stopped turn wakes nobody. */
 export function stopTurn(l: Lane) {
   if (l.session.state.busy) l.stopped = true;
+  l.wrapup.stop();
   l.session.interrupt();
 }
 

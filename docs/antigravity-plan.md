@@ -41,8 +41,8 @@ Each phase ends usable, checked (`npm run check` plus a real run where it touche
 
 1. **Protocol check.** Done 2026-12-18 (above).
 2. **Antigravity as an account.** An account of kind `antigravity`, beside the Codex login: signed in or not, its
-   plan's 5-hour and weekly windows from `agy usage` (both model groups; the busier one on the title bar scale), in
-   its own colour on the scale, hover card, Details, Usage and the prompt strip. Sign in from the app with `agy login`
+   plan's 5-hour and weekly windows from `agy usage` (both model groups; the busier one in the rail head), in
+   its own colour on the hover card, Details, Usage and the prompt strip. Sign in from the app with `agy login`
    in a small terminal, as Add a GitHub account does (GhLogin.tsx). It joins the prompt's account picker, where
    picking it turns a blank session into an Antigravity session (`switchEngine`).
 3. **The ACP engine, core.** A new acpEngine.ts in src/core, behind the engine seam (`Engine` in src/core/engine.ts), one

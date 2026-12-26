@@ -49,14 +49,14 @@ This is ADR 0016. Do not end a background agent on its Task result.
   resumes it).
 - An agent's view never reads as the main chat: its header (back, name, status) stays pinned at the top while
   you scroll, and the hint row under the prompt says 'Typing to agent: <description> (not the main chat)'.
-- While a pane shows an agent, Details has a one-line strip under its filter: 'Typing to <task>' and a
+- While a pane shows an agent, Details has a one-line strip under its header: 'Typing to <task>' and a
   Main chat button (`.df-talk`). The pane reports what it shows through `setViewingAgent()` /
   `useViewingAgent()`; `openAgentIn(laneId, '')` goes back to the main chat.
 - A resumed agent (SendMessage woke it after it finished) runs again: its next live message reopens it
   (`reopenAgent()`), so its view shows it working, its tool uses keep counting and its time adds this run
   to the earlier ones (`SubAgent.runFrom`, `priorMs`). Its `SubagentHandback` call is drawn in its view as its
   reply text (the message it handed back), not as a tool row cut off at one line.
-- Details lists running agents under Work (open, Stop) and counts them in its Running tile; session cards show the running count.
+- Details lists running agents in its Now block (Agents: the assignment, then kind and latest step; three, then the rest; open, Stop on hover), and its slim strip counts them; session cards show the running count.
 - `openAgentIn()` opens an agent view from anywhere (a window event, `AGENT_EVENT`).
 
 ## Background tasks
@@ -119,7 +119,7 @@ A queued agent (id `#<index>`) has no log yet. Idle: the window compares `lastAc
 | Details, in Work | `WorkflowSection` (filled into the `DetailsWorkflow` slot; design W1 + W2, 2026-11-24): a recessed panel with the run name (opens the run), its lamp and time, a phase bar with the phase names (click one to show its agents), a dot per agent and done/total, the shown phase's agents as lamp rows with times, then time and tokens; `detailsRuns()`: while a run is live, then until your next prompt (own sessions; never a run read back before your first turn) or 30 s (followed) |
 | Chat pane | `WorkflowView`, the run view (design M1: phase bar, phase rail and agent rows, the selected agent in full; `phasesOf()`), see below |
 | Transcript | the Workflow call's row (`WorkflowCallRow` in `Transcript.tsx`) adds the run's live `(4m 12s · ↓ 412.6k tokens)` and, while it runs, `(ctrl+o to expand)`; a click opens the run view |
-| Rail row, second line | `LaneSummary.workflow` (`runProgress()` in main): the phase at work with its done and total agents (Verify, 1 of 3), a red `✕N` for failed agents; the ports before it shrink and ellipse so it reads whole |
+| A sidebar row's hover card | `LaneSummary.workflow` (`runProgress()` in main): the phase at work with its done and total agents (Verify, 1 of 3), a red `✕N` for failed agents |
 
 - Opening: Enter or a click on the dock row, a click on the run name in Details (`openRunIn()`,
   `RUN_EVENT`), or Ctrl+O on a focused dock run row. The app-wide Ctrl+O is transcript mode only; from the

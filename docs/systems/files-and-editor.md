@@ -5,10 +5,9 @@ tab (ADR 0011, 0013, 0017).
 
 ## Layout
 
-- The rail (`Rail`) splits into `RailSessions` (top) and `RailFiles` (a recessed well at the foot,
-  2/5 of the rail by default) with a draggable divider, remembered in localStorage (`RAIL_FILES_KEY`);
-  Ctrl+Shift+E shows or hides the file half. When the rail is a strip (ADR 0020) the same tree opens
-  over the panes instead (`FilesOverlay`, Ctrl+Shift+E or the strip's folder button).
+- The sidebar (`Rail`) splits into its lists and `RailFiles` (under them, 2/5 of the room by default) with a draggable
+  divider, remembered in localStorage (`RAIL_FILES_KEY`); Ctrl+Shift+E or More > Files shows or hides the file half. When
+  the sidebar is a strip (ADR 0020) the same tree opens over the panes instead (`FilesOverlay`).
 - Tree rows: folders have only their arrow; files get a monochrome type mark (`FileMark`: a short tag like `TS`,
   `{}`, `#`, or a line icon for images, archives and git files, else a plain file). Indent guides draw 1px per
   folder level, the selected file's folder lit (`.ft-guide`).
@@ -197,7 +196,7 @@ saving UTF-8 over it would rewrite every non-ASCII byte. `saveText()` refuses su
 - `src/core/session.ts`: `showStep()`, `walkTo()`, `closeWalkthrough()`
 - `src/core/state.ts`: `LastEdit`
 - `src/renderer/src/Pane.tsx`: `TAB_ORDER`
-- `src/renderer/src/SessionList.tsx`: `Rail`, `RailFiles`, `RailSessions`
+- `src/renderer/src/SessionList.tsx`: `RailFiles`, `FilesOverlay`
 - `src/renderer/src/ui.tsx`: `getWrap()`, `setWrap()`, `onWrap()`
 
 ## Traps

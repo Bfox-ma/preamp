@@ -354,13 +354,15 @@ const GROUPS: Record<Group, (c0: Partial<Ctx>) => Promise<void>> = {
     }
   },
 
-  /** 4. Each title-bar menu: pointerdown until its dropdown shows; Esc until it is gone. */
+  /** 4. Each menu, from the list the rail's Menu key opens: pointerdown until it shows; Esc until it is gone. */
   async menus(c0) {
     await withApp('menus', c0, async (c) => {
       const titles = await c.page.eval<string[]>(`[...document.querySelectorAll('.mbar-title')].map((b) => b.textContent.trim())`);
       for (let i = 0; i < c.reps; i++) {
         for (let t = 0; t < titles.length; t++) {
           const title = titles[t];
+          await click(c, (await at(c, `document.querySelector('.rl-menu')`))!);
+          await settle(200);
           const p = await at(c, `document.querySelectorAll('.mbar-title')[${t}]`);
           await measure(
             c,
