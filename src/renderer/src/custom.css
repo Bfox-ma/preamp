@@ -155,7 +155,7 @@
   --c-8fbcbb: #b8ade3;
   --c-b48ead: #b8ade3;
   --c-a3be8c: #91c5ad;
-  --c-81a1c1: var(--ink-2);
+  --c-81a1c1: #c4c4cb;
   --c-ebcb8b: #ecd993;
   --c-d08770: #ecd993;
   --c-da7756: #b8ade3;
@@ -180,7 +180,7 @@
 }
 :root[data-theme="night"] .pane.active { --st-bg: var(--card-active); --st-col: #262629; }
 
-/* Upstream colours most small text with --ink-4, too dim to read there: text gets --ink-3, and the dim step is left to placeholders and what is disabled. */
+/* Upstream sets most small text in --ink-4: under Lc 60. --ink-hint is the dim step. */
 :root[data-theme="night"] body { --ink-4: var(--ink-3); --ink-5: var(--ink-3); font-optical-sizing: auto; }
 :root[data-theme="night"] :is(input, textarea)::placeholder { color: var(--ink-hint); }
 /* Colour, not upstream's 0.4 to 0.6 opacity: that leaves a label at Lc 18. An icon alone keeps the opacity. */
@@ -215,7 +215,7 @@
 :root[data-theme="night"] .set-nav::after { background: var(--hf-unlit); }
 :root[data-theme="night"] .cbox.dlg.cbox-plan::after { background: var(--need); }
 
-:root[data-theme="night"] .pane { --cli: var(--code-font); }
+:root[data-theme="night"] .pane { --cli: var(--code-font); --t-code: var(--ink-2); }
 :root[data-theme="night"] .pane :is(.chip, .codeblock-copy, .sc-foot, .sc-kbd, .foot-keys, .pc-foot, .mode-line, .qc-more, .follow-wait, .pnx-wait-hint, .dlg-title, .you-meta, .reply-acts) { --cli: var(--ui-font); font-family: var(--ui-font); }
 /* xterm (.term-host, .acct-signin-term, .ghl-term) reads --mono off its own element. */
 :root[data-theme="night"] :is(
@@ -639,7 +639,7 @@
 /* The row stays full width (hover, jump, content-visibility measure it); the bubble is its text. */
 :root[data-theme="night"] .transcript .you.you-turn { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; background: none; box-shadow: none; border-radius: 0; }
 :root[data-theme="night"] .transcript .you.you-turn .you-line { grid-area: 1 / 1 / 2 / 3; justify-self: end; box-sizing: border-box; max-width: min(85%, 760px); padding: 10px 16px 11px; border-radius: var(--r18, 18px) var(--r18, 18px) var(--r6, 6px) var(--r18, 18px); background: var(--prompt-fill); }
-:root[data-theme="night"] .transcript .you.you-turn .you-text { max-width: 76ch; font: 500 14px/1.55 var(--font); color: var(--ink-0); }
+:root[data-theme="night"] .transcript .you.you-turn .you-text { max-width: 64ch; font: 400 15px/1.55 var(--font); color: var(--ink-0); }
 :root[data-theme="night"] .transcript .you.you-turn .qc-you-imgs { grid-area: 2 / 1 / 3 / 3; justify-self: end; margin: 2px 0 0; }
 :root[data-theme="night"] .transcript .you.you-turn .you-meta { position: static; grid-area: 3 / 1 / 4 / 2; justify-self: end; min-height: 20px; padding: 0; background: none; }
 :root[data-theme="night"] .transcript .you.you-turn .you-head .you-time { grid-area: 3 / 2 / 4 / 3; align-self: center; height: auto; padding: 0 6px 0 0; box-shadow: none; font-weight: 400; color: var(--ink-4); }
@@ -668,9 +668,9 @@
 }
 :root[data-theme="night"] .st-pin ~ .transcript { border-top: 1px solid var(--st-line-3); }
 
-:root[data-theme="night"] .transcript .reply .md { font: 400 14px/1.55 var(--font); color: var(--ink-0); }
-/* Prose only: code, tables and diffs use the width. */
-:root[data-theme="night"] .transcript .reply .md > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) { max-width: 76ch; }
+:root[data-theme="night"] .transcript .reply .md { font: 400 15px/1.6 var(--font); color: var(--ink-0); }
+/* 64ch: about 76 characters, a 0 is wider than an average letter. Never on ul, ol or blockquote, nor an item that holds a block: code and tables in them would narrow too. */
+:root[data-theme="night"] .transcript .reply .md :is(p, h1, h2, h3, h4, h5, h6, li:not(:has(.codeblock, .diffblock, .rr-rack, table))) { max-width: 64ch; }
 :root[data-theme="night"] .transcript .reply .md :is(b, strong) { font-weight: 500 !important; } /* styles.css: 600 !important */
 :root[data-theme="night"] .transcript .reply .md :is(p, ul, ol, blockquote) { margin-bottom: 12px; }
 :root[data-theme="night"] .transcript .reply .md li > :is(p, ul, ol) { margin-bottom: 4px; }
@@ -678,8 +678,8 @@
 :root[data-theme="night"] .transcript .reply .md :is(h1, h2, h3, h4, h5, h6) { margin: 20px 0 6px; }
 :root[data-theme="night"] .transcript .reply .md > :first-child { margin-top: 0; }
 :root[data-theme="night"] .transcript .reply .md > :last-child { margin-bottom: 0; }
-:root[data-theme="night"] .cli-dense .transcript .reply .md { line-height: 1.5; }
-:root[data-theme="night"] .cli-dense .transcript .you.you-turn .you-text { line-height: 1.5; }
+:root[data-theme="night"] .cli-dense .transcript .reply .md { font-size: 14px; line-height: 1.5; }
+:root[data-theme="night"] .cli-dense .transcript .you.you-turn .you-text { font-size: 14px; line-height: 1.5; }
 /* Ink, not upstream's 0.55 opacity: that takes the reply's code under 4.5:1 too. */
 :root[data-theme="night"] .reply.reply-mid { opacity: 1; }
 :root[data-theme="night"] .transcript .reply.reply-mid:not(:hover) .md { color: var(--ink-1); }
@@ -730,7 +730,7 @@
 :root[data-theme="night"] .transcript .reply .codeblock-views .codeblock-copy.on { border-color: transparent; background: rgb(255 255 255 / 0.1); color: var(--ink-0); }
 :root[data-theme="night"] .transcript .reply .rr-rack .codeblock { margin: 0; background: none; }
 :root[data-theme="night"] .transcript .diffblock > .cdiff { margin: 0 -16px; }
-:root[data-theme="night"] :is(.transcript, .dlg) .cdiff { margin: 4px 0 8px; padding: 8px 0; border-radius: var(--r12, 12px); background: var(--st-win); box-shadow: none; font-size: 13px; line-height: 21px; }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdiff { margin: 4px 0 8px; padding: 8px 0; border-radius: var(--r12, 12px); background: var(--st-win); box-shadow: none; line-height: 21px; }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl :is(.cln, .sg) { line-height: 21px; }
 :root[data-theme="night"] :is(.transcript, .dlg, .chg-review) :is(.cdl, .chg-cell).del .tx { color: #cfc0c4; }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl.add { background: rgb(var(--c-74ba68-rgb) / 0.13); }
@@ -1338,9 +1338,11 @@
 :root[data-theme="night"] :is(.mbar-title:hover, .mbar.active .mbar-title:focus, .mbar-title.open) { background: rgb(255 255 255 / 0.08); box-shadow: none; color: var(--ink-0); outline: none; }
 :root[data-theme="night"] .mbar > .mbar-menu { position: fixed; margin-top: 0; max-height: calc(100vh - 20px); overflow-y: auto; }
 
-/* Text sizes and tones (ADR 0045) that no block above owns. */
 :root[data-theme="night"] :is(.dlg-doc-body, .pane .cbox.dlg .cbox-inner.plan) .md { font: 400 14px/1.55 var(--font); color: var(--ink-0); }
-:root[data-theme="night"] :is(.preview-body, .chg-review) :is(.cdl, .chg-cell, .code-line) { font-size: 13px; line-height: 21px; }
+:root[data-theme="night"] :is(.preview-body, .chg-review) :is(.cdl, .chg-cell, .code-line) { line-height: 21px; }
+:root[data-theme="night"] :is(.preview-body, .chg-review) .code-line { font-size: 13px; }
+/* 13px letters on 12.5px's advance (Cascadia Mono, 0.586em), and only on .tx: a diff line wraps where it did upstream. */
+:root[data-theme="night"] :is(.cdl, .chg-cell) .tx { font-size: 13px; letter-spacing: -0.3px; }
 /* Fills lighter than --st-float: --ink-3 is under Lc 60 there. */
 :root[data-theme="night"] :is(.dlg-cap, .dlg-hint-key, .tabs button[aria-selected='true'], .tree-row.on, .st-ah-back, .mbar-title.open, .mbar-item.hl, .rk-it:hover, .cmenu-row.on, .dlg-batch-row.on, .dlg-btn:not(.pri), .sc-row:is(.sc-sel, :hover), .plan .cmenu-row) { --ink-3: var(--ink-2); --ink-4: var(--ink-2); --ink-5: var(--ink-2); }
 :root[data-theme="night"] .pane .cbox.dlg .cmenu-row .txt { color: var(--ink-1); }
@@ -1355,7 +1357,10 @@
 /* 600 is for one-line titles. */
 :root[data-theme="night"] :is(.pc-act.pk .pk-lit, .pnx-head .tabs button, .pnx-tw, .rl-key-n, .pc-acct-pct, .sg-card .sg-k, .rc-disp i, .rc-now-h, .rc-now-h > span, .rc-ms i, .rc-k) { font-weight: 500; }
 /* 14px and up reads at Lc 75: --ink-1 at the dimmest. */
-:root[data-theme="night"] .sg-x, :root[data-theme="night"] .transcript .reply .md ul > li::before, :root[data-theme="night"] .dlg-doc-body .md li::before, :root[data-theme="night"] .transcript .reply .md ol > li::marker { color: var(--ink-1); }
+:root[data-theme="night"] .sg-x, :root[data-theme="night"] .transcript .reply .md ul > li::before, :root[data-theme="night"] .dlg-doc-body .md li::before, :root[data-theme="night"] :is(.transcript .reply, .dlg-doc-body, .cbox-inner.plan) .md ol > li::marker { color: var(--ink-1); }
+/* Upstream halves the shortcut again inside the disabled item. */
+:root[data-theme="night"] .mbar-item[aria-disabled='true'] .mbar-keys { opacity: 1; }
+:root[data-theme="night"] .mbar-item[aria-disabled='true'] :is(.mbar-keys, .mbar-keys > .hf-key) { color: var(--ink-hint); }
 /* Upstream's literal whites, Lc 100 and over. */
 :root[data-theme="night"] :is(.rc-disp b.w, .cn-title, .cn-motion-q, .cn-tile-nm b, .cn-trace-head, .cn-card.you, .cn-card-head b, .cn-card-hl, .cn-mi.on, .cn-chair-b b, .cn-setup-t, .cn-chipx:hover, .cn-strip-chip:hover, .cn-mi:hover:not(:disabled), .cn-btn:hover:not(:disabled)) { color: var(--ink-0); }
 :root[data-theme="night"] :is(.hf-ro, .hf-u, .count, .badge, .sw-badge, .lane-time, .now-t, .df-lbl-v, .pc-num, .pc-acct-pct, .pc-acct-left, .st-pin-time, .st-pin-n, .st-pin-index, .agent-card-meta, .spin-line, .sd-r, .chg-sum, .chg-cols, .you-time, .hm-mtr, .rl-unote, .rl-unotes) { font-variant-numeric: tabular-nums; }

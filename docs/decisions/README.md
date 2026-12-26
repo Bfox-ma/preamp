@@ -54,4 +54,4 @@ with the folder; a Superseded ADR comes off the list).
 - [0042](0042-rail-and-no-title-row.md) this fork has no title row: menus behind the rail's Menu key, limits as a table in the rail head, swatch-first session rows; pane headers never drag the window (amends 0020 and the row layout of 0004)
 - [0043](0043-tabs-in-a-window.md) a window holds several sessions as tabs; focusing a session shows it where it is a tab, else adds it to the focused window; drops add a tab, swap is the band at the bottom (amends 0005)
 - [0044](0044-details-now-block.md) Details opens with the Now block (needs you, plan, agents, changes, servers, usage); units, all folded, show only what it does not; collapsed it is a 48px strip of figures (amends 0020)
-- [0045](0045-text-tones-by-contrast.md) text inks, sizes and weights on this fork come from measured contrast (APCA floors and a ceiling); `scripts/audit-text.ts` checks them (amends the type of 0040)
+- [0045](0045-text-tones-by-contrast.md) text inks, sizes and weights on this fork come from measured contrast (APCA floors and a ceiling); `scripts/audit-text.ts` checks them (amends the reply inks of 0040)

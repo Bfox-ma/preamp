@@ -1,6 +1,6 @@
 # 0045. Text tones and sizes come from measured contrast
 
-Status: Accepted (2026-12-26). On this fork only, amends the type sizes and the reply inks of [0040](0040-calm-conversation.md).
+Status: Accepted (2026-12-26). On this fork only, amends the reply inks of [0040](0040-calm-conversation.md).
 
 ## Context
 
@@ -17,18 +17,19 @@ astigmatism, so body text sits at Lc 75 to 90; the typeface matters less than si
 - **Five inks** (values and uses: [custom-look](../custom-look.md)). The dimmest is never for text someone has to read. Upstream uses `--ink-4` for just
   that, in hundreds of rules, so `body` points `--ink-4` and `--ink-5` at `--ink-3`; the dim step is `--ink-hint`.
 - **Disabled is an ink, not an opacity**: opacity takes the text down with its ground, to a level nobody chose. An icon without words keeps the opacity.
-- **Sizes**: reading text (replies, prompts, plans) 14px / 1.55 in every layout, 1.5 in the dense transcript; code and diffs 13px / 1.6; tool rows 12.5 to 13px; labels, times and
+- **Sizes**: replies stay at 0040's 15px / 1.6 and prompts at 15px / 1.55, in every layout (14px / 1.5 in the dense transcript); plans 14px / 1.55; code and diffs 13px / 1.6; tool rows 12.5 to 13px; labels, times and
   keys 12px, and nothing smaller.
-- **Weights**: 400 to read, 500 for emphasis, labels and the prompt bubble, 600 for a title of one line.
-- **Lines** of prose stop at `76ch`. Code, tables and diffs use the width.
+- **Weights**: 400 to read, 500 for emphasis and labels, 600 for a title of one line.
+- **Lines** of prose stop at about 76 characters (`64ch`: a `0` is wider than an average letter): the cap is on paragraphs, headings and list items. Code, tables and diffs use the width, also inside a list or a quote.
 - **Typeface**: unchanged, the system's own (Segoe UI Variable Text, optical size on) and Cascadia Mono.
 
-`scripts/audit-text.ts` measures all of it in demo windows and lists what breaks a rule. Run it on a screen you add or restyle, and after an upstream merge.
+`scripts/audit-text.ts` measures the text on screen in the demo views it is given and fails on a broken floor, ceiling or size. Text on a gradient or an image, in a fade or under
+another layer it lists as unmeasured; weights and line lengths it does not judge ([its limits](../systems/demo-and-screenshots.md#the-text-audit)). Run it on a screen you add or restyle, and after an upstream merge.
 
 ## Consequences
 
 - Fewer steps: a label and an aside are the same ink now. Size, weight and place tell them apart.
 - Code and diffs take 1px more per line, so a window of diffs shows slightly fewer; a short reply line leaves the right of a wide window empty.
 - Syntax colours and account colours are not on this scale. Nord's blue (Lc 46 to 49) and comments (43) in code, and a user's own dark account colour, stay
-  under 55; the audit lists them apart.
+  under 55; the audit lists them apart and does not fail on them.
 - A new upstream rule with a literal white, a size under 12px or its own opacity is not caught by the tokens, only by the audit.
