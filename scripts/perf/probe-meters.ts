@@ -47,7 +47,7 @@ const run = async (view: string, size: string, fn: (d: D, app: App) => Promise<v
     const [width, height] = size.split('x').map(Number);
     await app.page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await sleep(3000);
-    await app.main.eval(`(() => { globalThis.__heard = []; for (const ch of ['send', 'interrupt']) __perfElectron.ipcMain.on(ch, (_e, ...a) => globalThis.__heard.push([ch, ...a.slice(0, 2)])); return true; })()`, { commandLineAPI: true });
+    await app.main.eval(`(() => { globalThis.__heard = []; for (const ch of ['send', 'interrupt', 'wrapup']) __perfElectron.ipcMain.on(ch, (_e, ...a) => globalThis.__heard.push([ch, ...a.slice(0, 2)])); return true; })()`, { commandLineAPI: true });
     await fn(driver(app), app);
   } catch (e) {
     check(`${view} ran to its end`, false, String(e));
@@ -145,17 +145,13 @@ await run('meters', '1440x900', async (d, app) => {
   await d.click(await d.inside(NOTES, '.mt-pill'), 2, 30);
   await sleep(200);
   let got = await heard(app);
-  check('the Compact pill of another window, double-clicked: once, to its session', JSON.stringify(got) === JSON.stringify([['send', await idOf(d, NOTES), '/compact']]), got);
+  check('the Compact pill of another window, double-clicked: once, to its session', JSON.stringify(got) === JSON.stringify([['wrapup', await idOf(d, NOTES)]]), got);
   await d.click(await own(d, ATLAS), 1, 60);
   await sleep(600);
-  await d.click((await inPop(d, 0, 'Compact'))!);
-  await sleep(100);
-  got = await heard(app);
-  check('Compact of a working session: nothing, and it stays open', got.length === 0 && !!(await pop(d)), got);
   await d.click((await inPop(d, 1, 'Compact'))!);
   await sleep(250);
   got = await heard(app);
-  check("Compact in the other AI's block: to that tab's session, then the caret is back", got.length === 1 && got[0]![2] === '/compact' && got[0]![1] !== (await idOf(d, ATLAS)) && !(await pop(d)) && (await d.focusIn(ATLAS)), got);
+  check("Compact in the other AI's block: to that tab's session, then the caret is back", got.length === 1 && got[0]![0] === 'wrapup' && got[0]![1] !== (await idOf(d, ATLAS)) && !(await pop(d)) && (await d.focusIn(ATLAS)), got);
   const sent = got[0]?.[1];
   await d.click(await own(d, ATLAS));
   await sleep(200);
@@ -180,9 +176,9 @@ await run('meters', '1440x900', async (d, app) => {
   await sleep(600);
   await heard(app);
 
-  await patch(app, notes, { status: 'working' });
+  await patch(app, notes, { compacting: true });
   await sleep(100);
-  await patch(app, notes, { status: 'done' });
+  await patch(app, notes, { compacting: false });
   await sleep(120);
   await d.click(await pill());
   await sleep(150);
@@ -192,11 +188,11 @@ await run('meters', '1440x900', async (d, app) => {
   await d.click(await pill());
   await sleep(150);
   got = await heard(app);
-  check('a press once it stood still: compacts that session', JSON.stringify(got) === JSON.stringify([['send', notes, '/compact']]), got);
+  check('a press once it stood still: compacts that session', JSON.stringify(got) === JSON.stringify([['wrapup', notes]]), got);
 
-  await patch(app, notes, { status: 'working' });
+  await patch(app, notes, { compacting: true });
   await sleep(100);
-  await patch(app, notes, { status: 'done' });
+  await patch(app, notes, { compacting: false });
   await sleep(150);
   const p = await pill();
   await down(p);
@@ -291,7 +287,46 @@ await run('meters-focus', '1440x900', async (d, app) => {
   await d.click(await d.inside(NOTES, '.pcd-foot > .mt-pill'), 1, 60);
   await sleep(300);
   const got = await heard(app);
-  check("a card's Compact: to its session, and nothing switches", JSON.stringify(got) === JSON.stringify([['send', await idOf(d, NOTES), '/compact']]) && (await d.active()) === ATLAS && (await d.focusIn(ATLAS)), got);
+  check("a card's Compact: to its session, and nothing switches", JSON.stringify(got) === JSON.stringify([['wrapup', await idOf(d, NOTES)]]) && (await d.active()) === ATLAS && (await d.focusIn(ATLAS)), got);
+});
+
+// Compact while it works: a real press, all the way to main and back (ADR 0049). No agent runs here, so it stays queued.
+await run('meters', '1440x900', async (d, app) => {
+  const atlas = await idOf(d, ATLAS);
+  const STATE = (name: string) => `(() => { const p = ${d.P(name)}; return { line: p.querySelector('.working-line .verb')?.textContent ?? '', queued: [...p.querySelectorAll('.composer *')].filter((e) => !e.children.length && e.textContent.startsWith('Get to a clean stopping point')).length }; })()`;
+  const key = (ai: number) => d.js<{ text: string; off: string; busy: string; title: string }>(`(() => { const b = ${POP}.querySelectorAll('.mtp-ai')[${ai}].querySelector('.mtp-key'); return { text: b.textContent, off: b.getAttribute('aria-disabled'), busy: b.getAttribute('aria-busy'), title: b.title }; })()`);
+  await d.click(await own(d, ATLAS), 1, 60);
+  await sleep(700);
+  const before = await key(0);
+  check('a working session: Compact may be pressed, and says it starts after this step', before.off === 'false' && /after this step/.test(before.title), before);
+  await heard(app);
+  await d.click((await inPop(d, 0, 'Compact'))!, 2, 30);
+  await sleep(400);
+  let got = await heard(app);
+  let at = await d.js<{ line: string; queued: number }>(STATE(ATLAS));
+  check('pressed twice: once to main, the note is queued once, the working line says what it waits for', JSON.stringify(got) === JSON.stringify([['wrapup', atlas]]) && at.queued === 1 && at.line.startsWith('Waiting for this step to finish'), { got, at });
+  await d.click(await own(d, ATLAS), 1, 60);
+  await sleep(700);
+  const running = await key(0);
+  check('its keys read as running, off, with the step in the tooltip; the other AI keeps its own', running.text === 'Wrapping up' && running.off === 'true' && running.busy === 'true' && /waiting for this step/.test(running.title) && (await key(1)).text === 'Compact', running);
+  check("Details' key says the same", await d.js<boolean>(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Wrapping up' && b.disabled && /waiting for this step/.test(b.title))`));
+  await d.click((await inPop(d, 0, 'Wrapping up'))!);
+  await sleep(200);
+  got = await heard(app);
+  check('a press while it runs: nothing, and the popover stays', got.length === 0 && !!(await pop(d)), got);
+  await d.key('Escape');
+  await sleep(200);
+  check('Esc on the popover does not cancel it', (await d.js<{ queued: number }>(STATE(ATLAS))).queued === 1 && (await heard(app)).length === 0);
+  await main(app, `__perfElectron.ipcMain.emit('wrapup', {}, ${JSON.stringify(atlas)})`);
+  await sleep(200);
+  at = await d.js(STATE(ATLAS));
+  check('a second press that reaches main all the same: still one note', at.queued === 1, at);
+  await d.key('Escape');
+  await sleep(500);
+  got = await heard(app);
+  at = await d.js(STATE(ATLAS));
+  const said = await d.js<number>(`${d.P(ATLAS)}.textContent.split('Wrap-up stopped: the conversation was not compacted.').length - 1`);
+  check('Esc in the prompt stops the turn and the wrap-up: the note is out of the queue, said once, the key is back', got.some((x) => x[0] === 'interrupt') && at.queued === 0 && said === 1, { got, at, said });
 });
 
 type Head = { name: string; w: number; tabs: number; named: boolean; tab: string; pad: number; over: number; pct: string; mark: boolean; bar: boolean; pill: boolean; other: boolean; otherBar: boolean };
@@ -340,7 +375,7 @@ const sweep = async (d: D, app: App, what: string, wide = false) => {
   }
   check(`${what}, down to 900px: no name goes while a bar shows${wide ? '' : ', or sooner than before the meters'}`, bars && !bad.length && n > 55, bad.length ? bad.slice(0, 6) : { headers: n, bars });
 };
-for (const view of ['meters-split', 'meters', 'tabs-grid']) await run(view, '1440x900', (d, app) => sweep(d, app, view));
+for (const view of ['meters-split', 'meters', 'tabs-grid', 'wrapup']) await run(view, '1440x900', (d, app) => sweep(d, app, view));
 await run('meters-split', '1440x900', async (d, app) => {
   await d.click(await d.inside(NOTES, '.pnx-pad'));
   for (const [i, more] of ['KB layout pass', 'Lunch menu sync', 'QSR demo polish'].entries()) {
