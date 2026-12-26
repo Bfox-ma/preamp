@@ -114,10 +114,10 @@ lines each window shows. It opens no real folder (`openRepo: false` in `scripts/
 `npx tsx scripts/audit-motion.ts [--report-only] [--app <dir>] [--only <view,view>]`, after a build ([the rules](../custom-look.md#motion)). For each view it loads the
 page once with a recorder in it (first paint), then does the steps of `VIEWS` with real keys and clicks, then all of them again with reduced motion emulated.
 
-- **Fails on**: a time over 280ms, an easing that is no token of `custom.css`, a move at first paint or on a step marked `still` (typing, waiting), a step marked `moves` that moved nothing, a step that could not be done, and anything at all, computed transitions included, under reduced motion.
-- **Not a move**: colours, borders and shadows. They may fade at first paint and while typing, but their time and curve are checked.
+- **Fails on**: a time over 280ms or an easing that is no token of `custom.css`, first paint included; a move at first paint or on a step marked `still` (typing, waiting); a step whose `moves` (class and property) did not all move or whose `end` is not true of the page; a step that could not be done; and anything at all, computed transitions included, under reduced motion.
+- **Not a move**: paint alone, by exact property name (`PAINT`). It may fade at first paint and while typing, but its time and curve are checked. With any other property in the same animation it is a move.
 - **Exempt**: endless animations listed in `LOOPS`, and scroll-driven ones.
-- **Not seen**: smoothness (the window is off-screen), smooth scrolling, a state no step opens. A new thing that moves needs a step.
+- **Not seen**: smoothness (the window is off-screen), scrolling from code, a state no step opens. A new thing that moves needs a step.
 - `--frames <dir> [--only <strip,strip>]` writes five PNGs of each strip in `STRIPS`, held at 0, 20, 45, 70 and 100%, and `frames.json`.
 
 ## Key symbols

@@ -104,7 +104,7 @@ tool rows use `--cli`, which is `--code-font`.
 - `.still` is a window without the keyboard, and one being pressed until the button is let go; `.carded` is one that shows a card. Rules for "not focused" that move something use `.still`, not `:not(.active)`.
 - `[data-moving]` and `--hold` are set by `PaneGrid` for the time of a move.
 - A card: 15px for the one thing it says, 13px for an agent and what it does, the well at the size of code (13px / 1.6, at most 40% of the card, it scrolls), 12px for the state line and the foot; colour on the state's word and a full context only. Its bar is Details' `.now-bar` at 3px.
-- `TAB_MS` must be longer than a tab's motion. Cards do not fade: the first frame would be an empty window.
+- `TAB_MS` must be longer than a tab takes to open. Cards do not fade: the first frame would be an empty window.
 
 ## Details
 
@@ -131,43 +131,52 @@ tool rows use `--cli`, which is `--code-font`.
 
 ## Motion
 
-[ADR 0051](decisions/0051-one-motion-system.md). Tokens at the top of `custom.css`; from code, `motion()` and `arrive()` in `src/renderer/src/instant.ts`, which read them.
+[ADR 0051](decisions/0051-one-motion-system.md). Tokens at the top of `custom.css`; from code, `motion()`, `arrive()`, `leave()` and `glide()` in `src/renderer/src/instant.ts`, which read them.
 
 | Token | Value | For |
 |---|---|---|
 | `--spring` / `--spring-t` | 262ms, overshoots 0.8% | windows and columns |
-| `--spring-small` / `--spring-small-t` | 253ms, overshoots 3% | what pops |
-| `--ease-out` | a curve | every fade, everything that closes |
-| `--fade-t` | 180ms | an entrance without a pop |
+| `--spring-small` / `--spring-small-t` | 180ms, overshoots 3% | what pops, a tab opening |
+| `--menu-t` | 160ms | a menu's movement, with `--ease-out` |
+| `--ease-out` | a curve | every fade, menus, everything that closes |
+| `--clear-t` | 70ms | the opacity of what floats, apart from its movement |
+| `--fade-t` | 180ms | other entrances |
 | `--shut-t` | 120ms | closing |
+| `--quick-t` | 100ms | a dialog or the browse sheet closing, a permission box arriving |
 
 | What | Opens | Closes |
 |---|---|---|
-| Menus, dialogs, toast, find, hover and preview cards, the browse sheet | pop | at once |
-| Right-click menus (`RackMenu` measures its box), the More list, a dialog's dim, the sheet's scrim | fade | at once |
-| Usage, project and context popovers | pop | a copy fades, `--shut-t` |
+| Menus | opaque in `--clear-t`, grow in `--menu-t`, no bounce | at once |
+| The More list (its menus are fixed inside it, so no scale) | fade, `--clear-t` | at once |
+| Hover and preview cards, toast, find | opaque in `--clear-t`, small spring | at once |
+| Usage, project and context popovers | the same | a copy fades, `--shut-t` |
+| Dialogs, the browse sheet | the same; what dims the page behind, `--fade-t` | a copy of both fades, `--quick-t` |
 | Windows changing layout, focus mode | width, height and place, window spring; a window that is new fades in | the same |
 | A summary card | at once | at once |
-| Details, the sidebar | the edge by `clip-path`, window spring | `--shut-t` |
+| Details, the sidebar | the edge by `clip-path`, window spring, at full opacity | `--shut-t` |
 | The sidebar over the windows (from its strip, or compact) | slides, `--fade-t` | `--shut-t` |
 | The prompt area | its row, 150ms `--ease-out` | `--shut-t` |
-| A tab | its width, 200ms `--ease-out` | `--shut-t` |
+| A tab | its width, small spring | `--shut-t`, then it is unmounted (`Gone`) |
 | A folder in the sidebar | its row, `--fade-t` | `--shut-t` |
-| A section you opened in Details | slides 4px, `--fade-t` | at once |
-| A queued row, the draft pencil | fade, when it comes while you are there | at once |
+| A section in Details, by your press on it | slides 4px, `--fade-t` (`openBy()`, `Opened`) | at once |
+| A permission, plan or question box that arrives | fade at its final place, `--quick-t` | at once |
+| The draft pencil | fade, `--fade-t`, as the keyboard leaves the window | at once |
 | Compact at 80% | pop, when the meter gets there while you look | at once |
 | Drop zones | fade, `--shut-t` | at once |
 | Hover, press, a state's colour | 180ms `--ease-out` | the same |
-| The `/` menu, permission, plan and question boxes, suggestions, a tab in view's content | at once | at once |
+| The `/` menu, queued rows, suggestions, a tab in view's content | at once | at once |
 
 - Nothing over 280ms. Endless ones (the Tide, a blinking bullet) are listed by name in `scripts/audit-motion.ts`.
-- **Reduced motion**: nothing runs, not even a fade. CSS is stopped by the rule in `styles.css`; `motion()` returns nothing.
+- What closes stops taking input and gives the keyboard back at once: the copy (`leave()`) is inert. A query for something open has to leave copies out: `:not([inert])`.
+- **Reduced motion** stops every animation and transition, fades included (`styles.css`; `motion()` returns nothing), and smooth scrolling asked for in code (`glide()`; a new `scrollTo` or `scrollIntoView` uses it).
+  It keeps the fade at the edge of the tab strip and the sidebar's strip that says there is more: it moves only as you scroll.
 - Nothing moves at launch, while typing, or because a list is drawn again. A CSS animation runs again each time a kept pane is shown: what arrives in a pane uses `arrive()`.
-- A box with an approval in it never moves. Compact pops only as it arrives, inside the 450ms in which it takes no press (`useAnswerGuard()`).
+- A box with an approval in it fades, never moves. Compact pops only as it arrives, inside the 450ms in which it takes no press (`useAnswerGuard()`).
+- A container query on a window's height would flip while the window moves: `--form` (`PaneGrid`) says how high it ends, and the agents' row goes by that.
 - Upstream's own fades keep their time and get `--ease-out` from one list after the hover list. A new one joins it.
 - After a change to anything that moves: `npx tsx scripts/audit-motion.ts` ([what it covers](systems/demo-and-screenshots.md#the-motion-audit)).
 
 ## Rules
 
 - Override upstream's CSS in `custom.css`; do not edit `styles.css` or `studio.css`.
-- No `!important` on motion: the reduced-motion rule in `styles.css` must win.
+- No `!important` on motion: the reduced-motion rule in `styles.css` must win. The two overflow fades are the exception.

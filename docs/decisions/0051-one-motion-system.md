@@ -9,13 +9,15 @@ The user wants "subtle animations, bounce, and flow" and "a snappy response time
 
 ## Decision
 
-- **Tokens only**: two springs, one ease-out, one time for a fade and one for closing. Nothing lasts over 280 ms but a state that goes on (working, waiting).
-- **Closing is quicker than opening**: 120 ms, no bounce, or at once. So a tab closes in 120 ms (0047: 200) and the prompt area folds in 120 ms (0047: 150); both still open as 0047 says.
-- **A menu, a dialog and the browse sheet close at once.** What you picked shows in that frame; a copy fading over it would hide it.
-- **Bounce** is for what pops up, windows and columns. Never for a row of text or a box with an approval.
-- **Things arrive only when they do.** Not at launch, not when a session is shown again, not while typing. So the `/` menu, which opens under your typing, has no entrance, and neither have permission boxes and suggestions, which are drawn anew with their session.
+- **Tokens only**: two springs, one ease-out, and a few named times. Nothing lasts over 280 ms but a state that goes on (working, waiting).
+- **What floats is opaque first**: its opacity is there in 70 ms and its movement goes on, 160 ms for a menu, 180 ms on the small spring for the rest. On one clock the text behind showed through.
+- **Closing is quicker than opening**: 120 ms or less, no bounce, or at once. So a tab closes in 120 ms (0047: 200) and the prompt area folds in 120 ms (0047: 150). It still rises in 150 ms; a tab opens in 180 ms on the small spring (0047: 200).
+- **Closing never holds you up.** A dialog, the browse sheet and the popovers are gone for the keyboard and the pointer at once; an inert copy fades. Menus have no copy: their submenus and flyouts are placed inside other elements, and one helper does not fit all four kinds.
+- **Bounce** is for what pops up, tabs, windows and columns. Never for a menu, a row of text or a box with an approval.
+- **Things arrive only when they do.** Not at launch, not when a session is shown again, not while typing. So the `/` menu and queued rows, which come under your typing, have no entrance, and neither have suggestions, which are drawn anew with their session.
+- **A permission, plan or question box** fades in over 100 ms when its request arrives, at its final place: 0047's guard counts on it standing still.
 - A session dropped on a window as a tab appears there. It used to fly in from its old window, and left the new one empty on the way.
-- **Reduced motion** runs nothing, fades included.
+- **Reduced motion** runs nothing, fades and smooth scrolling included. The fade at a strip's edge that says there is more stays: it is a cue, not motion.
 
 ## Consequences
 
