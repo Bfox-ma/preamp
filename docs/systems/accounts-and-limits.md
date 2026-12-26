@@ -86,6 +86,7 @@ Extra Claude subscriptions per session, and the 5-hour / weekly limit readout.
   message, and the chat does not show it as typed (`cleanPrompt()`, `shownText()`). The new session keeps the project,
   the pin, the colour, a name you gave, and your session note (`LaneSummary.noteFrom`, copied once by `carryNotes()`).
   The old one stops waiting to continue by itself, so the two never work on the same thing.
+  On this fork it opens as a tab in front in the same window ([sessions-and-panes](sessions-and-panes.md), The focus rule), so its context meter joins the first one's.
 - A turn stopped at a usage limit on a Codex or Antigravity session, or on a Claude one when no Claude account has
   room, sets the session's `handoff`: the prompt shows `HandoffCard` (Pane.tsx) naming the agents with room and their
   5-hour reading; a click continues there (IPC `continueOn`), Wait dismisses it (`dismissHandoff`). A new turn clears
@@ -148,6 +149,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 - A click on any of them opens the card (`UsageCard`, in `SidePopover`: Esc, a press outside, another session or the keyboard leaving closes it): a line for every account (`limitAccounts()`) with both windows as a bar, a percent and
   its reset ('3:40p' within a day, else the weekday), the focused session's in bold. Details adds the time left, how many sessions run on it and its pace: the 5-hour bar runs faintly on to where this pace lands by the reset
   (`limitPace()` in `src/main/usage.ts`: the rise over the last hour of samples in this window, IPC `limitPace`), in words 'pace 62%', or 'runs out' and when. Below, an account near its limit and the one with the most room.
+  A window's context popover ([ADR 0048](../decisions/0048-context-meters-per-ai.md)) has the same rows (`LimitMeter`) for each AI in that window.
   Sync and Accounts (Settings) are in its head (`npx tsx scripts/perf/probe-limits.ts <outDir>` shoots it).
 - Hitting a limit: Claude Code's own message text is the line (`apiErrorEntry()`); with none,
   `apiErrorNote()` / `limitReset()` word it; `armAutoContinue()` schedules
@@ -233,7 +235,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 - `src/core/memoryfiles.ts`: `memoryFilesFor()`, `MEMORY_NAMES`
 - `src/core/mcpconfig.ts`: `parseCodexMcp()`, `parseAgyMcp()`, `readMcp()`
 - `src/renderer/src/Accounts.tsx`: `Settings`, `AccountName`, `limitAccounts()`, `liveWindow()`
-- `src/renderer/src/SidebarUsage.tsx`: `SidebarUsage`, `UsageCard`, `SidePopover`
+- `src/renderer/src/SidebarUsage.tsx`: `SidebarUsage`, `UsageCard`, `LimitMeter`, `SidePopover`
 - `src/main/codexAccount.ts`: `CODEX_ID`, `codexInfo()`, `refreshCodex()`, `watchCodex()`
 - `src/core/codex.ts`: `codexLimits()`, `AppServer`
 - `src/core/words.ts`: `Words`, `cleanWords()`, `wordPool()`, `pickWord()`

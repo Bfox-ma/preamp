@@ -495,7 +495,7 @@ more) forgets earlier reads. Replayed transcripts get costs but never re-reads (
   N requests ago"). No line otherwise.
 - The Context display (`Context.tsx`, `ContextPanel`): `openContext()` opens it from Details' context readout
   (Studio's CONTEXT figure, the other themes' Context meter), the collapsed Details rail's display or context tile, and
-  the prompt's CTX cell; one `ContextHost` in App draws it, beside a readout on the right or above the prompt. It is the Details display's parts: VFD readouts (used, requests
+  the prompt's CTX cell (on this fork the header's context popover instead, ADR 0048); one `ContextHost` in App draws it, beside a readout on the right or above the prompt. It is the Details display's parts: VFD readouts (used, requests
   until auto-compact at the last ten's pace, waste = unused MCP servers + re-reads; on this fork, ADR 0039, plain digits, smooth bars
   and columns, no printed scale, and only what is in the context is named), annunciators (MCP UNUSED and
   RE-READ light rose), LED columns of the context per request on a fixed scale whose top is the auto-compact point

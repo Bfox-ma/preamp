@@ -145,7 +145,7 @@ reset to the tag `before-prompt-card`.
   This fork ([ADR 0040](../decisions/0040-calm-conversation.md)): card and strip are one 20px-corner surface with one ring, lavender while the prompt has the keyboard, and Send
   is lavender once there is text. ADR 0039: the labels are sentence case, a ladder where Studio draws one is a smooth bar (with one account, and for
   context, only the percent shows), and the 5-hour and context percents turn yellow,
-  then rose, by `meterTone`; in a narrow pane that percent is the only sign left.
+  then rose, by `meterTone`; in a narrow pane that percent is the only sign left. CTX is hidden (`.pc-ctx`, ADR 0048): the window's header has the figure, and its popover opens the Context display (What fills it).
   All of them keep the keyboard in the prompt (`tabIndex -1`, mousedown prevented): every one has a key.
 - **Later** (prompt design L1, `LaterTier` in `Later.tsx`): prompts saved in this session without sending.
   Alt+L or the panel's LATER key saves what is typed and clears the box; Alt+L on an empty

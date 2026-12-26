@@ -233,6 +233,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/WordsSettings.tsx` | Settings > Chat, Words: the working-line and turn-line word lists, yours / Claude Code's / both (`WordsSettings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/PaneGrid.tsx` | the windows' `<main>`: moves the windows from one layout to the next and keeps each transcript's reading place over it (ADR 0047) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/PaneCard.tsx` | what a window without the keyboard shows: the summary card of focus mode (`PaneCard`), the corner mark for a draft or queued prompts (`WaitingMark`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/Meters.tsx` | a window's context meters, one per AI among its tabs (`metersOf()`): in the header with their popover (`WindowMeters`), at a card's foot (`CardMeters`) (ADR 0048) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/WindowTabs.tsx` | a window's session tabs in the pane header (`WindowTabs`), the + menu; reads the windows from `App` through `WindowTabsCtx` (ADR 0043) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Welcome.tsx` | first launch (design S1 / W1 / F1): the welcome sheet with four setup checks, the spotlight tour and Help > All features (`Onboarding`); shown once per machine, never in demo runs | [demo-and-screenshots](systems/demo-and-screenshots.md) |
 | `src/renderer/src/Draft.tsx` | the draft tool's row and editable card (`DraftRow`), edits per call for the app session, the pane's session for them (`DraftLane`) | [chat-transcript](systems/chat-transcript.md) |
@@ -256,7 +257,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Rails.tsx` | Details collapsed: `DetailsRail` (a 48px strip of figures, ADR 0044), `CouncilRail`; `DetailsMenu` (presets, Usage's size, units and their order); `useLaneCheck()` | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/SessionRail.tsx` | a sidebar row's hover card (`usePeek()`, `PreviewCard`: answer an ask, open, retry) and the filter's state counts | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Sidebar.tsx` | the sidebar: open (`Rail`), collapsed (`RailStrip`), the peek over the windows (`StripPeek`); its lists, rows, Projects and foot (ADR 0046) | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/renderer/src/SidebarUsage.tsx` | the sidebar's limits: a line per AI and the card with every account (`SidebarUsage`), and the popover it opens in (`SidePopover`) | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/SidebarUsage.tsx` | the sidebar's limits: a line per AI and the card with every account (`SidebarUsage`), the row of one limit (`LimitMeter`), and the popover it, the strip's Projects and a window's meters open in (`SidePopover`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/past.ts` | the closed conversations the sidebar lists, read again as sessions open and close (`useSidebarModel()`), and reopening one (`reopen()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/ActivityMark.tsx` | what a session is doing as one mark: the Tide (`ActivityMark`), and the mark of each state (`StateMark`, `railKind()`) | ADR 0046 |
 | `src/renderer/src/SessionList.tsx` | what the sidebar, the tabs and `App` share: a session's drag (`sessionDrag()`), menu (`useSessionMenu()`) and swatch, the sidebar's events, its file tree (`RailFiles`, `FilesOverlay`) | [sessions-and-panes](systems/sessions-and-panes.md) |
@@ -363,6 +364,7 @@ brackets where it differs.
 | work area | the middle: every pane together |
 | pane | one session's area; split = two, grid = up to four |
 | window tabs | the sessions a pane holds, one in view (`WindowTabs`); not the Chat / Changes / Terminal tabs |
+| meters | a window's context use, one per AI among its tabs (`WindowMeters`) |
 | focus mode | the focused window at two thirds, the others as summary cards (`PaneCard`; `focusedAt` and `large` in `App`) |
 | pane header | the bar at the top of a pane: the window's tabs, state, step, folder and branch, Chat / Changes / Terminal, split, close |
 | plate | the area inside a pane that holds the transcript and prompt area (the "inner terminal background"): frameless on its own (the glass, fine grain, edge vignette); in a split, each pane is a neutral card, the one with the keyboard brighter |
