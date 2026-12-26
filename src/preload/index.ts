@@ -223,6 +223,7 @@ const api: QuillApi = {
   rewindChat: invoke('rewindChat'),
   forkLane: invoke('forkLane'),
   listSessions: invoke('listSessions'),
+  pastConversations: invoke('pastConversations'),
   archiveSession: invoke('archiveSession'),
   renameSession: invoke('renameSession'),
   sessionPreview: invoke('sessionPreview'),

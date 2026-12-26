@@ -172,6 +172,8 @@ export interface Invoke {
   rewindChat: (laneId: string, entryId: number) => Promise<string | undefined>;
   forkLane: (laneId: string, entryId: number) => Promise<{ laneId: string; text: string } | undefined>;
   listSessions: (laneId?: string, scope?: ResumeScope) => Promise<SessionSummary[]>;
+  /** Every saved conversation on this PC, for the sidebar, newest first. others: Codex's and Antigravity's too (each starts its agent, so they are asked for after the first paint). defaultFolder belongs to no project. */
+  pastConversations: (others: boolean) => Promise<{ list: SessionSummary[]; defaultFolder: string }>;
   archiveSession: (laneId: string, sessionId: string, archived: boolean, dir?: string) => Promise<boolean>;
   renameSession: (laneId: string, sessionId: string, title: string, dir?: string) => Promise<boolean>;
   sessionPreview: (laneId: string, sessionId: string, dir?: string) => Promise<{ rows: PreviewRow[]; count: number } | null>;

@@ -21,6 +21,7 @@ import { waveFrame, WAVE_STILL } from '../core/wave';
 import { runStatusLine, statusCommand } from './statusline';
 import { execOff } from './exec';
 import { invalidateConversations, pool, promptHistory } from './conversations';
+import { closedNamesWriter, keepClosedName } from './closednames';
 import { customTitleFor, pickName, splitSwatch } from '../core/title';
 import { transcriptFile, heldByTerminal, LIVE_MS, liveElsewhere, Session, type FollowSource, type Entry, type Hunk, type Pending, type PromptImage, type ResumePlan, type State, type WorkflowRun } from '../core/session';
 import type { Engine } from '../core/engine';
@@ -622,7 +623,8 @@ export function summary(l: Lane): LaneSummary {
     worktree: l.meta.worktree,
     projectId: l.projectId,
     pinned: l.pinned,
-    sessionId: s.sessionId,
+    // While it loads too: sessionId is bound only once the transcript is in, and until then the sidebar would list it twice.
+    sessionId: s.sessionId ?? s.loading?.sessionId,
     conflicts: liveConflicts(l),
     trust: l.trust,
     accountId: l.meta.accountId,
@@ -1401,6 +1403,7 @@ export function closeLane(id: string, opts: { remember?: boolean } = {}) {
   killSessionTerminals(l.id);
   const sid = l.session.state.sessionId;
   if (sid && !l.session.state.follow) released.set(sid, Date.now());
+  keepClosedName(sid, l);
   if (opts.remember !== false) lastClosed = { at: i, cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, pinned: l.pinned, links: { id: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration } };
   l.unsub();
   moveLinks(l.id);
@@ -1936,6 +1939,7 @@ app.on('window-all-closed', () => {
   // A change still waiting out its debounce is written now, before the processes go.
   lanesWriter.flush();
   goalsWriter.flush();
+  closedNamesWriter.flush();
   pidsWriter.flush();
   killAllTerminals();
   killSetupTokenPty();

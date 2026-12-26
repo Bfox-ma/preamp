@@ -1,8 +1,10 @@
 /** IPC: the Servers screen and server rows, renaming, archiving, listing and previewing conversations. */
 import { AcpEngine } from '../core/acpEngine';
 import { CodexEngine } from '../core/codexEngine';
-import { addLane, byId, DEMO, isDir, type Lane, laneName, laneOr, lanes, projectsDir, push, pushNow, save, SNAPSHOT, win } from './index';
+import { addLane, byId, DEMO, DEV, engineOf, isDir, type Lane, laneName, laneOr, lanes, projectsDir, push, pushNow, save, SNAPSHOT, win } from './index';
 import { allServers, type DevServer, restartServer, serverLog, serverLogFile } from './devservers';
+import { closedName, named } from './closednames';
+import { demoConversations, reopenDemo } from './demo';
 import { conversations, invalidateConversations, type ResumeScope, type SessionSummary } from './conversations';
 import { cleanPrompt, transcriptFile } from '../core/session';
 import { dirname, join } from 'node:path';
@@ -128,17 +130,31 @@ handle('archiveSession', async (laneId: string, sessionId: string, archived: boo
  */
 handle('listSessions', (laneId?: string, scope: ResumeScope = 'folder'): Promise<SessionSummary[]> => {
   const l = laneOr(laneId);
+  // Demo and screenshot runs never read this PC's conversations.
+  if (DEMO || SNAPSHOT) return Promise.resolve(DEMO ? demoConversations(scope === 'all' ? undefined : l.meta.cwd) : []);
   // A Codex session lists Codex's threads in its folder (thread/list), not Claude Code's conversations.
   if (l.session instanceof CodexEngine || l.session instanceof AcpEngine) return l.session.listThreads();
-  const claude = conversations(projectsDir(), l.meta.cwd, scope === 'repo' || scope === 'all' ? scope : 'folder', !DEMO && !SNAPSHOT);
+  const claude = conversations(projectsDir(), l.meta.cwd, scope === 'repo' || scope === 'all' ? scope : 'folder', true);
   // Every project (Home): Codex's threads and Antigravity's conversations with Claude Code's, newest first.
-  if (scope !== 'all' || DEMO || SNAPSHOT) return claude;
+  if (scope !== 'all') return claude;
   return Promise.all([claude, otherConversations()]).then(([a, b]) => [...a, ...b].sort((x, y) => y.modified - x.modified));
+});
+/** The open Codex and Antigravity conversations at the sidebar's last read: one that closed since is in no list read before it. */
+let openOthers = '';
+handle('pastConversations', async (others: boolean) => {
+  if (DEMO || SNAPSHOT) return { list: DEMO ? demoConversations() : [], defaultFolder: DEV };
+  const claude = conversations(projectsDir(), DEV, 'all', true).catch(() => [] as SessionSummary[]);
+  if (!others) return { list: named(await claude), defaultFolder: DEV };
+  const now = lanes.filter((l) => engineOf(l)).map((l) => l.session.state.sessionId).join();
+  const age = now === openOthers ? 600_000 : 3_000;
+  openOthers = now;
+  const list = (await Promise.all([claude, otherConversations(age)])).flat().sort((a, b) => b.modified - a.modified);
+  return { list: named(list), defaultFolder: DEV };
 });
 /** Codex threads and Antigravity conversations, read at most once a minute (each list starts or asks an agent). */
 let otherConvs: { at: number; list: Promise<SessionSummary[]> } | undefined;
-function otherConversations(): Promise<SessionSummary[]> {
-  if (otherConvs && Date.now() - otherConvs.at < 60_000) return otherConvs.list;
+function otherConversations(maxAge = 60_000): Promise<SessionSummary[]> {
+  if (otherConvs && Date.now() - otherConvs.at < maxAge) return otherConvs.list;
   const tag = (engine: 'codex' | 'antigravity') => (xs: { id: string; title: string; modified: number; cwd?: string }[]) => xs.map((x) => ({ ...x, engine }));
   const list = Promise.all([
     listCodexConversations().then(tag('codex'), () => []),
@@ -190,10 +206,12 @@ handle('sessionPreview', async (laneId: string, sessionId: string, dir?: string)
  *  its own way from the next prompt, the original left as it is (every engine's load() takes the plan). */
 handle('openSessionIn', (cwd: string, id: string, accountFrom?: string, engine?: string, fork?: boolean) => {
   if (!cwd || !isDir(cwd)) return false;
+  if (DEMO && reopenDemo(cwd, id)) return true;
   // A Codex thread or an Antigravity conversation opens on its own engine.
   const other = engine === 'codex' || engine === 'antigravity' ? engine : undefined;
   const from = fork === true ? { plan: { sessionId: id, fork: true } } : other ? { sessionId: id } : { sessionId: id, follow: 'pick' as const };
-  addLane(cwd, { ...from, ...(other ? { engine: other } : { accountId: byId(accountFrom)?.meta.accountId }), focus: true });
+  const { name, autoName } = fork === true ? {} : closedName(id);
+  addLane(cwd, { ...from, name, autoName, ...(other ? { engine: other } : { accountId: byId(accountFrom)?.meta.accountId }), focus: true });
   pushNow();
   return true;
 });

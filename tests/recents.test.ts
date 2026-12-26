@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { monogram, reopenMoves, sidebarModel, type SidebarInput } from '../src/core/recents';
+import { asOpened, closedWhen, historyWhen, laneOrderOf, monogram, openOrder, reopenMoves, sidebarModel, type SidebarInput } from '../src/core/recents';
 
 type Open = SidebarInput['open'][number];
 type Past = SidebarInput['past'][number];
@@ -132,4 +132,32 @@ test('monogram skips punctuation, handles Unicode digits and keeps one grapheme'
   assert.equal(monogram('ßeta'), 'S');
   assert.equal(monogram(' .?! '), '?');
   assert.equal(monogram(''), '?');
+});
+
+test('openOrder: the newest session on top, pinned ones first, workers under the session that started them', () => {
+  const lanes = [{ id: 'a' }, { id: 'b', pinned: true }, { id: 'c' }, { id: 'd', pinned: true }, { id: 'w', orchestratorId: 'a' }];
+  assert.deepEqual(ids(openOrder(lanes)), ['d', 'b', 'c', 'a', 'w']);
+  assert.equal(openOrder(lanes)[3], lanes[0]);
+});
+
+test('a dragged order survives the way to main and back', () => {
+  const lanes = [{ id: 'a' }, { id: 'b', pinned: true }, { id: 'c' }, { id: 'w', orchestratorId: 'c' }, { id: 'd' }];
+  const byId = new Map(lanes.map((l) => [l.id, l]));
+  for (const shown of [['b', 'd', 'c', 'w', 'a'], ['b', 'a', 'c', 'w', 'd'], ['b', 'c', 'w', 'a', 'd']]) {
+    assert.deepEqual(ids(openOrder(laneOrderOf(shown).map((id) => byId.get(id)!))), shown);
+  }
+});
+
+test('openOrder is the order sidebarModel draws', () => {
+  const lanes = [{ id: 'a', folder: '' }, { id: 'b', folder: '', pinned: true }, { id: 'c', folder: '' }];
+  assert.deepEqual(model({ open: asOpened(lanes) }).open, ids(openOrder(lanes)));
+});
+
+test('closedWhen and historyWhen', () => {
+  const now = new Date(2026, 11, 26, 12, 0).getTime();
+  const back = (minutes: number) => now - minutes * 60_000;
+  assert.deepEqual([0, 5, 59, 60, 23 * 60, 24 * 60, 5 * 1440, 6 * 1440].map((m) => closedWhen(back(m), now)), ['now', '5m', '59m', '1h', '23h', 'Fri', 'Mon', 'Dec 20']);
+  assert.equal(closedWhen(new Date(2025, 10, 3).getTime(), now), 'Nov 3, 2025');
+  assert.equal(historyWhen(back(60), now), 'Today');
+  assert.equal(historyWhen(back(24 * 60), now), 'Dec 25');
 });

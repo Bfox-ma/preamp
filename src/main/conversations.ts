@@ -5,7 +5,7 @@ import { listSessions } from '@anthropic-ai/claude-agent-sdk';
 import { open as openFile, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
-export type SessionSummary = { id: string; title: string; modified: number; branch?: string; cwd?: string; size?: number; archived?: boolean; /** Set on a Codex thread or an Antigravity conversation (Home lists all three). */ engine?: 'codex' | 'antigravity' };
+export type SessionSummary = { id: string; title: string; modified: number; branch?: string; cwd?: string; size?: number; archived?: boolean; /** title is one you or your hook set, not a summary or the first prompt. */ custom?: boolean; /** The emoji that opens title (pastConversations only). */ swatch?: string; /** Set on a Codex thread or an Antigravity conversation (Home lists all three). */ engine?: 'codex' | 'antigravity' };
 /** Which saved conversations /resume lists: this folder, this repo with its worktrees, or every project. */
 export type ResumeScope = 'folder' | 'repo' | 'all';
 
@@ -147,7 +147,7 @@ async function build(root: string, dir: string, scope: ResumeScope, checkArchive
     if ((!title || /^(dev|claude|untitled|new lane|new session)$/i.test(title)) && prompt && !prompt.startsWith('<')) {
       title = prompt.length > 60 ? `${prompt.slice(0, 60).trimEnd()}...` : prompt;
     }
-    return { id: x.sessionId, title: (title || 'untitled').slice(0, 120), modified: x.lastModified, branch: x.gitBranch, cwd: x.cwd || dir, size: x.fileSize, ...(archived.has(x.sessionId) ? { archived: true } : {}) };
+    return { id: x.sessionId, title: (title || 'untitled').slice(0, 120), modified: x.lastModified, branch: x.gitBranch, cwd: x.cwd || dir, size: x.fileSize, ...(x.customTitle ? { custom: true } : {}), ...(archived.has(x.sessionId) ? { archived: true } : {}) };
   });
 }
 

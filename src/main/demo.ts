@@ -5,6 +5,7 @@ import { AGY_ID } from './agyAccount';
 import { type AgentItem, type Pending, Session, type SubAgent, type WorkflowRun } from '../core/session';
 import { CODEX_ID } from './codexAccount';
 import { addLane, base, DEMO_PROFILE, DEV, focusLane, GIT_ENV, isDir, lanes, push } from './index';
+import type { SessionSummary } from './conversations';
 import { recordTeamEvent } from './team';
 import { cliTool, COUNCIL_TOOL, DRAFT_TOOL, foldOf, gitOps, pendingEditHunks, SHOW_CODE_TOOL, toolResult } from '../core/tools';
 import type { Engine } from '../core/engine';
@@ -26,6 +27,43 @@ const ATLAS_DIFF: [string, number, number][] = [
   ['tests/checkout.test.ts', 8, 0],
   ['src/styles/checkout.css', 4, 0],
 ];
+/** Closed conversations: [minutes since the last turn, folder or '' for none, title, code point of the emoji it opens with]. */
+const PAST: [number, string, string, number?][] = [
+  [130, 'acme-reach', 'Launch email wording', 0x1f4dd],
+  [310, 'acme-harbor', 'Story card spacing'],
+  [1_900, 'acme-qsr', 'Price tier mapping'],
+  [2_900, 'acme-lp', 'Void rules by register', 0x1f50d],
+  [5_800, 'acme-reach', 'Campaign calendar view'],
+  [7_300, 'acme-lp', 'Loss report export'],
+  [8_700, 'acme-qsr', 'Kitchen timer drift', 0x23f1],
+  [8_900, 'acme-lp', 'End of day event feed'],
+  [11_600, '', 'Which charting library'],
+  [13_100, 'acme-reach', 'Opt-out copy review'],
+  [17_400, 'acme-lp', 'Seed the demo store'],
+  [18_900, 'acme-harbor', 'Tide table import', 0x1f30a],
+  [20_200, 'acme-reach', 'Inbox grouping by store'],
+  [21_800, 'acme-qsr', 'Combo pricing rounding'],
+  [24_500, 'acme-lp', 'Register filter bug'],
+  [27_000, '', 'Rename photos by date'],
+];
+let demoPast: SessionSummary[] = [];
+/** What listSessions and pastConversations answer in a demo run, which never reads this PC's conversations. */
+export const demoConversations = (cwd?: string) => demoPast.filter((x) => cwd === undefined || x.cwd === cwd);
+/** Reopening one of them: a short transcript, as there is no file behind it. False when id is not one. */
+export function reopenDemo(cwd: string, id: string): boolean {
+  const x = demoPast.find((p) => p.id === id);
+  if (!x) return false;
+  const l = addLane(cwd, { name: x.title });
+  const s = l.session.state;
+  s.entries.push(
+    { kind: 'user', id: 1, at: new Date(x.modified - 60_000), text: 'Where did we leave this?', uuid: `${id}-u` },
+    { kind: 'assistant', id: 2, at: new Date(x.modified), text: 'The change is in and the check passes. What is left is a second look at the wording.' },
+  );
+  l.session.state = { ...s, sessionId: id, model: 'claude-opus-5-5' };
+  l.finishedAt = x.modified;
+  return true;
+}
+
 export function seedDemo() {
   const at = (minAgo: number) => new Date(Date.now() - minAgo * 60_000);
   /** A demo project that isn't on this machine gets a small stand-in folder in the throwaway profile, so the rail's file tree has something to show. */
@@ -74,6 +112,13 @@ export function seedDemo() {
     write(files);
     return dir;
   };
+  demoPast = PAST.map(([mins, folder, title, emoji], i) => ({
+    id: `demo-past-${i}`,
+    title: emoji ? `${String.fromCodePoint(emoji)} ${title}` : title,
+    modified: Date.now() - mins * 60_000,
+    cwd: folder ? standIn(`C:\\Dev\\${folder}`) : DEV,
+    ...(emoji ? { custom: true, swatch: String.fromCodePoint(emoji) } : {}),
+  }));
   const mk = (where: string, name: string, seed: string, fill: (s: Engine) => void, busySince?: number, engine?: 'codex' | 'antigravity') => {
     const cwd = standIn(where);
     const l = addLane(isDir(cwd) ? cwd : DEV, { autoName: name, focus: false, seed, engine });
@@ -209,7 +254,7 @@ export function seedDemo() {
   });
   rs.state.turnTokens = 1840;
 
-  mk('C:\\Dev\\acme-lp', 'LP void report fix', 'p7q2m4', (s) => {
+  const lp = mk('C:\\Dev\\acme-lp', 'LP void report fix', 'p7q2m4', (s) => {
     push(s, { kind: 'user', at: at(3), text: 'after-close voids are flagging too early. use the register EOD event, not ring-out time', uuid: 'u3' });
     push(s, {
       kind: 'tools',
@@ -521,7 +566,12 @@ export function seedDemo() {
   ];
   kb.meta.branch = 'feature/knowledge-base';
   mk(DEV, 'New session', 'b5n8v3', () => {});
-  // Tab views: titles as a user's hook writes them, the swatch first (ADR 0041).
+  // Some titles as a user's hook writes them, the swatch first (ADR 0041); the rest have none.
+  const marked = (l: { name?: string; autoName?: string }, emoji: number) => (l.name = `${String.fromCodePoint(emoji)} ${l.autoName}`);
+  marked(reach, 0x1f4e6);
+  marked(lp, 0x1f9fe);
+  marked(harbor, 0x26f5);
+  // Tab views: colour squares, as a hook that sorts sessions by client writes them.
   if (process.env.QUILL_VIEW?.startsWith('tabs')) {
     reach.name = `${String.fromCodePoint(0x1f7e5)} Northwind | Phase 2 copy`;
     qsr.name = `${String.fromCodePoint(0x1f7e9)} Contoso | Lunch drill-in`;
@@ -561,6 +611,7 @@ export function seedDemo() {
         s.state.touched = ATLAS_DIFF.map(([path]) => join(s.cwd, ...path.split('/')));
         Object.assign(s.state, { sessionId: 'demo-atlas', model: 'claude-opus-5-5', ctxTokens: 460_000, totalTokens: 48_000, limits: rs.state.limits });
       }, finished ? undefined : 134);
+  if (details && process.env.QUILL_VIEW !== 'details-quiet') marked(details, 0x1f9ed);
   if (details && !finished && process.env.QUILL_VIEW !== 'details-quiet') {
     const server = { laneId: details.id, folder: details.meta.cwd, startedAt: Date.now() - 22 * 60_000 };
     seedServer({ ...server, id: 'demo-atlas-web', name: 'web', command: 'npx vite --port 5173 --strictPort', port: 5173, status: 'running' }, ['VITE ready in 412 ms']);

@@ -17,6 +17,8 @@ type Conversation = {
   cwd?: string;
   engine?: 'codex' | 'antigravity';
   archived?: boolean;
+  /** The emoji that opens title, when you or your hook set that title (ADR 0041). */
+  swatch?: string;
 };
 
 type Project = { id: string; name: string; folders: readonly string[] };
@@ -104,6 +106,38 @@ export function sidebarModel(input: SidebarInput): SidebarModel {
     candidates,
   });
 }
+
+/**
+ * The sidebar's order of the open sessions, for everything that numbers or walks them (Ctrl 1-9, Ctrl Tab, Ctrl J).
+ * lanes is main's array: a new session goes to its end, a drag rewrites all of it. So its place in there is openedAt.
+ */
+export function openOrder<T extends { id: string; pinned?: boolean; orchestratorId?: string }>(lanes: readonly T[]): T[] {
+  const byId = new Map(lanes.map((l) => [l.id, l]));
+  const open = asOpened(lanes.map(({ id, pinned, orchestratorId }) => ({ id, pinned, orchestratorId, folder: '' })));
+  return sidebarModel({ open, past: [], projects: [] }).open.map((id) => byId.get(id)!);
+}
+
+/** Newest first with openedAt filled in. sidebarModel() keeps the input order of pinned sessions, so theirs is turned here too. */
+export const asOpened = (lanes: readonly Omit<OpenSession, 'openedAt'>[]): OpenSession[] => lanes.map((l, openedAt) => ({ ...l, openedAt })).reverse();
+
+/** A drag: the order on screen after the move, turned back into main's array. */
+export const laneOrderOf = (shown: readonly string[]): string[] => [...shown].reverse();
+
+const DAY = 86_400_000;
+const dated = (ms: number, now: number) =>
+  new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(ms).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
+
+/** When a closed conversation was last used: '5m', '3h', 'Tue' within a week, then its date. */
+export function closedWhen(ms: number, now = Date.now()): string {
+  const m = Math.floor((now - ms) / 60_000);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  if (m < 1440) return `${Math.floor(m / 60)}h`;
+  return now - ms < 6 * DAY ? new Date(ms).toLocaleDateString('en-US', { weekday: 'short' }) : dated(ms, now);
+}
+
+/** The same in a project's history, where a row is looked up by date. */
+export const historyWhen = (ms: number, now = Date.now()): string => (new Date(ms).toDateString() === new Date(now).toDateString() ? 'Today' : dated(ms, now));
 
 export function reopenMoves(model: SidebarModel, conversationId: string, newSessionId: string): SidebarModel {
   const state = model[reopenState];
