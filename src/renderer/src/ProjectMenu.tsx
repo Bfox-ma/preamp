@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TAB_COLORS } from './SessionMenu';
 import { MenuGroup, MenuItem, RackMenu } from './RackMenu';
 import { GithubGroup } from './GitHub';
-import { PALETTES } from './Themes';
+import { FIXED_LOOK, PALETTES } from './Themes';
 import type { GithubWire, UserProject } from '../../main/index';
 
 const ENGINES = [['claude', 'Claude'], ['codex', 'Codex'], ['antigravity', 'Antigravity']] as const;
@@ -132,8 +132,8 @@ export function ProjectMenu({ at, gh, order, onClose }: { at: ProjectMenuAt; gh?
         ))}
         <button className={`rk-c none${p.color ? '' : ' on'}`} title="No colour" aria-label="No colour" onClick={() => color(null)} />
       </div>
-      <MenuGroup label="Display" />
-      <select
+      {!FIXED_LOOK && <MenuGroup label="Display" />}
+      {!FIXED_LOOK && <select
         className="rk-in"
         value={p.display ?? ''}
         aria-label="Display"
@@ -147,7 +147,7 @@ export function ProjectMenu({ at, gh, order, onClose }: { at: ProjectMenuAt; gh?
             {d.label}
           </option>
         ))}
-      </select>
+      </select>}
       {p.folders[0] && <GithubGroup gh={gh} root={p.folders[0]} onPicked={close} />}
       <MenuGroup />
       {at.index > 0 && <MenuItem icon="chevron-up" label="Move up" onClick={() => move(-1)} />}

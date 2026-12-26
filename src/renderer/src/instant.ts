@@ -68,7 +68,7 @@ export function useCached<T>(key: string, read: () => Promise<T>, fallback: T, d
 }
 
 // ---- one clock per interval for every ticking label ('2m 14s', '4m ago', spinners).
-/** True inside a hidden (kept) pane: its clocks stop until it is shown again. */
+/** True inside a hidden (kept) pane: its clocks, window-level keys and portal menus stop until it is shown again. */
 export const TickPause = createContext(false);
 const clocks = new Map<number, { subs: Set<() => void>; timer: ReturnType<typeof setInterval> }>();
 function joinClock(ms: number, fn: () => void) {

@@ -4,10 +4,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { FileTree, friendlyError, useUnsaved } from './Files';
 import { Icon, Ro, Sigil, toolName } from './ui';
 import { AccountMark, Ico } from './icons';
-import { limitAccounts } from './Accounts';
+import { limitAccounts, UsageTable } from './Accounts';
+import { OPEN_MENUS } from './MenuBar';
+import { OPEN_PALETTE } from './Palette';
 import { MenuGroup, MenuItem, RackMenu } from './RackMenu';
 import { setRailSort, toggleRailAutoHide, useRailAutoHide, useRailSort } from './viewPrefs';
 import { canDropBeside, movedBeside, RAIL_SORTS, shownStatus, workerRows, type RailSort } from '../../core/railorder';
+import { rowText, stripLabel } from '../../core/rowname';
 import { whenText } from '../../core/cron';
 import { engineLabel } from '../../core/tools';
 import { WAVE, WAVE_LOOP_MS, WAVE_STILL, waveColumns, railFrames, type RailKind } from '../../core/wave';
@@ -21,7 +24,7 @@ import type { Goal } from '../../core/goal';
 import { linkInfo, type LinkInfo } from '../../core/orchestration';
 import type { LaneStatus, LaneSummary, LanesWire, RecentProject } from '../../main/index';
 import { PreviewCard, bgLive, railGroups, railOrder, stateCounts, usePeek, peekAcct, type PeekAcct, type RailGroup } from './SessionRail';
-import { base, nearLimit, splitTouched, noProject, elapsed, ago, store, INITIAL_VIEW, openNewProject } from './common';
+import { base, splitTouched, noProject, elapsed, ago, store, INITIAL_VIEW, openNewProject } from './common';
 
 /*
  * The session rail (docs/systems/sessions-and-panes.md, ADR 0020): the expanded rail (`Rail`, `RailSessions`,
@@ -51,13 +54,13 @@ function Since({ from, mode }: { from?: number; mode: 'elapsed' | 'ago' | 'agoSh
 }
 
 /** What a screen reader hears for each state (matches what the card shows). */
-const STATE_WORD: Record<LaneSummary['status'], string> = { waiting: 'needs you', working: 'working', done: 'finished', error: 'stopped with an error', idle: 'new' };
+export const STATE_WORD: Record<LaneSummary['status'], string> = { waiting: 'needs you', working: 'working', done: 'finished', error: 'stopped with an error', idle: 'new' };
 
 // ---------------------------------------------------------------- session list
 
 /** F2 from anywhere renames the focused session: the key handler asks the card by id. */
 export const RENAME_EVENT = 'quill:rename';
-/** The session being dragged from the list, so the drop zones can tell a visible session (swap) from a new one. */
+/** The session being dragged from the list, since dragover cannot read the drag's data. */
 export let draggedId = '';
 
 type CardProps = {
@@ -213,8 +216,19 @@ export function railKind(l: Pick<LaneSummary, 'status' | 'unread' | 'compacting'
   if (l.status === 'done') return l.unread ? 'done' : 'seen';
   return 'idle';
 }
+/** The states drawn at a row's end and on a tab; finished, seen and idle leave the place to the time. */
+export const markKind = (l: LaneSummary): RailKind | undefined => {
+  const k = railKind(l, bgLive(l));
+  return k === 'done' || k === 'seen' || k === 'idle' ? undefined : k;
+};
+/** What leads a session's row and its tab: its title's emoji, else its tab colour, else a plain mark. */
+export const Swatch = ({ l }: { l: LaneSummary }) => (
+  <span className="rl-swatch" aria-hidden="true">
+    {l.swatch ?? (l.color ? <i /> : <Ico n="chat" />)}
+  </span>
+);
 const STRIP_CELLS = 5;
-export function StripWave({ kind, cells = STRIP_CELLS }: { kind: RailKind; cells?: 5 | 7 }) {
+export function StripWave({ kind, cells = STRIP_CELLS }: { kind: RailKind; cells?: 3 | 5 | 7 }) {
   const set = railSet(kind, cells);
   const delay = useMemo(() => (set.n > 1 ? `-${Date.now() % (set.n * 120)}ms` : undefined), [set]);
   return (
@@ -243,11 +257,6 @@ function CronMark({ crons }: { crons: NonNullable<LaneSummary['crons']> }) {
     </span>
   );
 }
-/** A session's short name on the strip: its first word, four letters at most (a one-letter word takes the next too). */
-const stripLabel = (name: string) => {
-  const w = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return ((w[0]?.length ?? 0) > 1 ? w[0]! : w.slice(0, 2).join('')).slice(0, 4).toUpperCase();
-};
 
 /** The expanded rail's mode (right-click the rail): details shows every session's second line; compact (the default)
  *  shows a second line only when a session needs you or stopped. Per machine. */
@@ -318,6 +327,7 @@ const LaneCard = React.memo(function LaneCard({ l, on, shown, other, index, open
   const asking = l.status === 'waiting';
   const failed = l.status === 'error' && !!l.error;
   const bg = bgLive(l);
+  const mark = markKind(l);
   const wf = l.workflow;
   // The second line says what the session is doing (S1/R1): an exception first (the ask, an error, an
   // overlap, hidden text), else working / waiting on its agents or workflow / done. A session is only done
@@ -439,6 +449,8 @@ const LaneCard = React.memo(function LaneCard({ l, on, shown, other, index, open
       {!editing && !menu.openId && peek.render((done) => <PreviewCard l={l} index={index} home={home} onOpen={() => open(l.id)} onBeside={on || shown ? undefined : () => beside(l.id)} close={done} acct={acct} links={links} />)}
       <div className="lane-row">
         <StatusGlyph status={bg ? 'working' : l.status} bg={bg} />
+        {/* After the glyph: styles.css hides .st-glyph:first-child in the rail. */}
+        {!editing && <Swatch l={l} />}
         {editing ? (
           <input
             className="lane-rename"
@@ -462,26 +474,18 @@ const LaneCard = React.memo(function LaneCard({ l, on, shown, other, index, open
             }}
           />
         ) : (
-          <span className="lane-name" onDoubleClick={() => setEditing(true)}>{l.name}</span>
+          <span className="lane-name" onDoubleClick={() => setEditing(true)}>{rowText(l.name, l.swatch)}</span>
         )}
         {l.pinned && <PinMark />}
         {goalAt && <GoalMark status={goalAt} title={goal!} />}
         {links && <LinkMark role={linkRole} n={linkIds!.split(' ').length} tone={linkTone ?? 'still'} title={links} />}
         {engine && <span className="rl-eng" title={ENGINE_MARK[engine][1]}>{ENGINE_MARK[engine][0]}</span>}
-        {/* Design F1/F2 (2026-12-08): the app's wave after the name, seven cells compact, five with details or beside a link plate; none when idle. */}
         {l.crons?.length ? <CronMark crons={l.crons} /> : null}
-        {(bg || l.status !== 'idle') && <StripWave kind={railKind(l, bg)} cells={railDetails || links ? 5 : 7} />}
         {unsavedN > 0 && <span className="lane-unsaved" title={`${unsavedN} ${unsavedN === 1 ? 'file' : 'files'} with unsaved edits in the preview`} aria-label={`${unsavedN} unsaved`} />}
         {l.following && <span className="rl-follow hf-label" title={l.following === 'idle' ? 'Idle in the terminal · following' : 'Live in the terminal · following'}>follow</span>}
         {l.ports.length > 0 && <span className="rl-port hf-lamp done" title={`Dev ${l.ports.length === 1 ? 'server' : 'servers'} ${l.ports.map((p) => `:${p.port}`).join(' ')}`} aria-label={`${l.ports.length} dev ${l.ports.length === 1 ? 'server' : 'servers'}`} />}
-        <span className={`lane-time${l.status === 'error' ? ' err' : ''}`}>
-          {l.status === 'working' ? (
-            <Since from={l.startedAt} mode="elapsed" />
-          ) : l.status === 'waiting' ? (
-            <Since from={l.waitingSince} mode="elapsed" />
-          ) : l.status === 'done' || l.status === 'error' ? (
-            <Since from={l.finishedAt} mode="agoShort" />
-          ) : null}
+        <span className="rl-end">
+          {mark === 'waiting' ? <Ico n="ask" className="rl-ask" /> : mark ? <StripWave kind={mark} /> : <span className="lane-time"><Since from={l.finishedAt} mode="agoShort" /></span>}
         </span>
         <span className="lane-slot">
           {!on && !shown && (
@@ -498,7 +502,6 @@ const LaneCard = React.memo(function LaneCard({ l, on, shown, other, index, open
               <Ico n="split" size={11} />
             </button>
           )}
-          {index < 9 && <span className="lane-num hf-ro" aria-hidden="true">{index + 1}</span>}
           <button
             className="lane-close"
             tabIndex={-1}
@@ -518,36 +521,6 @@ const LaneCard = React.memo(function LaneCard({ l, on, shown, other, index, open
     </div>
   );
 });
-
-/** The rail head's display: only accounts near their 5-hour limit (NEAR_LIMIT), so a switch is one look away; the
- *  limits themselves live in the title bar and Usage (2026-12-21). */
-function RailDisplay({ L }: { L: LanesWire }) {
-  const near = limitAccounts(L).filter((a) => nearLimit(L.limitsByAccount[a.id]?.five_hour?.pct));
-  if (!near.length) return null;
-  return (
-    <div className="rf-disp" aria-label="Accounts near their 5-hour limit">
-      {(
-        <span className="rf-meters">
-          {near.map((a) => {
-            const pct = L.limitsByAccount[a.id]?.five_hour?.pct;
-            const lit = pct === undefined ? 0 : Math.round(Math.min(100, pct) / 10);
-            return (
-              <span key={a.id} className="rf-m" title={`${a.label}: 5-hour ${pct === undefined ? 'unknown' : `${Math.round(pct)}%`}`}>
-                <AccountMark kind={a.kind} color={a.color} size={10} />
-                <span className="rf-seg">
-                  {Array.from({ length: 10 }, (_, i) => (
-                    <i key={i} className={i < lit ? ((pct ?? 0) >= 90 ? 'c' : 'l') : ''} />
-                  ))}
-                </span>
-                <b>{pct === undefined ? '--' : Math.round(pct)}</b>
-              </span>
-            );
-          })}
-        </span>
-      )}
-    </div>
-  );
-}
 
 const SORT_NOTE: Record<RailSort, string> = {
   manual: 'Your own order: drag a session to move it. Nothing moves by itself',
@@ -579,19 +552,21 @@ function RailMenu({ at, details, view, allFolded, onFoldAll, onClose, strip }: {
   );
 }
 
-/** A session dragged from the rail or the strip onto the panes: split, replace or swap. */
-const sessionDrag = (id: string) => ({
+/** A session dragged from the rail, the strip or a window's tabs. */
+export const sessionDrag = (id: string) => ({
   onDragStart: (e: React.DragEvent) => {
     e.dataTransfer.setData('text/x-quill-session', id);
     e.dataTransfer.effectAllowed = 'move';
     draggedId = id;
     document.body.classList.add('dragging-session');
   },
-  onDragEnd: () => {
-    draggedId = '';
-    document.body.classList.remove('dragging-session');
-  },
+  onDragEnd: endSessionDrag,
 });
+/** The drop calls it too: a tab that moved is gone from the page, and its dragend with it. */
+export function endSessionDrag() {
+  draggedId = '';
+  document.body.classList.remove('dragging-session');
+}
 
 /** The project being dragged by its gutter, and its own type: never taken for a session by the panes or the rows. */
 let draggedProject = '';
@@ -665,6 +640,33 @@ export const PROJECT_MENU_EVENT = 'quill:projectMenu';
 export const RAIL_FILTER_EVENT = 'quill:railFilter';
 /** Project groups folded in the rail, by folder (remembered per machine). */
 const RAIL_FOLDS_KEY = 'quill.railFolds';
+
+/** At its top, a list ends on a whole row: one cut by the foot looks covered. Observes the parent, as the margin resizes the list. */
+function useWholeRows(list: React.RefObject<HTMLDivElement | null>, key: string) {
+  useLayoutEffect(() => {
+    const el = list.current;
+    const box = el?.parentElement;
+    if (!el || !box) return;
+    const fit = () => {
+      el.style.marginBottom = '';
+      const room = el.clientHeight;
+      if (el.scrollHeight <= room) return;
+      const at = el.getBoundingClientRect();
+      const zoom = at.height / el.offsetHeight || 1;
+      const ends = [...el.querySelectorAll('[data-lane]')].map((r) => (r.getBoundingClientRect().bottom - at.top) / zoom + el.scrollTop).filter((y) => y <= room);
+      if (ends.length) el.style.marginBottom = `${Math.floor(room - Math.max(...ends))}px`;
+    };
+    let resized = false;
+    const watch = new ResizeObserver(() => {
+      fit();
+      // Not on the first call: a new key must not undo your scrolling.
+      if (resized) el.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+      resized = true;
+    });
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [key]);
+}
 
 const RailSessions = React.memo(function RailSessions({
   L,
@@ -828,6 +830,7 @@ const RailSessions = React.memo(function RailSessions({
   const engines = new Set(L.lanes.map((l) => l.engine ?? 'claude')).size > 1;
   const allFolded = groups.length > 0 && groups.every((g) => folds.includes(g.key));
   const counts = stateCounts(L.lanes);
+  useWholeRows(scroller, `${view}${mode.details}${filterOn}${folds.join()}|${groups.map((g) => g.key + g.lanes.map((l) => `${l.id}${hit(l)}${l.status}`).join()).join()}`);
   // Right-click on the rail (not on a session or a project, which have their own menus): its mode.
   const railMenuAt = (e: React.MouseEvent) => {
     if (e.defaultPrevented) return;
@@ -858,7 +861,7 @@ const RailSessions = React.memo(function RailSessions({
         />
       )}
       <div className="rail-head rl-head" onContextMenu={railMenuAt}>
-        <RailDisplay L={L} />
+        <span className="rl-title">Sessions</span>
         <span className="rl-ugrow" />
         {/* Not your own order: say which, so it is plain why the list moves. */}
         {sort !== 'manual' && (
@@ -876,11 +879,10 @@ const RailSessions = React.memo(function RailSessions({
         <button className="rl-find" aria-label="Filter sessions" title="Filter sessions by name or state (Ctrl P)" onClick={() => window.dispatchEvent(new Event(RAIL_FILTER_EVENT))}>
           <Ico n="search" size={12} />
         </button>
-        {/* The rail's view, in sight (2026-12-21): one flat list, or grouped by your projects; also View > Sessions. */}
         <span className="seg rl-view" role="radiogroup" aria-label="Session list view">
           {(['flat', 'projects'] as const).map((v) => (
-            <button key={v} role="radio" aria-checked={view === v} className={view === v ? 'on' : undefined} title={v === 'flat' ? 'One list of every open session' : 'Grouped by your projects, then Unsorted'} onClick={() => view !== v && window.quill.railMode(v)}>
-              {v === 'flat' ? 'Flat' : 'Projects'}
+            <button key={v} role="radio" aria-checked={view === v} aria-label={v === 'flat' ? 'Flat' : 'Projects'} className={view === v ? 'on' : undefined} title={v === 'flat' ? 'One list of every open session' : 'Grouped by your projects, then Unsorted'} onClick={() => view !== v && window.quill.railMode(v)}>
+              <Ico n={v === 'flat' ? 'list' : 'folder'} />
             </button>
           ))}
         </span>
@@ -1080,16 +1082,112 @@ const RailSessions = React.memo(function RailSessions({
   );
 });
 
+type RailKeys = {
+  onAccounts: () => void;
+  /** Panes on screen. */
+  windows: number;
+  onWindows: (n: number) => void;
+};
+const LAYOUT_LINES = ['', 'M8 3.692V12.308', 'M8 3.692V12.308M8 8H13.538', 'M8 3.692V12.308M2.462 8H13.538'];
+const LayoutMark = ({ n }: { n: number }) => (
+  <svg width={13} height={13} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.2308} aria-hidden="true">
+    <rect x="1.846" y="3.077" width="12.308" height="9.846" />
+    <path d={LAYOUT_LINES[n - 1]} />
+  </svg>
+);
+
+/** A layout or a resize can swap the open rail and the strip: the key that had focus, by its place, for the new RailNav. */
+let navFocus = -1;
+
+/** The rail foot's list (ADR 0042). Menu keeps focus where it was, so the Edit menu acts on that field. */
+function RailNav({ onAccounts, windows, onWindows, sessions }: RailKeys & { sessions: number }) {
+  const [at, setAt] = useState<{ x: number; y: number }>();
+  // RackMenu closes on this same press, before the key hears it: without the time, the click would open it again.
+  const closedAt = useRef(0);
+  const wasOpen = useRef(false);
+  const key = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const keys = [...(nav.current?.children ?? [])] as HTMLElement[];
+    keys[navFocus]?.focus({ preventScroll: true });
+    navFocus = -1;
+    return () => void (navFocus = keys.indexOf(document.activeElement as HTMLElement));
+  }, []);
+  const close = () => {
+    closedAt.current = performance.now();
+    setAt(undefined);
+    key.current?.focus({ preventScroll: true });
+  };
+  return (
+    <div className="rl-nav" ref={nav}>
+      <button
+        ref={key}
+        aria-label="Layout"
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        title="Layout: how many windows to show"
+        onPointerDown={() => (wasOpen.current = performance.now() - closedAt.current < 50)}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          if (!wasOpen.current) setAt({ x: r.right + 10, y: r.top - 40 });
+          wasOpen.current = false;
+        }}
+      >
+        <LayoutMark n={Math.max(1, windows)} />
+        <span className="rl-word">Layout</span>
+      </button>
+      <button aria-label="Commands" title="Commands: find and run any menu command, or go to a session (Ctrl K)" onMouseDown={(e) => e.preventDefault()} onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}>
+        <Ico n="command" />
+        <span className="rl-word">Commands</span>
+      </button>
+      <button aria-label="Settings" title="Settings: accounts, appearance, chat (Ctrl ,)" onClick={onAccounts}>
+        <Ico n="settings" />
+        <span className="rl-word">Settings</span>
+      </button>
+      <button className="rl-menu" aria-label="Menu" aria-haspopup="menu" title="Menu: every action, with its shortcut (tap Alt)" onMouseDown={(e) => e.preventDefault()} onClick={() => window.dispatchEvent(new Event(OPEN_MENUS))}>
+        <Ico n="menu" />
+        <span className="rl-word">Menu</span>
+      </button>
+      {at && (
+        <RackMenu at={at} name="Windows" label="Layout" row onClose={close}>
+          <div className="rl-layout">
+            {[1, 2, 3, 4].map((n) => (
+              <button
+                key={n}
+                role="menuitemradio"
+                aria-checked={windows === n}
+                aria-label={`${n} ${n === 1 ? 'window' : 'windows'}`}
+                disabled={n > sessions}
+                title={n > sessions ? 'Open another session first' : `Show ${n} ${n === 1 ? 'window' : 'windows'}`}
+                onClick={() => (close(), onWindows(n))}
+              >
+                <LayoutMark n={n} />
+                {n}
+              </button>
+            ))}
+          </div>
+        </RackMenu>
+      )}
+    </div>
+  );
+}
+
 /** Share of the rail the file tree takes at its foot (remembered); 2/5 unless you drag it. */
 const RAIL_FILES_KEY = 'quill.railFilesShare';
 
-/**
- * The left rail (208px): the session list on top, sized to its rows; the active pane's file tree
- * takes the rest (Ctrl Shift E hides it); New session at the foot. Deliberate: see
- * docs/decisions/0020-rail-strip-and-details-column.md.
- */
+type RailProps = React.ComponentProps<typeof RailSessions> & RailKeys & {
+  files?: React.ReactNode;
+  filesRow: { name: string; changed: number; edited: string[]; laneId: string; open: boolean; toggle: () => void };
+  onToggle: () => void;
+  /** The next session that needs you and is not on screen, and how many more wait. */
+  needsId?: string;
+  needsName?: string;
+  needsMore: number;
+  onNeeds: (id: string) => void;
+};
+/** The open rail. Deliberate: see docs/decisions/0020-rail-strip-and-details-column.md and 0042. */
 // Memoised: App passes stable callbacks, a memoised files node and filesRow, so only L (a lanes push) re-renders it.
-export const Rail = React.memo(function Rail({ files, filesRow, onToggle, ...p }: React.ComponentProps<typeof RailSessions> & { files?: React.ReactNode; filesRow: { name: string; changed: number; edited: string[]; laneId: string; open: boolean; toggle: () => void }; onToggle: () => void }) {
+export const Rail = React.memo(function Rail({ files, filesRow, onToggle, needsId, needsName, needsMore, onNeeds, onAccounts, windows, onWindows, ...p }: RailProps) {
   const nav = useRef<HTMLElement>(null);
   const [share, setShare] = useState(() => {
     const v = Number(store.get(RAIL_FILES_KEY, '0.4'));
@@ -1130,6 +1228,18 @@ export const Rail = React.memo(function Rail({ files, filesRow, onToggle, ...p }
         window.dispatchEvent(new CustomEvent(RAIL_MENU_EVENT, { detail: { x: e.clientX, y: e.clientY } }));
       }}
     >
+      <UsageTable L={p.L} onOpen={onAccounts} onToggle={onToggle} />
+      <button className="rl-new" onClick={() => window.quill.newLane()} title="New session (Ctrl Shift N)">
+        <Ico n="plus" />
+        New session
+      </button>
+      {needsId && (
+        <button className="needs-btn" onClick={() => onNeeds(needsId)} title={`Go to the next session that needs you (Ctrl J)${needsMore ? `: ${needsMore + 1} are waiting` : ''}`}>
+          <Ico n="ask" />
+          <span className="ellipsis">{needsName}</span>
+          {needsMore > 0 && <span className="mbar-more">+{needsMore}</span>}
+        </button>
+      )}
       {/* The files keep to their share at the foot (2/5 by default); the sessions have the rest, even when short. */}
       <div className={`rail-sessions${files ? ' with-files' : ''}`}>
         <RailSessions {...p} />
@@ -1141,32 +1251,24 @@ export const Rail = React.memo(function Rail({ files, filesRow, onToggle, ...p }
         </>
       )}
       <div className="rail-foot rl-foot">
-        <div className="pc-act pk rl-keys">
+        <div className="rl-tools">
           <button className={`pk-k rl-key${filesRow.open ? ' on' : ''}`} tabIndex={-1} aria-expanded={filesRow.open} onClick={filesRow.toggle} title={`${filesRow.open ? 'Hide' : 'Show'} all files of ${filesRow.name || 'the project'} (Ctrl Shift E)`}>
             <span className="rl-key-top">{Icon.folder(12)}</span>
             <span className="pk-g">Files</span>
           </button>
           <ServersKey lanes={p.L.lanes} />
           <TeamKey lanes={p.L.lanes} />
-          <button className="pk-k rl-key" tabIndex={-1} onClick={() => window.quill.newLane()} title="New session (Ctrl Shift N)">
-            <span className="rl-key-top">{Icon.plus(12)}</span>
-            <span className="pk-g">New</span>
-          </button>
-          <button className="pk-k rl-key rl-key-narrow" tabIndex={-1} aria-label="Collapse the session list" title="Collapse the session list (Ctrl Shift L)" onClick={onToggle}>
-            {Icon.sidebar(false, 13)}
-          </button>
         </div>
+        <RailNav onAccounts={onAccounts} windows={windows} onWindows={onWindows} sessions={p.L.lanes.length} />
       </div>
     </nav>
   );
 });
 
 /**
- * The rail as an 84px strip (window under STRIP_BELOW, or two panes): each session is its Ctrl number, a short name and
- * its wave; WAIT on top while something needs you (the next one, as Ctrl J); Servers, Files, New and expand at the foot.
- * Same order, drags (panes, reorder) and Alt click as the full rail (ADR 0004, 0020).
+ * The rail as an 84px strip (window under STRIP_BELOW, or two panes). Same order, drags (panes, reorder) and Alt click as the full rail (ADR 0004, 0020).
  */
-export const RailStrip = React.memo(function RailStrip({ L, open, beside, onNext, close, filesOpen, onFiles, onToggle, home }: {
+export const RailStrip = React.memo(function RailStrip({ L, open, beside, onNext, close, filesOpen, onFiles, onToggle, home, onAccounts, windows, onWindows }: RailKeys & {
   L: LanesWire;
   home?: string;
   open: (id: string) => void;
@@ -1186,11 +1288,12 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, onNext
   };
   const view = L.railMode ?? 'projects';
   const sort = useRailSort();
-  const groups = useMemo(() => railGroups(L.lanes, L.userProjects, view, sort).filter((g) => g.lanes.length), [L.lanes, L.userProjects, view, sort]);
+  const lanes = useMemo(() => railOrder(L.lanes, L.userProjects, view, sort), [L.lanes, L.userProjects, view, sort]);
+  const list = useRef<HTMLDivElement>(null);
+  useWholeRows(list, `${lanes.length}`);
   const rows = useRowDrop(L, view, sort);
   const waiting = stateCounts(L.lanes).waiting;
   const [stripMenu, setStripMenu] = useState<{ x: number; y: number }>();
-  let i = 0;
   return (
     <nav
       className="rail rail-strip sw-strip"
@@ -1202,44 +1305,36 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, onNext
       }}
     >
       {stripMenu && <RailMenu at={stripMenu} details={false} view={view} strip onClose={() => setStripMenu(undefined)} />}
+      <UsageTable L={L} onOpen={onAccounts} onToggle={onToggle} strip />
+      <button className="rl-new" aria-label="New session" title="New session (Ctrl Shift N)" onClick={() => window.quill.newLane()}>
+        <Ico n="plus" />
+      </button>
       {waiting > 0 && (
-        <button className="sw-wait" title={`${waiting} ${waiting === 1 ? 'session needs' : 'sessions need'} you: go to the next (Ctrl J)`} onClick={onNext}>
-          Wait {waiting}
+        <button className="sw-wait" aria-label={`${waiting} need you`} title={`${waiting} ${waiting === 1 ? 'session needs' : 'sessions need'} you: go to the next (Ctrl J)`} onClick={onNext}>
+          <Ico n="ask" />
+          <span className="sw-badge">{waiting}</span>
         </button>
       )}
-      <div className="strip-list" {...rows.bind}>
-        {groups.map((g) => (
-          <React.Fragment key={g.key || 'none'}>
-            {!g.flat && (
-              <span className="sw-head" style={g.project?.color ? ({ '--proj': g.project.color } as React.CSSProperties) : undefined}>
-                {g.name.slice(0, 6)}
-                <i />
-              </span>
-            )}
-            {g.lanes.map((l) => (
-              <StripItem key={l.id} l={l} index={i++} L={L} home={home} open={open} beside={beside} line={rows.lineOf(l.id)} close={close} menuOpen={menu.openId === l.id} onMenu={menu.open} />
-            ))}
-          </React.Fragment>
-        ))}
+      <div className="sw-sessions">
+        <div className="strip-list" ref={list} {...rows.bind}>
+          {lanes.map((l, i) => (
+            <StripItem key={l.id} l={l} index={i} L={L} home={home} open={open} beside={beside} line={rows.lineOf(l.id)} close={close} menuOpen={menu.openId === l.id} onMenu={menu.open} />
+          ))}
+        </div>
       </div>
-      <span className="grow" />
-      <ServersKey lanes={L.lanes} strip />
-      <TeamKey lanes={L.lanes} strip />
-      <button className={`strip-btn strip-files${filesOpen ? ' on' : ''}`} aria-pressed={filesOpen} aria-label="Files" title="Files (Ctrl Shift E)" onClick={onFiles}>
-        {Icon.folder(14)}
-      </button>
-      <button className="strip-btn" aria-label="New session" title="New session (Ctrl Shift N)" onClick={() => window.quill.newLane()}>
-        {Icon.plus(13)}
-      </button>
-      <button className="strip-btn strip-toggle" aria-label="Expand the session list" title="Expand the session list (Ctrl Shift L)" onClick={onToggle}>
-        {Icon.sidebar(true, 14)}
-      </button>
+      <div className="sw-foot">
+        <button className={`strip-btn strip-files${filesOpen ? ' on' : ''}`} aria-pressed={filesOpen} aria-label="Files" title="Files (Ctrl Shift E)" onClick={onFiles}>
+          {Icon.folder(14)}
+        </button>
+        <ServersKey lanes={L.lanes} strip />
+        <TeamKey lanes={L.lanes} strip />
+        <RailNav onAccounts={onAccounts} windows={windows} onWindows={onWindows} sessions={L.lanes.length} />
+      </div>
       {menu.render(L.lanes.find((x) => x.id === menu.openId), rename)}
     </nav>
   );
 });
 
-/** One strip item: its Ctrl number, a short name in the state's colour and the wave; the preview card on hover. */
 function StripItem({ l, index, L, home, open, beside, line, close, menuOpen, onMenu }: {
   l: LaneSummary;
   index: number;
@@ -1257,12 +1352,14 @@ function StripItem({ l, index, L, home, open, beside, line, close, menuOpen, onM
   const shown = L.visible.includes(l.id);
   const warn = l.conflicts.length > 0 || l.trust.length > 0;
   const link = linkInfo(L.lanes, l.id);
+  const mark = markKind(l);
+  const letters = stripLabel(l.name);
   const goal = L.goals?.find((g) => g.leadId === l.id);
   const mates = useTeamHover(l.id, link?.ids.join(' ') ?? '');
   return (
     <>
       <button
-        className={`strip-item rl-sg sw-row ${l.status}${on ? ' on' : ''}${shown && !on ? ' shown' : ''}${l.unread ? ' unread' : ''}${menuOpen ? ' menu' : ''}${l.color ? ' tabbed' : ''}${peek.isOpen ? ' peeking' : ''}${mates.on ? ' rl-team-hi' : ''}${lineCls(line)}`}
+        className={`strip-item rl-sg sw-row ${l.status}${on ? ' on' : ''}${shown && !on ? ' shown' : ''}${l.unread ? ' unread' : ''}${menuOpen ? ' menu' : ''}${l.color ? ' tabbed' : ''}${peek.isOpen ? ' peeking' : ''}${mates.on ? ' rl-team-hi' : ''}${mark ? ` rl-is-${mark}` : ''}${lineCls(line)}`}
         style={l.color ? ({ '--tab': l.color } as React.CSSProperties) : undefined}
         data-lane={l.id}
         aria-current={on ? 'true' : undefined}
@@ -1303,11 +1400,8 @@ function StripItem({ l, index, L, home, open, beside, line, close, menuOpen, onM
         draggable
         {...sessionDrag(l.id)}
       >
-        <span className={`sw-n${l.pinned ? ' pinned' : ''}`} aria-hidden="true">{index < 9 ? index + 1 : '·'}</span>
-        <span className={`sw-code ${l.status}`} aria-hidden="true">
-          {stripLabel(l.name)}
-        </span>
-        <StripWave kind={railKind(l, bgLive(l))} />
+        {l.swatch || l.color || !letters ? <Swatch l={l} /> : <span className="sw-code" aria-hidden="true">{letters}</span>}
+        {l.pinned && <PinMark />}
         {l.crons?.length ? <span className="sw-cron" title={cronTitle(l.crons)} aria-label="Has scheduled jobs" /> : null}
         {goal && <GoalMark status={goal.status} title={goalTitle(goal)} cls="sw-goal" />}
         {link && <LinkBar tone={link.tone} title={link.title} />}

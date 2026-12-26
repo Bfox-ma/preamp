@@ -3,6 +3,7 @@
 // lines, Open / Restart / Stop / Full log) that Details uses for one session's servers. See docs/systems/dev-servers.md.
 import React, { useEffect, useRef, useState } from 'react';
 import type { LaneSummary, ServerRow, ServersOverview } from '../../main/index';
+import { Ico } from './icons';
 import { focusSession } from './instant';
 import { BackToSessions, Vfd } from './ui';
 
@@ -98,17 +99,26 @@ export const ServersKey = React.memo(function ServersKey({ lanes, strip }: { lan
   const lamp = crashed ? 'error' : running ? 'done' : 'off';
   return (
     <button
-      className={`${strip ? 'strip-btn sw-servers' : 'pk-k rl-key'}${running || crashed ? '' : ' dim'}${shown ? ' on' : ''}`}
-      aria-label={strip ? `Servers, ${running} running` : undefined}
+      className={`${strip ? 'strip-btn' : 'pk-k rl-key'}${running || crashed ? '' : ' dim'}${shown ? ' on' : ''}`}
+      aria-label={strip ? `Servers, ${running} running${crashed ? `, ${crashed} crashed` : ''}` : undefined}
       tabIndex={-1}
       onClick={() => window.dispatchEvent(new Event(OPEN_SERVERS))}
       title={`Servers: every session's dev servers${running ? `, ${running} running` : ''}${crashed ? `, ${crashed} crashed` : ''}`}
     >
-      <span className="rl-key-top">
-        <span className={`hf-lamp ${lamp}`} aria-hidden="true" />
-        {running > 0 && <span className="rl-key-n">{running}</span>}
-      </span>
-      <span className="pk-g">{strip ? 'Srv' : 'Servers'}</span>
+      {strip ? (
+        <>
+          <Ico n="server" />
+          {running + crashed > 0 && <span className={`sw-badge${crashed ? ' err' : ''}`}>{crashed || running}</span>}
+        </>
+      ) : (
+        <>
+          <span className="rl-key-top">
+            <span className={`hf-lamp ${lamp}`} aria-hidden="true" />
+            {running > 0 && <span className="rl-key-n">{running}</span>}
+          </span>
+          <span className="pk-g">Servers</span>
+        </>
+      )}
     </button>
   );
 });

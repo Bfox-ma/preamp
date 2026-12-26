@@ -86,6 +86,8 @@ words inside are unchanged (ADR 0001), only the look changed. The CSS is one blo
 (`/* dialog system */`, classes `dlg-*` plus `.cbox.dlg`), so the look reverts by removing that block and the
 `dlg` classes; the batch box and the plan document are separate components (`BatchCard`, the `doc` branch of
 `PlanCard`).
+- This fork ([ADR 0040](../decisions/0040-calm-conversation.md)): a raised 16px-corner card, a mark in the needs-you colour before the title, the title in the primary ink, the
+  option under the cursor in the action colour, the badge after the target (a yellow pill only when it warns). Order, words and keys below hold.
 - Frame: 1px box, 2px top rule and title in the dialog colour (`--dlg`: mauve, plans #8FBCBB, questions grey,
   Session paused warning), 10px radius, 14/16 padding, 10px between sections. Order: header (`DlgHead`: badge ·
   title · target with the folder dim · `+N more requests waiting` · wait timer) → WHY line → content band (the old

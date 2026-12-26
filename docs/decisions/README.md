@@ -30,7 +30,7 @@ with the folder; a Superseded ADR comes off the list).
 - [0017](0017-wrap-on-by-default.md) long lines wrap by default (Alt+Z)
 - [0018](0018-no-remote-control-bridge.md) no in-app Remote Control bridge
 - [0019](0019-walkthrough-tool-row.md) the app's show_code tool draws as Walkthrough(file:lines)
-- [0020](0020-rail-strip-and-details-column.md) rail 232px, a 44px strip below 1440px or when split; preview card on hover; Details 240px or its thin rail, never hidden (Ctrl+I switches); Ctrl+Shift+L expands / collapses the rail
+- [0020](0020-rail-strip-and-details-column.md) rail 232px (268px here), an 84px strip below 1440px or when split; preview card on hover; Details 240px or its thin rail, never hidden (Ctrl+I switches); Ctrl+Shift+L expands / collapses the rail
 - [0021](0021-collapsed-groups-where-the-cli-is-not-copied.md) collapsed tool groups: open group keeps its summary; paths relative to the session root; thinking not drawn
 - [0022](0022-glass-prompt-card.md) the prompt area is a glass prompt card (tool row, hint row), not the CLI's rules and footer; revert to tag `before-prompt-card`
 - [0023](0023-hifi-round-5-instrument-language.md) HiFi Round 5: six chrome pieces (label, rule, LED ladder, lamp, key, readout) at one strength everywhere; revert to tag `before-hifi`
@@ -47,3 +47,9 @@ with the folder; a Superseded ADR comes off the list).
 - [0034](0034-race-two-agents.md) /race runs one prompt on two agents in two worktrees; one bar compares them, the user merges the winner; nothing is picked or merged automatically
 - [0036](0036-secrets-broker.md) saved secrets are granted by name in the app's own box, to the commands the app starts and never to the agent's own process; values are hidden in their output
 - [0037](0037-no-embedded-preview.md) no page inside the app: a dev server opens in the browser, Snip brings a picture back
+- [0038](0038-fork-look.md) this fork has one fixed calm look in `custom.css`; Display, Chassis and Glow are inert (over 0031, on this fork only); colour still means state
+- [0039](0039-calm-chrome.md) this fork sets aside 0023's instrument pieces: sentence-case labels, smooth meters, plain digits, flat keys, no gutter labels
+- [0040](0040-calm-conversation.md) this fork's conversation: prompts as bubbles at the right, tool rows without boxes, a raised permission card, one rounded prompt card (amends the look of 0022 and 0026)
+- [0041](0041-user-titles.md) a title you or your hook set names the session, above the generated name; an emoji only inside such a title, drawn as the row's swatch
+- [0042](0042-rail-and-no-title-row.md) this fork has no title row: menus behind the rail's Menu key, limits as a table in the rail head, swatch-first session rows; pane headers never drag the window (amends 0020 and the row layout of 0004)
+- [0043](0043-tabs-in-a-window.md) a window holds several sessions as tabs; focusing a session shows it where it is a tab, else adds it to the focused window; drops add a tab, swap is the band at the bottom (amends 0005)
