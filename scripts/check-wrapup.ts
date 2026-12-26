@@ -31,12 +31,14 @@ const refused = () => {
   const x = e.state.entries.find((y) => y.kind === 'error');
   if (x?.kind === 'error') throw new Error(`refused: ${x.text}`);
 };
+/** The reply to this very send; '' when it wrote none. */
 const say = async (text: string) => {
+  const from = e.state.entries.length;
   void e.send(text);
   await until('the turn starts', () => e.state.busy);
   await until('the turn ends', () => !e.state.busy);
   refused();
-  const x = [...e.state.entries].reverse().find((y) => y.kind === 'assistant' && !y.narration);
+  const x = e.state.entries.slice(from).reverse().find((y) => y.kind === 'assistant' && !y.narration);
   return x?.kind === 'assistant' ? x.text.trim() : '';
 };
 function record(id: string): { path: string; lines: any[] } {
