@@ -1,7 +1,8 @@
 /** Project tools for agents (projectTool), map purposes, claims, session records and refined names (docs/systems/projects.md). */
 import { requestEnv } from './secrets';
-import { repoRootOf, DEMO, folderKey, type Lane, laneName, lanes, noClaude, projectsDir, push, save, SNAPSHOT, storedTitle, win } from './index';
-import { claudeExecutable, cleanPrompt, type Entry, transcriptFile } from '../core/session';
+import { repoRootOf, DEMO, folderKey, type Lane, laneName, lanes, noClaude, customTitle, projectsDir, push, save, SNAPSHOT, storedTitle, win } from './index';
+import { askName, sameConversation } from '../core/title';
+import { claudeExecutable, cleanPrompt, type Entry, Session, transcriptFile } from '../core/session';
 import { freshMap, type MapData, mapSlice, recall } from './projecttools';
 import type { ProjectAsk, ToolReply } from '../core/walkthrough';
 import { addRecord, backfillPrompt, commitOf, milestonesOf, parseRecord, type RecordItem, type SessionRecord, type TurnText } from './record';
@@ -341,8 +342,11 @@ export type RecordWire = SessionRecord & { reading: boolean; result?: string; re
 
 export async function refineName(l: Lane) {
   const users = l.session.state.entries.filter((e) => e.kind === 'user');
-  if (l.name || l.autoName || l.titling || storedTitle(l) || users.length < 1 || noClaude()) return;
+  if (l.name || l.autoName || l.titling || customTitle(l) || storedTitle(l) || users.length < 1 || noClaude()) return;
   l.titling = true;
+  // A /clear or another conversation loaded during an await: this one's title must not name it.
+  const same = sameConversation(l.session);
+  const wanted = () => !l.name && !customTitle(l) && lanes.includes(l) && same();
   const asks = users.slice(0, 3).map((e) => ('text' in e ? e.text : '').slice(0, 400));
   const lastReply = [...l.session.state.entries].reverse().find((e) => e.kind === 'assistant');
   const prompt =
@@ -351,24 +355,28 @@ export async function refineName(l: Lane) {
     (lastReply && 'text' in lastReply ? `Latest reply (start): ${lastReply.text.slice(0, 300)}\n` : '') +
     `Reply with only the title.`;
   try {
-    let out = '';
-    for await (const m of query({
-      prompt,
-      options: {
-        model: 'haiku',
-        maxTurns: 1,
-        tools: [],
-        settingSources: [],
-        persistSession: false,
-        systemPrompt: 'You name coding sessions. Reply with only a 2-5 word title.',
-        pathToClaudeCodeExecutable: claudeExecutable(),
-        env: { ...process.env, ...accountEnv(l.meta.accountId) },
-      },
-    })) {
-      if (m.type === 'result' && m.subtype === 'success') out = m.result;
-    }
-    const title = cleanPrompt(out).replace(/["'`*_#]/g, '').replace(/\s+/g, ' ').replace(/[.:;,!]+$/, '').trim();
-    if (title && title.length <= 60 && !l.name) {
+    const read = async () => void (l.session instanceof Session && (await l.session.readTitle()));
+    const title = await askName(read, wanted, async () => {
+      let out = '';
+      for await (const m of query({
+        prompt,
+        options: {
+          model: 'haiku',
+          maxTurns: 1,
+          tools: [],
+          settingSources: [],
+          persistSession: false,
+          settings: { disableAllHooks: true },
+          systemPrompt: 'You name coding sessions. Reply with only a 2-5 word title.',
+          pathToClaudeCodeExecutable: claudeExecutable(),
+          env: { ...process.env, ...accountEnv(l.meta.accountId) },
+        },
+      })) {
+        if (m.type === 'result' && m.subtype === 'success') out = m.result;
+      }
+      return cleanPrompt(out).replace(/["'`*_#]/g, '').replace(/\s+/g, ' ').replace(/[.:;,!]+$/, '').trim();
+    });
+    if (title && title.length <= 60) {
       l.autoName = title;
       push();
       save();

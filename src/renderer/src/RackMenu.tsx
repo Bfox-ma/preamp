@@ -7,7 +7,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ico, type IconName } from './icons';
 
-export function RackMenu({ at, name, lamp, label, onClose, children }: {
+export function RackMenu({ at, name, lamp, label, row, onClose, children }: {
   at: { x: number; y: number };
   /** Down the gutter: what the menu acts on. */
   name: string;
@@ -15,6 +15,8 @@ export function RackMenu({ at, name, lamp, label, onClose, children }: {
   lamp?: string;
   /** For screen readers. */
   label?: string;
+  /** Items side by side: Left / Right move too. */
+  row?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -42,12 +44,13 @@ export function RackMenu({ at, name, lamp, label, onClose, children }: {
         close.current();
         return;
       }
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      const items = [...(box.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
+      const fwd = e.key === 'ArrowDown' || (row && e.key === 'ArrowRight');
+      if (!fwd && e.key !== 'ArrowUp' && !(row && e.key === 'ArrowLeft')) return;
+      const items = [...(box.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
       if (!items.length || !box.current?.contains(document.activeElement)) return;
       e.preventDefault();
       const i = items.indexOf(document.activeElement as HTMLElement);
-      const next = i < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      const next = i < 0 ? (fwd ? 0 : items.length - 1) : (i + (fwd ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
     };
     document.addEventListener('pointerdown', away, true);

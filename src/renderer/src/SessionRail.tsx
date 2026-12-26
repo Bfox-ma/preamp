@@ -8,7 +8,7 @@ import { Ladder } from './ui';
 import { AccountMark, type AccountMarkKind } from './icons';
 import { colorCss, colorSolid, colorStops } from '../../core/app';
 import { limitAccounts } from './Accounts';
-import { nearLimit, shortAccount } from './common';
+import { meterTone, nearLimit, shortAccount } from './common';
 import { bgLive, shownStatus, sortLanes, type RailSort } from '../../core/railorder';
 
 export { bgLive };
@@ -303,7 +303,7 @@ export function peekAcct(L: Pick<LanesWire, 'accounts' | 'codexAccount' | 'agyAc
   if (!a) return undefined;
   const f = L.limitsByAccount[accountId]?.five_hour;
   const live = f && !(f.resetsAt && f.resetsAt * 1000 <= Date.now());
-  // The 5-hour reading only near the limit (NEAR_LIMIT): the title bar carries it otherwise.
+  // The 5-hour reading only near the limit (NEAR_LIMIT): the rail head carries it otherwise.
   return { name: shortAccount(a.label), color: a.color, kind: a.kind ?? 'claude', pct: live && nearLimit(f.pct) ? f.pct : undefined };
 }
 
@@ -420,7 +420,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
           {acct.pct !== undefined && (
             <>
               <Ladder pct={acct.pct} n={10} />
-              <span className="pc-acct-pct">{Math.round(acct.pct)}%</span>
+              <span className={`pc-acct-pct${meterTone(acct.pct)}`}>{Math.round(acct.pct)}%</span>
             </>
           )}
         </div>
@@ -491,7 +491,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, links }: 
               {plural(l.peek.editedN, 'file')}
             </span>
           )}
-          {l.ctxPct > 0 && <span className={l.ctxPct >= 90 ? 'hot' : ''}>ctx {l.ctxPct}%</span>}
+          {l.ctxPct > 0 && <span className={meterTone(l.ctxPct, 'context').trim()}>ctx {l.ctxPct}%</span>}
           {[...l.ports]
             .sort((a, b) => a.port - b.port)
             .map((p) => (

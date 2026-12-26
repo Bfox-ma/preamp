@@ -361,8 +361,10 @@ export type State = {
   /** Time spent waiting on the user (permission asks, questions, plans) since this session was opened in the app. */
   waitMs: number;
   lastPrompt?: string;
-  /** The title Claude Code stored for a resumed / followed conversation (its custom-title line), if any. */
+  /** Claude: the last custom-title line (/rename or a hook), never a generated title. Antigravity: the title agy generated. */
   title?: string;
+  /** Custom title of the conversation this one continues (Continue on..., Continue here, a rewind). Its own title wins. */
+  inheritedTitle?: string;
   touched: string[];
   /** Absolute paths Claude worked with, newest last (file tools, cd targets). Lets a blank lane find its project. */
   paths: string[];
@@ -472,7 +474,7 @@ export type FollowSource = 'terminal' | 'app';
 export type SessionOptions = {
   /** Started by another session (spawn_agent): it gets no spawn_agent of its own (ADR 0032). */
   worker?: boolean;
-  /** Run the user's Claude Code hooks inside Preamp. Off by default: they are written for the CLI. */
+  /** Run the user's Claude Code hooks. Unset (scripts): disableAllHooks. The app's sessions set it (addLane). */
   hooks?: boolean;
   /** Extra environment for the Claude process (e.g. QUILL_LANE so hooks and scripts can tell). */
   env?: Record<string, string>;
