@@ -124,7 +124,7 @@ export const StickyPrompt = React.memo(function StickyPrompt({ text, now, last, 
                         <i key={i} className={step?.status === 'running' && i === Math.min(n, SEGS) - 1 ? 'r' : undefined} />
                       ))}
                     </span>
-                    <span className="st-pin-n">{n}</span>
+                    <span className="st-pin-n">{n} {n === 1 ? 'tool' : 'tools'}</span>
                   </span>
                 )}
               </>

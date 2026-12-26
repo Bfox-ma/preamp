@@ -6,7 +6,7 @@ import { Ladder, Modal, ModalClose, Ro, Vfd } from './ui';
 import { useTick } from './Agents';
 import type { LanesWire } from '../../main/index';
 import type { LimitPace } from '../../main/usage';
-import { shortAccount, resetsPhrase } from './common';
+import { meterTone, shortAccount, resetsPhrase } from './common';
 import { AccountMark, Ico } from './icons';
 import { WordsSettings } from './WordsSettings';
 import { termTheme, ThemeSettings } from './Themes';
@@ -60,7 +60,7 @@ function LimitGauge({ five, week, initial }: { five?: number; week?: number; ini
  * A reading whose window has reset (or that is missing) has no tick. A click opens the accounts.
  */
 /** The limit scale's hover card (design H1, 2026-12-11), a display rack: a band per account with its 5-hour figure
- *  on the VFD, its meter in the account colour running faintly on to where this pace lands by the reset (usage.ts
+ *  on the VFD, its meter running faintly on to where this pace lands by the reset (usage.ts
  *  limitPace), the week under it, a countdown to the reset with its time, and the sessions running on it; along the
  *  foot, annunciators for what matters (an account near its limit, the one with the most room). */
 function LimitCard({ L, shown, cur, at }: { L: LanesWire; shown: LanesWire['accounts']; cur?: string; at: DOMRect }) {
@@ -71,13 +71,13 @@ function LimitCard({ L, shown, cur, at }: { L: LanesWire; shown: LanesWire['acco
   }, []);
   const live = (w?: Limits[string]) => (w && !(w.resetsAt && w.resetsAt * 1000 <= Date.now()) ? w : undefined);
   const N = 30;
-  const meter = (pct: number | undefined, col: string, ghost?: number) => (
-    <span className="lc-segs" aria-hidden="true">
+  const meter = (pct: number | undefined, ghost?: number) => (
+    <span className={`lc-segs${meterTone(pct)}`} aria-hidden="true">
       {Array.from({ length: N }, (_, i) => {
         const p = ((i + 1) / N) * 100;
         const on = pct !== undefined && p <= Math.max(pct, pct > 0 ? 100 / N : 0);
         const g = !on && ghost !== undefined && p <= ghost;
-        return <i key={i} className={g ? 'g' : undefined} style={on || g ? { background: col, boxShadow: on ? `0 0 4px ${col}` : undefined } : undefined} />;
+        return <i key={i} className={on ? 'on' : g ? 'g' : undefined} />;
       })}
     </span>
   );
@@ -116,18 +116,18 @@ function LimitCard({ L, shown, cur, at }: { L: LanesWire; shown: LanesWire['acco
               </span>
             </div>
             <div className="lc-band">
-              <div className="lc-big">{f ? <Vfd text={`${Math.round(f.pct)}%`} /> : <span className="lc-dash">-</span>}</div>
+              <div className={`lc-big${meterTone(f?.pct)}`}>{f ? <Vfd text={`${Math.round(f.pct)}%`} /> : <span className="lc-dash">-</span>}</div>
               <div className="lc-meters">
                 <div className="lc-lbl">
                   <span>5 hours</span>
                   {p && f ? <span className={p.pace > 100 ? 'warn' : undefined}>{p.pace > 100 ? `runs out ${p.outAt ? clock(p.outAt) : 'before the reset'}` : `pace ${p.pace}% by reset`}</span> : <span />}
                 </div>
-                {meter(f?.pct, col, p && f ? Math.min(100, p.pace) : undefined)}
+                {meter(f?.pct, p && f ? Math.min(100, p.pace) : undefined)}
                 <div className="lc-lbl">
                   <span>week</span>
                   <span>{w ? `${Math.round(w.pct)}%${w.resetsAt ? ` · ${resetsPhrase(w.resetsAt)}` : ''}` : 'no reading'}</span>
                 </div>
-                {meter(w?.pct, col)}
+                {meter(w?.pct)}
               </div>
               <div className="lc-reset">
                 <span className="lc-k">resets in</span>
@@ -148,7 +148,7 @@ function LimitCard({ L, shown, cur, at }: { L: LanesWire; shown: LanesWire['acco
           </span>
         ))}
         {roomy && near.length > 0 && <span className="on">{shortAccount(roomy.a.label)} has room</span>}
-        <span className="lc-legend">tall tick 5h · short tick week · glow this session</span>
+        <span className="lc-legend">top bar 5 hours · bottom bar week</span>
       </div>
     </div>,
     document.body,
@@ -283,7 +283,7 @@ function AccountName({ id, label, canRename }: { id: string; label: string; canR
 export type SettingsTab = 'accounts' | 'appearance' | 'chat';
 const SETTINGS_PAGES: { id: SettingsTab; icon: 'agents' | 'palette' | 'list'; label: string; sub: string; desc: string }[] = [
   { id: 'accounts', icon: 'agents', label: 'Accounts', sub: 'Subscriptions, limits', desc: 'Claude subscriptions for your sessions, the Codex and Antigravity logins, and their 5-hour and weekly limits.' },
-  { id: 'appearance', icon: 'palette', label: 'Appearance', sub: 'Chassis, display, glow', desc: 'The panels, the display\'s colours and its glow. A click switches at once; remembered on this computer.' },
+  { id: 'appearance', icon: 'palette', label: 'Appearance', sub: 'One fixed look', desc: 'How the app looks. Colour marks state: working, needs you, error.' },
   { id: 'chat', icon: 'list', label: 'Chat', sub: 'Transcript, diffs, prompt, words', desc: 'How the chat draws (the transcript, diffs and the prompt) and the words it uses while the agent works. Saved on this computer.' },
 ];
 /** The app's Settings: Accounts, Appearance, Chat (with the working and turn-line words). 1-3 switch pages; Esc or x closes. */
@@ -318,7 +318,7 @@ export function Settings({ L, onClose, tab: first = 'accounts' }: { L: LanesWire
             </button>
           ))}
           <div className="set-nav-foot" aria-hidden="true">
-            <kbd>Ctrl ,</kbd> opens
+            <kbd>Ctrl ,</kbd> opens Settings
           </div>
         </nav>
         <div className="set-page" role="tabpanel" aria-label={page.label}>
@@ -344,11 +344,11 @@ export function Settings({ L, onClose, tab: first = 'accounts' }: { L: LanesWire
   );
 }
 
-/** A limit as a short glowing bar and its percent (coral from 70%), for the accounts sheet (design S3). */
+/** A limit as a short bar and its percent, for the accounts sheet (design S3). */
 function AcctMeter({ pct, title }: { pct?: number; title?: string }) {
   const p = pct === undefined ? undefined : Math.max(0, Math.min(100, Math.round(pct)));
   return (
-    <span className={`acct-meter${p !== undefined && p >= 70 ? ' hot' : ''}`} title={title}>
+    <span className={`acct-meter${meterTone(p)}`} title={title}>
       <span className="acct-tr">{p !== undefined && <i style={{ width: `${p}%` }} />}</span>
       <span className="acct-pc">{p === undefined ? 'n/a' : `${p}%`}</span>
     </span>
@@ -375,9 +375,9 @@ function AccountsReadout({ L }: { L: LanesWire }) {
         </span>
         <span className="acct-rd-sub">{def?.id === 'default' ? 'the CLI sign-in' : def?.kind ? def.kind : 'token, 1 year'}</span>
       </span>
-      <span className={`acct-rd${busiest && busiest.lim!.pct >= 70 ? ' hot' : ''}`}>
+      <span className={`acct-rd${meterTone(busiest?.lim!.pct)}`}>
         <span className="hf-label">most used 5h</span>
-        <Vfd text={busiest ? String(Math.round(busiest.lim!.pct)) : '-'} />
+        <Vfd text={busiest ? `${Math.round(busiest.lim!.pct)}%` : '-'} />
         <span className="acct-rd-sub">{busiest ? [shortAccount(busiest.a.label), resets].filter(Boolean).join(' · ') : 'no limits read yet'}</span>
       </span>
       <span className="acct-rd">
@@ -389,7 +389,7 @@ function AccountsReadout({ L }: { L: LanesWire }) {
         {all.map((a) => {
           const p = L.limitsByAccount[a.id]?.five_hour?.pct;
           return (
-            <span key={a.id} className={p === undefined ? '' : p >= 70 ? 'hot' : 'on'}>
+            <span key={a.id} className={p === undefined ? '' : `on${meterTone(p)}`}>
               {shortAccount(a.label)}
             </span>
           );

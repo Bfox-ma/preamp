@@ -108,7 +108,7 @@ export const ServersKey = React.memo(function ServersKey({ lanes, strip }: { lan
         <span className={`hf-lamp ${lamp}`} aria-hidden="true" />
         {running > 0 && <span className="rl-key-n">{running}</span>}
       </span>
-      <span className="pk-g">{strip ? 'Srv' : 'Servers'}</span>
+      <span className="pk-g">Servers</span>
     </button>
   );
 });

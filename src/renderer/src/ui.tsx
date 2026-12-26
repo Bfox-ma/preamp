@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorSolid } from '../../core/app';
+import { meterTone } from './common';
 
 // ---- soft line wrapping for code everywhere (editor, previews, diffs, code blocks); Alt+Z toggles it.
 // Deliberate: see docs/decisions/0017-wrap-on-by-default.md
@@ -68,19 +69,17 @@ export function Sigil({ seed, size = 14, color = 'var(--ink-2)', title }: { seed
 // key and lamp are CSS classes (.hf-label, .hf-rule, .hf-key / .hf-keybtn, .hf-lamp); these two need markup.
 
 /**
- * The LED ladder, the app's one meter: n segments of 3x6 with a 1px gap; lit ones silver, amber past 75%, coral past
- * 90% (so a near-full account reads at a glance), unlit ones graphite. Lengths: 16 title bar / preview card, 12 Details
- * tiles, 10 prompt-card context, 8 hint row.
+ * A usage limit's meter (ADR 0039: custom.css closes the segments into one bar). Lengths: 16
+ * title bar / preview card, 12 Details tiles, 10 prompt-card context, 8 hint row.
  */
 export const Ladder = React.memo(function Ladder({ pct, n }: { pct?: number; n: number }) {
   const p = Math.max(0, Math.min(100, pct ?? 0));
   const lit = Math.round((p / 100) * n);
-  const tone = pct === undefined ? '' : p >= 90 ? ' hot' : p >= 75 ? ' warm' : '';
   const segs: React.ReactNode[] = [];
   // z0-z2: the segment's zone, bottom third to top (Studio lights each zone its own colour; other themes ignore it).
   for (let i = 0; i < n; i++) segs.push(<i key={i} className={`${i < lit ? 'on ' : ''}z${Math.min(2, Math.floor((i * 3) / n))}`} />);
   return (
-    <span className={`hf-ladder${tone}`} aria-hidden="true">
+    <span className={`hf-ladder${meterTone(pct)}`} aria-hidden="true">
       {segs}
     </span>
   );
@@ -324,6 +323,9 @@ export function callTime(ms?: number): string {
 export const callLamp = (status: 'running' | 'ok' | 'error' | 'waiting', rejected?: boolean) =>
   rejected || status === 'error' ? 'error' : status === 'running' ? 'working' : status === 'waiting' ? 'waiting' : 'done';
 
+/** Tools whose argument is a file: one line that loses its start, never the file's name (.cli-path). */
+const FILE_TOOLS = /^(Read|Update|Write|Edit Notebook|Walkthrough)$/;
+
 /**
  * The head of a tool row as an instrument row (ADR 0026): lamp, the CLI's tool name as a silkscreen kind label,
  * the argument in small mono, an optional readout on the right. An MCP tool's server is the kind; the rest of
@@ -333,12 +335,13 @@ export function CallHead({ label, arg, lamp, right, children }: { label: string;
   const mcp = /^(.+) - (.+) \(MCP\)$/.exec(label);
   const kind = mcp ? mcp[1] : label;
   const text = mcp ? `${mcp[2]} (MCP)${arg ? ` ${arg}` : ''}` : arg;
+  const file = FILE_TOOLS.test(kind);
   return (
     <div className="cli-head cli-ihead">
       <span className="bullet" aria-hidden="true"><span className={`hf-lamp ${lamp}`} /></span>
       <span className="cli-kind">{kind}</span>
-      <span className="cli-call">
-        {text}
+      <span className={`cli-call${file ? ' cli-path' : ''}`} title={file ? text : undefined}>
+        {file ? <bdi dir="ltr">{text}</bdi> : text}
         {children}
       </span>
       {right && <span className="cli-right">{right}</span>}

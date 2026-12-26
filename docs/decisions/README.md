@@ -47,3 +47,6 @@ with the folder; a Superseded ADR comes off the list).
 - [0034](0034-race-two-agents.md) /race runs one prompt on two agents in two worktrees; one bar compares them, the user merges the winner; nothing is picked or merged automatically
 - [0036](0036-secrets-broker.md) saved secrets are granted by name in the app's own box, to the commands the app starts and never to the agent's own process; values are hidden in their output
 - [0037](0037-no-embedded-preview.md) no page inside the app: a dev server opens in the browser, Snip brings a picture back
+- [0038](0038-fork-look.md) this fork has one fixed calm look in `custom.css`; Display, Chassis and Glow are inert (over 0031, on this fork only); colour still means state
+- [0039](0039-calm-chrome.md) this fork sets aside 0023's instrument pieces: sentence-case labels, smooth meters, plain digits, flat keys, no gutter labels
+- [0040](0040-calm-conversation.md) this fork's conversation: prompts as bubbles at the right, tool rows without boxes, a raised permission card, one rounded prompt card (amends the look of 0022 and 0026)
