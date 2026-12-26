@@ -13,8 +13,17 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   cd / git -C targets, Git Bash's `/c/...` form included (`pathsIn`). The root is saved with the session and used
   after a restart until newer paths name another (`savedRoot`): a compacted conversation reloads without the tool
   calls that found it. A blank session at `C:\Dev` can be retargeted to a project (`retargetLane`).
-- Names: Claude Code's stored title, else an auto name refined from the first prompt
-  (`refineName()`); F2 or double-click renames (`renameLane`).
+- Names (`laneName()`, order in `pickName()`, ADR 0041): your rename (F2, a double-click or the session menu:
+  `renameLane`, `Lane.name`), else the conversation's custom title (`customTitle()`: `/rename`, or a hook's
+  `hookSpecificOutput.sessionTitle`), else the auto name (`Lane.autoName`: a Haiku title after a turn, `refineName()`,
+  or one the app gave), else a stored title (`storedTitle()`: Antigravity's own), else the first prompt's first 40
+  characters, else "New session". With a rename or a title there is no Haiku call.
+- Claude Code writes a custom title as a `custom-title` transcript line, which the SDK does not stream: `Session.load()`
+  reads the last one, `followLine()` and the live tail (`liveRead()`, once a second while a turn runs) pick up new ones.
+  `ai-title` lines are ignored.
+- Swatch: when a rename or custom title opens with exactly one emoji, `LaneSummary.swatch` has it (`splitSwatch()`).
+  It leads the rail row and the strip's short name (`src/core/rowname.ts`). `LaneSummary.name` keeps the whole title,
+  so the pane header, window title, hover card and search show it too. It never changes the tab colour.
 - Each Claude process gets `QUILL_LANE=<id>` plus the account's env, so hooks and scripts can tell
   which session they run in.
 - Lazy start: showing, focusing, restoring or loading a session never starts its Claude process. It starts
@@ -158,7 +167,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 - Strip (`StripItem`, design W5, 2026-12-08; numbers and labels 2026-12-22): `Wait N` in coral on top while something needs
   you (a click goes to the next, as Ctrl+J), then each project
   group under its short name and a rule in its colour (`sw-head`; your name and colour for it when set), and per session
-  its Ctrl number (`·` past 9, underlined when pinned), the first four letters of its name (`stripLabel`) and the app's
+  its Ctrl number (`·` past 9, underlined when pinned), the first four letters of its name (`stripLabel()`; its swatch and two letters when it has one) and the app's
   Fine wave five cells long as the second half of the row (`StripWave`, `railKind()` picks the drawing, `railFrames()` in `src/core/wave.ts`
   draws it, 120 ms a frame; design round 4, 2026-12-09): working rolls; background (agents or shells after the turn) a
   lower roll, dimmed; compacting every bar up, pressed in from both ends nearly flat and back; needs you a knock (every
@@ -334,7 +343,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   same way (`focusSession()`).
 
 ## Key symbols
-- `src/main/index.ts`: `Lane`, `addLane()`, `closeLane()`, `focusLane()`, `statusOf()`, `summary()`, `laneName()`, `alert()`, `updateTitle()`, `save()`, `restore()`, `refreshGit()`, `byId`, `setRoot()`, `peekOf()`, `askOf()`
+- `src/main/index.ts`: `Lane`, `addLane()`, `closeLane()`, `focusLane()`, `statusOf()`, `summary()`, `laneName()`, `customTitle()`, `alert()`, `updateTitle()`, `save()`, `restore()`, `refreshGit()`, `byId`, `setRoot()`, `peekOf()`, `askOf()`
 - `src/main/wire.ts`: `LaneSummary`, `LaneStatus`
 - `src/main/agenttools.ts`: `refineName()`
 - `src/main/ports.ts`: `writePids()`, `scanPorts()`

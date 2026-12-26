@@ -8,6 +8,7 @@ import { limitAccounts } from './Accounts';
 import { MenuGroup, MenuItem, RackMenu } from './RackMenu';
 import { setRailSort, toggleRailAutoHide, useRailAutoHide, useRailSort } from './viewPrefs';
 import { canDropBeside, movedBeside, RAIL_SORTS, shownStatus, workerRows, type RailSort } from '../../core/railorder';
+import { rowText, stripLabel } from '../../core/rowname';
 import { whenText } from '../../core/cron';
 import { engineLabel } from '../../core/tools';
 import { WAVE, WAVE_LOOP_MS, WAVE_STILL, waveColumns, railFrames, type RailKind } from '../../core/wave';
@@ -243,11 +244,6 @@ function CronMark({ crons }: { crons: NonNullable<LaneSummary['crons']> }) {
     </span>
   );
 }
-/** A session's short name on the strip: its first word, four letters at most (a one-letter word takes the next too). */
-const stripLabel = (name: string) => {
-  const w = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return ((w[0]?.length ?? 0) > 1 ? w[0]! : w.slice(0, 2).join('')).slice(0, 4).toUpperCase();
-};
 
 /** The expanded rail's mode (right-click the rail): details shows every session's second line; compact (the default)
  *  shows a second line only when a session needs you or stopped. Per machine. */
@@ -439,6 +435,8 @@ const LaneCard = React.memo(function LaneCard({ l, on, shown, other, index, open
       {!editing && !menu.openId && peek.render((done) => <PreviewCard l={l} index={index} home={home} onOpen={() => open(l.id)} onBeside={on || shown ? undefined : () => beside(l.id)} close={done} acct={acct} links={links} />)}
       <div className="lane-row">
         <StatusGlyph status={bg ? 'working' : l.status} bg={bg} />
+        {/* After the glyph: styles.css hides .st-glyph:first-child in the rail. */}
+        {l.swatch && !editing && <span className="rl-swatch" aria-hidden="true">{l.swatch}</span>}
         {editing ? (
           <input
             className="lane-rename"
@@ -462,7 +460,7 @@ const LaneCard = React.memo(function LaneCard({ l, on, shown, other, index, open
             }}
           />
         ) : (
-          <span className="lane-name" onDoubleClick={() => setEditing(true)}>{l.name}</span>
+          <span className="lane-name" onDoubleClick={() => setEditing(true)}>{rowText(l.name, l.swatch)}</span>
         )}
         {l.pinned && <PinMark />}
         {goalAt && <GoalMark status={goalAt} title={goal!} />}
@@ -1304,8 +1302,8 @@ function StripItem({ l, index, L, home, open, beside, line, close, menuOpen, onM
         {...sessionDrag(l.id)}
       >
         <span className={`sw-n${l.pinned ? ' pinned' : ''}`} aria-hidden="true">{index < 9 ? index + 1 : '·'}</span>
-        <span className={`sw-code ${l.status}`} aria-hidden="true">
-          {stripLabel(l.name)}
+        <span className={`sw-code ${l.status}${l.swatch ? ' swatched' : ''}`} aria-hidden="true">
+          {stripLabel(l.name, l.swatch)}
         </span>
         <StripWave kind={railKind(l, bgLive(l))} />
         {l.crons?.length ? <span className="sw-cron" title={cronTitle(l.crons)} aria-label="Has scheduled jobs" /> : null}

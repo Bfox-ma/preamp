@@ -1,6 +1,7 @@
 /** Project tools for agents (projectTool), map purposes, claims, session records and refined names (docs/systems/projects.md). */
 import { requestEnv } from './secrets';
-import { repoRootOf, DEMO, folderKey, type Lane, laneName, lanes, noClaude, projectsDir, push, save, SNAPSHOT, storedTitle, win } from './index';
+import { repoRootOf, DEMO, folderKey, type Lane, laneName, lanes, noClaude, customTitle, projectsDir, push, save, SNAPSHOT, storedTitle, win } from './index';
+import { LIVE_TAIL_MS } from '../core/transcript';
 import { claudeExecutable, cleanPrompt, type Entry, transcriptFile } from '../core/session';
 import { freshMap, type MapData, mapSlice, recall } from './projecttools';
 import type { ProjectAsk, ToolReply } from '../core/walkthrough';
@@ -341,8 +342,11 @@ export type RecordWire = SessionRecord & { reading: boolean; result?: string; re
 
 export async function refineName(l: Lane) {
   const users = l.session.state.entries.filter((e) => e.kind === 'user');
-  if (l.name || l.autoName || l.titling || storedTitle(l) || users.length < 1 || noClaude()) return;
+  if (l.name || l.autoName || l.titling || customTitle(l) || storedTitle(l) || users.length < 1 || noClaude()) return;
   l.titling = true;
+  // A short turn can end before the live tail's next read shows the hook's title: no Haiku call for a name it would hide.
+  await new Promise((r) => setTimeout(r, LIVE_TAIL_MS * 2));
+  if (l.name || customTitle(l) || !lanes.includes(l)) return void (l.titling = false);
   const asks = users.slice(0, 3).map((e) => ('text' in e ? e.text : '').slice(0, 400));
   const lastReply = [...l.session.state.entries].reverse().find((e) => e.kind === 'assistant');
   const prompt =

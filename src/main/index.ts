@@ -21,7 +21,8 @@ import { waveFrame, WAVE_STILL } from '../core/wave';
 import { runStatusLine, statusCommand } from './statusline';
 import { execOff } from './exec';
 import { invalidateConversations, pool, promptHistory } from './conversations';
-import { cleanPrompt, transcriptFile, heldByTerminal, LIVE_MS, liveElsewhere, Session, type FollowSource, type Entry, type Hunk, type Pending, type PromptImage, type ResumePlan, type State, type WorkflowRun } from '../core/session';
+import { pickName, splitSwatch } from '../core/title';
+import { transcriptFile, heldByTerminal, LIVE_MS, liveElsewhere, Session, type FollowSource, type Entry, type Hunk, type Pending, type PromptImage, type ResumePlan, type State, type WorkflowRun } from '../core/session';
 import type { Engine } from '../core/engine';
 import { createHash } from 'node:crypto';
 import { CodexEngine } from '../core/codexEngine';
@@ -191,7 +192,7 @@ export type Lane = {
   procAccount?: string;
   /** The briefing this conversation started with (sid: its conversation), reused on every restart of it. */
   frozenBrief?: { sid?: string; text?: string };
-  /** Title generated after the second reply; a name you type (name) always wins. */
+  /** Generated title (refineName) or one the app gave; name and customTitle() win over it. */
   autoName?: string;
   titling?: boolean;
   /** How many transcript entries you had seen when you last looked at this lane. */
@@ -448,6 +449,11 @@ function liveConflicts(l: Lane): Conflict[] {
   });
 }
 
+/** The title you or your hook gave a Claude conversation, verbatim. Other engines' state.title is generated: storedTitle() only. */
+export function customTitle(l: Lane): string | undefined {
+  return engineOf(l) ? undefined : l.session.state.title?.replace(/\s+/g, ' ').trim() || undefined;
+}
+
 /** The title Claude Code stored for the conversation, without the folder prefix it often carries ('dev: ...'). */
 export function storedTitle(l: Lane): string | undefined {
   const t = l.session.state.title?.replace(/\s+/g, ' ').trim();
@@ -518,15 +524,8 @@ export async function askSession(from: Lane, name: string, question: string): Pr
 }
 
 export function laneName(l: Lane): string {
-  if (l.name) return l.name;
-  // An older auto name could have been made from a harness tag: never show one.
-  const auto = l.autoName && cleanPrompt(l.autoName);
-  if (auto) return auto;
-  const stored = storedTitle(l);
-  if (stored) return stored;
   const first = l.session.state.entries.find((e) => e.kind === 'user');
-  const text = first && 'text' in first ? cleanPrompt(first.text).replace(/\s+/g, ' ') : '';
-  return text ? text.slice(0, 40) : 'New session';
+  return pickName({ rename: l.name, customTitle: customTitle(l), autoName: l.autoName, storedTitle: storedTitle(l), firstPrompt: first && 'text' in first ? first.text : undefined });
 }
 
 /**
@@ -570,6 +569,8 @@ export function summary(l: Lane): LaneSummary {
   return {
     id: l.id,
     name: laneName(l),
+    // Not from laneName(): an emoji opening a prompt or a generated title is no swatch (ADR 0041).
+    swatch: splitSwatch(l.name || customTitle(l) || '').swatch || undefined,
     root: l.meta.root,
     ...teamWire(l),
     goalId: goalAround(l)?.id,
@@ -606,7 +607,7 @@ export function summary(l: Lane): LaneSummary {
     blank: s.entries.length === 0 && !s.sessionId,
     seed: normPath(l.meta.worktree?.repo ?? l.meta.root),
     color: l.color,
-    provisional: !l.name && !l.autoName && !storedTitle(l) && s.entries.some((e) => e.kind === 'user'),
+    provisional: !l.name && !l.autoName && !customTitle(l) && !storedTitle(l) && s.entries.some((e) => e.kind === 'user'),
     error: status === 'error' ? (() => {
       const e = findLast(s.entries, (x) => x.kind === 'error');
       return e && 'text' in e ? e.text.split('\n')[0].slice(0, 140) : undefined;
@@ -1180,8 +1181,7 @@ export function addLane(
   const agy = engine === 'antigravity';
   const accountId = codex ? 'codex' : agy ? AGY_ID : opts.accountId && accountExists(opts.accountId) ? opts.accountId : defaultAccountId();
   const sessionOpts: ConstructorParameters<typeof Session>[1] = {
-    // Hooks run like in the terminal (project hooks matter); his title hook skips itself when it
-    // sees QUILL_LANE, since lanes name themselves.
+    // As in the terminal: project hooks matter, and a title hook names the session (ADR 0041).
     hooks: true,
     worker: opts.worker || !!opts.orchestratorId,
     env: { QUILL_LANE: id, ...accountEnv(accountId), ...githubEnv(projectHome(cwd) ?? cwd) },

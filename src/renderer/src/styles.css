@@ -3413,6 +3413,8 @@ button.rc-k.acc:disabled { opacity: 0.45; cursor: default; }
 .sw-n { flex: none; width: 7px; font: 700 9.5px/1 var(--mono); color: var(--ink-3); text-align: center; }
 :root .rail .strip-item.sw-row.rl-sg.on .sw-n { color: var(--ink-0); }
 .sw-code { flex: none; width: 23px; overflow: hidden; text-align: left; font: 700 9px/1 var(--mono); letter-spacing: 0.04em; color: var(--ink-4); white-space: pre; }
+.sw-code.swatched { width: 25px; }
+.rl-swatch { flex: none; font-size: 11px; line-height: 17px; }
 .sw-code.working { color: var(--work-text); } .sw-code.waiting { color: var(--need-pale); } .sw-code.done { color: var(--done-text); } .sw-code.error { color: var(--err-text); }
 :root .rail .strip-item.sw-row.rl-sg.on .sw-code { color: var(--ink-0); }
 .sw-wave { flex: none; }

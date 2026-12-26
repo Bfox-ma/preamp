@@ -17,7 +17,7 @@ import { ownSetting, settingsModel, settingsMode, settingsEffort, claudeExecutab
 import { thoughtPreview } from './turns.js';
 import { SYNTHETIC, noteTag, COMPACT_MARK, cleanPrompt, notTyped, queuedPrompt, type TaskNotice, noticeText, queueOp, dropQueued, shownQueue, noticeOf, INTERRUPT_MARK, REJECTED, AUTO_DENIED, RULE_DENIED, type Verdict, verdictOf, TASK_TOOLS, NOTICE_MS, INTERRUPTED_NOTE, INTERRUPTED, pathsIn, quote } from './lines.js';
 import { BASH_TAG, SHELL_CONTEXT_CAP, ANSI, capText, shellEnv, killTree } from './shell.js';
-import { slicer, transcriptExtras, agentLogsOf, AGENT_QUIET_MS, metaFinished, mtimeOf, ownDir, transcriptFile, locateTranscript, readLines, peerEntry, sysEntry, attachEntry, recallEntry, LIVE_TAIL_MS, LIVE_TAIL_IDLE_MS, liveAttachLine, attachIndex, type LiveTail, type Usage, type Block } from './transcript.js';
+import { slicer, transcriptExtras, agentLogsOf, AGENT_QUIET_MS, metaFinished, mtimeOf, ownDir, transcriptFile, locateTranscript, readLines, peerEntry, sysEntry, attachEntry, recallEntry, LIVE_TAIL_MS, LIVE_TAIL_IDLE_MS, liveAttachLine, customTitleOf, attachIndex, type LiveTail, type Usage, type Block } from './transcript.js';
 import { IDLE_MS, WAIT_MS, FOLLOW_POLL_MS, NO_ASK, ALWAYS_ASK, EDIT_TOOLS, type FollowSig, sigOf, FOLLOW_NOTE, SAFE_CUT, type Follower } from './follow.js';
 import { limitReset, apiErrorNote, apiErrorEntry, AUTO_CONTINUE_HORIZON, endNote } from './limits.js';
 export type { WorkflowAgent, WorkflowAgentState, WorkflowRun } from './workflows.js';
@@ -992,9 +992,9 @@ export class Session implements Engine {
   // ---------------------------------------------------------------- live attachment rows
 
   /**
-   * Tail this session's own transcript while its turns run: Claude Code writes attachment lines there
-   * ('Loaded CLAUDE.md', @-mentioned files) that the SDK never streams. Their rows go in under the prompt or
-   * tool row they hang off, as a resume would draw them. What is on disk already was drawn by load().
+   * Tail this session's own transcript while its turns run: Claude Code writes lines there that the SDK never
+   * streams: custom-title, and attachments ('Loaded CLAUDE.md', @-mentioned files), whose rows go in under the prompt
+   * or tool row they hang off, as a resume would draw them. What is on disk already was drawn by load().
    */
   private tailLive() {
     if (this.liveTail || this.follower || this.disposed) return;
@@ -1015,6 +1015,12 @@ export class Session implements Engine {
         t.reading = false;
       }
     })();
+  }
+
+  private takeTitle(title: string): boolean {
+    const changed = this.state.title !== title;
+    this.state.title = title;
+    return changed;
   }
 
   private stopLiveTail() {
@@ -1056,6 +1062,11 @@ export class Session implements Engine {
       t.offset = r.next;
       let changed = false;
       for (const line of r.lines) {
+        const title = customTitleOf(line); // before the uuid check: these lines have none
+        if (title !== undefined) {
+          if (this.takeTitle(title)) changed = true;
+          continue;
+        }
         if (!line.includes('"uuid"')) continue;
         const got = liveAttachLine(line, t.lines, t.since);
         if (!got) continue;
@@ -1232,11 +1243,7 @@ export class Session implements Engine {
       if (this.state.follow) this.state.follow = { ...this.state.follow, queued: shownQueue(f.queue) };
       return true;
     }
-    if (j.type === 'custom-title' && typeof j.customTitle === 'string') {
-      const changed = this.state.title !== j.customTitle;
-      this.state.title = j.customTitle;
-      return changed;
-    }
+    if (j.type === 'custom-title' && typeof j.customTitle === 'string') return this.takeTitle(j.customTitle);
     // A background agent ended (as a queue entry, a queued-command attachment or a user line: applied once).
     let noted = false;
     if (!j.isSidechain && line.includes('<task-notification>')) {
