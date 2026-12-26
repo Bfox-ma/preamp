@@ -30,8 +30,8 @@ Extra Claude subscriptions per session, and the 5-hour / weekly limit readout.
   account the next free one of the first `ACCOUNT_COLORS_AUTO`. The cell's menu (`ChipSelect` with a `gutter` and a
   colour per option) shows each account's lamp in its colour; Studio draws it as an ACCOUNT rack unit. With two or more
   accounts the prompt strip leads with the account cell (design F11, `pc-acct-lit` in `Composer`): its LED and name lit
-  in the colour; its 5-hour meter and % (and the 5H cell's time to the reset) always show there. The rail head and
-  the session hover cards show 5-hour readings only from `NEAR_LIMIT` (80%, `nearLimit()` in common.ts).
+  in the colour; its 5-hour meter and % (and the 5H cell's time to the reset) always show there. The
+  session hover cards show 5-hour readings only from `NEAR_LIMIT` (80%, `nearLimit()` in common.ts).
   Settings > Accounts (design S3, a patch sheet: `AccountsReadout` says who new sessions use, the busiest 5-hour
   window and the sessions; then one row per account with its kind, `AcctMeter` bars for 5 hours and week, sessions,
   Default / Remove keys; the switch order and Add an account are racks below) opens the swatches under a row when
@@ -47,11 +47,11 @@ Extra Claude subscriptions per session, and the 5-hour / weekly limit readout.
   switch order and `pingUsage()` never see it. Settings > Accounts shows its row (no rename, default or Remove).
 - `src/main/codexAccount.ts` keeps one long-lived `codex app-server` (`AppServer` in `src/core/codex.ts`, started on
   first use and again after it exits): `refreshCodex()` reads account/read and account/rateLimits/read on every
-  `pollUsage()` and the title bar's Sync; `watchCodex()` passes on account/rateLimits/updated and account/updated
+  `pollUsage()` and the rail head's Sync; `watchCodex()` passes on account/rateLimits/updated and account/updated
   as they come. `codexLimits()` turns a snapshot into the app's windows (`five_hour` from the 300-minute window,
   `seven_day` from the 10080-minute one), stored in `limitsSeen` under its id like any account.
-- `limitAccounts()` (`Accounts.tsx`) is every account with limits to show: `LimitsReadout`'s scale and `LimitCard`,
-  Settings > Accounts, the rail's meters (`RailDisplay`) and the Usage screen. The card's "has room" annunciator
+- `limitAccounts()` (`Accounts.tsx`) is every account with limits to show: `UsageTable` and `LimitCard`,
+  Settings > Accounts and the Usage screen. The card's "has room" annunciator
   names only Claude accounts. Home's usage deck lists every account too.
 - The prompt strip's account cell (`accountCell` in `Pane.tsx`) lists the Claude accounts, then the Codex login:
   picking Codex on a blank session turns it into a Codex session, with a conversation it opens one beside it.
@@ -124,7 +124,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   access token in Claude Code's credentials file and never refreshes it (an expired one is skipped
   until Claude Code refreshes it); a setup-token whose scope the endpoint refuses is not asked again.
 - Saved setup-token accounts can't read that endpoint (their token lacks the `user:profile` scope,
-  so it also can't say whose account it is). The title bar's Sync button (`syncUsage()`) reads them
+  so it also can't say whose account it is). The rail head's Sync button (`syncUsage()`) reads them
   by `pingUsage()`: a one-word Haiku message with no tools, settings or history, keeping the
   `rate_limit_event` numbers it answers with (about $0.0003 and 10-15 s each).
 - Main merges them per account into `limitsSeen` in `lanesWire()` (only a lane's new numbers, so
@@ -143,25 +143,22 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 - The briefing is frozen per conversation (`frozenBrief`, saved with the lanes): every restart of a conversation (an
   account move, a model change, the app restarting) sends the same text, so the prompt cache holds and the
   conversation is not read again in full. A new briefing is made only for a new conversation.
-- `LimitsReadout` in the title bar (design X1, 2026-12-11): Sync, then every account on one scale
-  (`LimitScale`): 0 to 100 with ticks; each account in its colour, its 5-hour reading a tick above the line and its
-  weekly one a shorter tick below; the focused session's account glows. No initials: the hover card names the
-  accounts with both readings and their resets. A reading whose window has reset or is missing has no tick; a click
-  opens the accounts. Hovering it (a quarter second) opens `LimitCard` under it (design H1), a display rack: per
-  account its 5-hour figure on the VFD, its meter in the account colour running faintly on to where this pace lands
-  by the reset (`limitPace()` in `src/main/usage.ts`: the rise over the last hour of samples in this window, IPC
-  `limitPace`; 'runs out' and the time when it would pass 100 first), the week under it, a countdown to the reset
-  with its time, and how many sessions run on it; annunciators along the foot for an account near its limit and,
+- `UsageTable` is the rail's head ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)): a row per signed-in account (`limitAccounts()`), 5 hours and
+  week, each a percent, its reset ('3:40p' within a day, else the weekday) and a bar toned by `meterTone`. No reading, or a
+  window that has reset: a dash and no bar. Sync and the collapse key are in its heading row; a click on a row opens Accounts.
+  Collapsed, a row is the provider's mark (with the account's initial when two share it), the higher percent and the two bars.
+- Hovering the rows (a quarter second) opens `LimitCard` beside the rail: per account its 5-hour figure, its meter running
+  faintly on to where this pace lands by the reset (`limitPace()` in `src/main/usage.ts`: the rise over the last hour of
+  samples in this window, IPC `limitPace`; 'runs out' and the time when it would pass 100 first), the week under it, a
+  countdown to the reset with its time, and how many sessions run on it; along the foot, an account near its limit and,
   then, the one with the most room (`npx tsx scripts/perf/probe-limits.ts <outDir>` shoots it).
-  This fork ([ADR 0039](../decisions/0039-calm-chrome.md)) draws the scale without ticks or numbers: a bar for 5 hours over one for
-  the week, a mark per account in its colour. The card's meters are toned by `meterTone`, not in the account colour.
 - Hitting a limit: Claude Code's own message text is the line (`apiErrorEntry()`); with none,
   `apiErrorNote()` / `limitReset()` word it; `armAutoContinue()` schedules
   "Continuing automatically at <time> · Esc to cancel" (`cancelAutoContinue()`, `continueNow()`).
 
 ## Settings
 
-- `Settings` (the Settings menu in the title bar, Ctrl+,, or a click on the limits) has three pages: Accounts (first; Ctrl+, opens
+- `Settings` (the rail foot's Settings, Ctrl+,, the Settings menu, or a click on the limits) has three pages: Accounts (first; Ctrl+, opens
   it), Appearance and Chat (keys 1-3 switch; Words folded into Chat 2026-12-21). Chat (`ChatSettings` in `Accounts.tsx`) is
   the one home of the chat's view preferences (dense transcript, turn times, now header, wrap, diff layout, follow edits for
   new sessions, vim keys; the keys Ctrl+Shift+D and Alt+Z still flip theirs) beside a small live preview, then Words. Studio draws the sidebar as a SETTINGS rack unit with numbered pages and the Chat rows in rack units (design W1); design C1 gives each row a lamp (lit when on) and the switches as OFF / ON key pairs (`cs-sw`, the diff layout as UNIFIED / SIDE BY SIDE keys).
@@ -193,8 +190,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   time) and when it resets; then task progress, and Compact and Clear along the foot. Its units are rack units: the section's name
   (`data-name`) reads down a 24px gutter, with a lamp at the top (tasks working / done, work amber while changed). A click on the gutter folds the section to one flat line, its lamp then its name (design R1, `df-fold` / `df-folded`); folds are part of the rack ([sessions-and-panes](sessions-and-panes.md)), the same for every session. The prompt (design H1) is a recessed display window too: the card and the strip under it share dark glass and
   a hairline rim (the working colour while working), indented past a gutter that reads PROMPT with a lamp; the strip's cells are lit
-  labels and 5H / CTX read as VFD digits. The title bar's menus (design M2) are a silkscreen bar: titles in spaced mono caps, the open
-  one underlined violet, its menu hanging flush from the bar with dotted leaders to the shortcuts. The title bar's Settings menu offers each section (Accounts..., Appearance..., Chat and words...).
+  labels and 5H / CTX read as VFD digits. The Settings menu offers each section (Accounts..., Appearance..., Chat and words...).
   Submenus (MenuBar `Item.sub`) open on hover or Right / Enter and close on Left. Studio's
   collapsed rails are channel strips: the left one a ruled row per session (Ctrl number, its sigil lit in its state
   colour, lamp; coral rim when it needs you); the right one is `DetailsRail` (described in [sessions-and-panes](sessions-and-panes.md)). The pinned
@@ -239,7 +235,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 - `src/core/limits.ts`: `apiErrorNote()`, `limitReset()`, `planReset()`
 - `src/core/memoryfiles.ts`: `memoryFilesFor()`, `MEMORY_NAMES`
 - `src/core/mcpconfig.ts`: `parseCodexMcp()`, `parseAgyMcp()`, `readMcp()`
-- `src/renderer/src/Accounts.tsx`: `Settings`, `AccountName`, `LimitsReadout`, `limitAccounts()`
+- `src/renderer/src/Accounts.tsx`: `Settings`, `AccountName`, `UsageTable`, `limitAccounts()`
 - `src/main/codexAccount.ts`: `CODEX_ID`, `codexInfo()`, `refreshCodex()`, `watchCodex()`
 - `src/core/codex.ts`: `codexLimits()`, `AppServer`
 - `src/core/words.ts`: `Words`, `cleanWords()`, `wordPool()`, `pickWord()`

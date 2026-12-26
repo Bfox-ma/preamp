@@ -211,7 +211,7 @@ back from the end of the transcript instead of copying it.
 | `src/main/ipc.ts` | typed `handle()` / `on()` / `push()` over Electron's IPC, checked against the contract | this page |
 | `src/renderer/index.html` | renderer page shell and content security policy | this page |
 | `src/renderer/src/main.tsx` | React root, bundled fonts, uncaught-error logging | this page |
-| `src/renderer/src/App.tsx` | the app shell: title bar, pane layout (slots, drag to split), the wire as the window keeps it (`applyWire()`), optimistic focus / close, copy-on-select, global keys | most |
+| `src/renderer/src/App.tsx` | the app shell: pane layout (slots, drag to split), the wire as the window keeps it (`applyWire()`), optimistic focus / close, copy-on-select, global keys | most |
 | `src/renderer/src/Pane.tsx` | one session on screen (`Pane`): pane header, plate (transcript, prompt area, hint row), Changes tab, preview column; `PaneShell` before its state arrives | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Transcript.tsx` | the transcript: the memoised row list (`Transcript`), entries (`EntryView`), tool rows and output (`CallView`, `ToolRow`, `ToolOutput`, `GroupRow`), the width probe (`ColsProbe`, `useCols()`), the spinner line (`Working`) | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/TurnBar.tsx` | the pinned prompt (`StickyPrompt`): its one line, the card on hover, the turn index (`TurnIndex`) | [chat-transcript](systems/chat-transcript.md) |
@@ -228,7 +228,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Welcome.tsx` | first launch (design S1 / W1 / F1): the welcome sheet with four setup checks, the spotlight tour and Help > All features (`Onboarding`); shown once per machine, never in demo runs | [demo-and-screenshots](systems/demo-and-screenshots.md) |
 | `src/renderer/src/Draft.tsx` | the draft tool's row and editable card (`DraftRow`), edits per call for the app session, the pane's session for them (`DraftLane`) | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/Start.tsx` | what a blank session shows: the start screen (`Start`, over `Home`) and the model-successor notice | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/renderer/src/Accounts.tsx` | plan limits (`LimitsReadout` in the title bar) and the accounts dialog (`Settings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/Accounts.tsx` | plan limits (`UsageTable`, the rail head) and the accounts dialog (`Settings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/Details.tsx` | the Details column (`Details`: header, `StudioDisplay`, the rack of units), `DetailsThin`, and the follow line / auto-continue note the pane also shows (`FollowLine`, `AutoContinue`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/DetailsUnits.tsx` | what Details' Git, Scripts, Limits, Notes, Files and Outline units read and draw (`useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/ProjectMenu.tsx` | a project's menu on the rail: name, note, folders, colour, order, delete (`ProjectMenu`) | [projects](systems/projects.md) |
@@ -259,7 +259,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Snip.tsx` | Snip: drag a part of the screen into the prompt | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/snipRect.ts` | Snip's crop arithmetic (no DOM) | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/paletteMatch.ts` | the palette's matching, no DOM (`paletteScore()`, `paletteRank()`) | [composer-and-keys](systems/composer-and-keys.md) |
-| `src/renderer/src/MenuBar.tsx` | the title bar's text menus (Session, Edit, View, Go, Window, Help): dropdowns, Alt access keys, About; every item calls the function its shortcut runs (`MenuApp` from `App`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/MenuBar.tsx` | the menus behind the rail's Menu key (Session, Edit, View, Go, Window, Settings, Help), Alt access keys, the command palette, About; every item calls the function its shortcut runs (`MenuApp` from `App`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/AgentComms.tsx` | a message, watch update or brief from another session, as a card in the chat (`AgentCommsCard`) | [orchestration](systems/orchestration.md) |
 | `src/renderer/src/Goals.tsx` | setting a goal (`GoalHost`, `GoalKey`, `SetGoalKey`), its card (`GoalCard`, `PaneGoal`), its mark in the rail, the project's standards (`Standards`) | [orchestration](systems/orchestration.md) |
 | `src/renderer/src/Orchestration.tsx` | the Orchestration view (`OrchestrationView`) and the rail's `TeamKey` | [orchestration](systems/orchestration.md) |
@@ -319,30 +319,27 @@ brackets where it differs.
 
 ```
 +-------------------------------------------------------------------------------+
-| TITLE BAR:  menus (Session Edit View Go Window Help)   needs-you chip  limits  |
-+-----------+-----------------------------------------------------+-------------+
 | RAIL      | WORK AREA                                           | DETAILS     |
-| filter    | +-- PANE -----------------------------------------+ | header      |
-| counts    | | PANE HEADER: lamp  name  state  Chat|Changes  [] | | display     |
+| limits    | +-- PANE -----------------------------------------+ | header      |
+| + New     | | PANE HEADER: lamp  name  state  Chat|Changes  [] | | display     |
 | project   | | +-- PLATE ------------------------------------+ | | units, your |
 |  session  | | | NOW HEADER (pinned, when the prompt scrolls)| | | order:      |
 |  session  | | | TRANSCRIPT                                  | | |  Waiting    |
 | project   | | |   prompt rows, tool rows, replies, groups   | | |  Tasks      |
 |  session  | | |   turn lines, recap pill, dialogs           | | |  Work       |
 |           | | | SPINNER LINE (while working)                | | |  Session    |
-| Files row | | | PROMPT AREA: prompt card (input, tool row), | | |  Notes      |
-| + New     | | |   hint row, status line                     | | |  Project    |
+| Files ... | | | PROMPT AREA: prompt card (input, tool row), | | |  Notes      |
+| Menu      | | |   hint row, status line                     | | |  Project    |
 +-----------+-+---------------------------------------------+-+-+-------------+
 ```
 
 | Word | Meaning |
 |---|---|
-| title bar | the 32px strip at the very top: menus, needs-you chip, limit meters, Details toggle, window controls (`header.titlebar`, `MenuBar`) |
-| menus | Session · Edit · View · Go · Window · Help in the title bar |
-| needs-you chip | the yellow chip naming the next session waiting on you (Ctrl+J) |
-| limits | the 5H / WK plan ladders with % and reset in the title bar (`LimitsReadout`) |
-| rail | the left column: session list, filter, counts, Files row, New session (`Rail`, `RailSessions`) |
-| strip | the rail collapsed to 84px: numbers, short names and waves (`RailStrip`) |
+| menus | Session · Edit · View · Go · Window · Settings · Help, behind the Menu key in the rail's foot (`MenuBar`) |
+| needs-you button | the yellow button in the rail naming the next session waiting on you (Ctrl+J) |
+| limits | each account's 5-hour and weekly use with its reset, at the head of the rail (`UsageTable`) |
+| rail | the left column: limits, New session, session list, filter, Files / Servers / Team, Layout / Commands / Settings / Menu (`Rail`, `RailSessions`, `RailNav`) |
+| strip | the rail collapsed to 84px: swatches and short names, ringed by state (`RailStrip`) |
 | preview card | the card that opens when hovering a rail row or strip item, answerable in place (`PreviewCard`) |
 | project group | a project heading in the rail with its sessions under it |
 | work area | the middle: every pane together |

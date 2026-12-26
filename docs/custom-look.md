@@ -1,16 +1,18 @@
 # The fork's look
 
 What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
-[ADR 0039](decisions/0039-calm-chrome.md) and [ADR 0040](decisions/0040-calm-conversation.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+[ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md) and
+[ADR 0042](decisions/0042-rail-and-no-title-row.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
 
 | What | Where |
 |---|---|
 | Colours, radii, fonts, motion tokens | the token block of `src/renderer/src/custom.css` (`:root[data-theme="night"]`) |
-| Cards and gutters (panes, rail, Details) | the `.body`, `.rail` and `.pane` rules in `custom.css`; `--gap` is the gutter (the column between panes is inline in `App.tsx`) |
+| Cards and gutters (panes, Details) | the `.body` and `.pane` rules in `custom.css`; `--gap` is the gutter (the column between panes is inline in `App.tsx`) |
 | Corners upstream writes as literals | the `:is(...)` lists in `custom.css`, one per radius |
 | Glows drawn with a literal shadow | the `box-shadow: none` lists in `custom.css` |
 | Labels, small text, meters, digits, keys, gutters, press and hover, popovers | the ADR 0039 part of `custom.css` |
-| Conversation, permission box, prompt card, start screen | the end of `custom.css`, from the `--prompt-fill` rule on |
+| Conversation, permission box, prompt card, start screen | the end of `custom.css`, from the `--prompt-fill` rule to the window edges |
+| Window edges, the rail, the menu list | the end of `custom.css` (ADR 0042) |
 | Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
 | Code comment colour | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
 | Display, Chassis, Glow and a project's Display not applied, pickers hidden | `FIXED_LOOK` in `src/renderer/src/Themes.tsx` |
@@ -47,6 +49,14 @@ tool rows use `--cli`, which is `--code-font`.
   shows its `aria-label`.
 - A usage meter turns yellow at 70% and rose at 90%, a context meter at 60% and 80%. A percent shown without its bar takes the tone
   itself. `meterFill` is the same for SVG.
+
+## Rail and window edges
+
+- The rail has no card: it lies on the canvas (a compact rail gets one while it is out).
+- `--gap-top` is the gutter along the top, wider than `--gap` so that part of it is left to drag after Windows' resize border. `--cap-w` and `--cap-h` are the
+  size of Windows' own buttons. Nothing goes under them: `--cap-over` is how far they reach past Details.
+- `.mbar` takes no transform, filter or backdrop-filter: its menus are `position: fixed` inside it.
+- A row's state is a mark at its end; in the collapsed rail a ring (`rl-is-*`).
 
 ## Conversation
 

@@ -57,7 +57,7 @@ busy, it interrupts. From other text fields, Esc and Ctrl+C need a second press 
 | Alt+Up / Alt+Down go to the previous / next prompt of the conversation, when no pane lies that way, the cursor is not in another field or a prompt of several lines, and no box waits | `App` (global keydown), `PaneApi.jumpTurn` |
 | Ctrl+Shift+F follow edits; Alt+[ / Alt+] walkthrough steps (app-wide handler) | `PaneApi.toggleFollowEdits`, `PaneApi.walk` |
 | Panes (up to four): Ctrl+\ toggles the split (the header's split button does the same alone, and adds a session to the grid while split); Alt+Left / Right / Up / Down move to the pane on that side (Up / Down only where panes are stacked; Left / Right are always taken while split); Ctrl+1-9 focuses a session, in its pane when on screen. A split pane without the keyboard reads `click or Ctrl+N to type here` | `App` (global keydown), `growFrom` / `toggleSplit` in `App` |
-| Title bar menus: a bare Alt tap (nothing else pressed) focuses the bar and underlines the access keys (S E V G W H); Left / Right move, Down / Enter / Space or the letter open; in a menu Up / Down / Home / End move (disabled rows skipped), Enter / Space run, Left / Right switch menus, Esc / Tab close and give focus back. Alt with any other key (Alt+Z, Alt+arrows, AltGr) never opens it. While the bar holds the keyboard it is `aria-modal`, so the app-wide handler and the transcript pager stand down | `MenuBar` |
+| Menus: a bare Alt tap (nothing else pressed) shows the menu list over the rail's Menu key and underlines the access keys (S E V G W T H); Up / Down move, Right / Enter / Space or the letter open; in a menu Up / Down / Home / End move (disabled rows skipped), Enter / Space run, Right opens a submenu, Left goes back, Esc / Tab close and give focus back. Alt with any other key (Alt+Z, Alt+arrows, AltGr) never opens it. While the list holds the keyboard it is `aria-modal`, so the app-wide handler and the transcript pager stand down | `MenuBar` |
 | In the file editor (`.ed-host`) the app-wide handler swallows Ctrl+T, Ctrl+O and Ctrl+Shift+S | `App` (global keydown) |
 | Ctrl+O toggles transcript mode only, as the CLI's (in an agent or task view, that view's full tool output; from the run view, the chat in transcript mode). On a focused dock run row it still opens that run (`AgentPanel`) | `PaneApi.toggleExpand`, `AgentPanel` |
 | Run view keys (Up / Down, Enter, Right / Left, Esc) are handled by `WorkflowView` itself, which has focus; a waiting permission box in it takes the focus instead, and keys aimed at the box, a button or a field are left to them | `src/renderer/src/Workflow.tsx` |
@@ -155,7 +155,7 @@ reset to the tag `before-prompt-card`.
   to agent`, a passing hint (`Esc again to clear`, vim's `-- INSERT --`, `shell mode`), a footer notice.
   The key hints (`? / @ !`) live in Help and `/help`; `?` on an empty prompt still opens the shortcuts grid. The
   user's status line is not drawn under the prompt (2026-11-24): its model, folder and limits are in the strip, the
-  pane header and the title bar; a followed session's terminal footer still shows it.
+  pane header and the rail head; a followed session's terminal footer still shows it.
 - Narrow panes (container `pnx`): under 760px the kbd hints, the strip's labels and the status line go; under
   600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row (not on this fork, ADR 0040).
 
@@ -213,5 +213,5 @@ pending retry turns it `--need`. With the Later tier open it stands on the tier 
 while working. Same pauses as the wave; with reduced motion the dial and pointer show still.
 
 Ctrl+Shift+T (App's key handler) reopens the last closed session (`reopenLane`), as Session > Reopen closed session in the
-title bar does. The title bar's Settings > Claude Code submenu runs /config, /permissions, /hooks, /mcp and /memory; Edit has
+menus does. The Settings > Claude Code submenu runs /config, /permissions, /hooks, /mcp and /memory; Edit has
 Copy last reply (/copy) and Help has Usage and limits (/usage).

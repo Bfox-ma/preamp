@@ -51,3 +51,4 @@ with the folder; a Superseded ADR comes off the list).
 - [0039](0039-calm-chrome.md) this fork sets aside 0023's instrument pieces: sentence-case labels, smooth meters, plain digits, flat keys, no gutter labels
 - [0040](0040-calm-conversation.md) this fork's conversation: prompts as bubbles at the right, tool rows without boxes, a raised permission card, one rounded prompt card (amends the look of 0022 and 0026)
 - [0041](0041-user-titles.md) a title you or your hook set names the session, above the generated name; an emoji only inside such a title, drawn as the row's swatch
+- [0042](0042-rail-and-no-title-row.md) this fork has no title row: menus behind the rail's Menu key, limits as a table in the rail head, swatch-first session rows; pane headers never drag the window (amends 0020 and the row layout of 0004)
