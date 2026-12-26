@@ -1,14 +1,13 @@
-// Suggestions (design S1, 2026-12-09; docs/systems/sessions-and-panes.md): one card at the top of Details, only for
-// anomalies (2026-12-21): the project pushes as the wrong GitHub account, a server this session runs crashed, this
+// Suggestions (design S1, 2026-12-09; docs/systems/sessions-and-panes.md): one card near the top of Details, only for
+// anomalies (2026-12-21): the project pushes as the wrong GitHub account, this
 // account is near its 5-hour limit while another has room, or a card the session pinned itself (pin_card). What needs
-// you (asks, questions, finished sessions) is the title bar's and Ctrl+J's job, not this card's. Dots page through
+// you (asks, questions, finished sessions) is the rail's and Ctrl+J's job, not this card's. Dots page through
 // several; x hides one until it changes.
 import { ghMismatch } from './GitHub';
-import { NEAR_LIMIT, repoOf } from './common';
+import { meterFill, NEAR_LIMIT, repoOf } from './common';
 import React, { useState } from 'react';
 import type { LaneSummary, LanesWire, WireState } from '../../main/index';
 import { useTick } from './instant';
-import { OPEN_SERVERS } from './Servers';
 import { Dots, useChatLanes } from './Renderers';
 
 type Card = { key: string; kind: string; lamp: string; body: React.ReactNode; acts: { label: string; run: () => void }[] };
@@ -22,7 +21,7 @@ function Countdown({ to }: { to: number }) {
   return <b className="sg-big">{h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`}</b>;
 }
 
-/** The anomalies, most urgent first: wrong GitHub account, a near limit with a switch, a crashed server, a pinned card. */
+/** The anomalies, most urgent first: wrong GitHub account, a near limit with a switch, a pinned card. */
 function cardsFor(s: WireState, L: LanesWire, all: LaneSummary[]): Card[] {
   const me = L.lanes.find((l) => l.id === s.laneId) ?? all.find((l) => l.id === s.laneId);
   const out: Card[] = [];
@@ -38,30 +37,16 @@ function cardsFor(s: WireState, L: LanesWire, all: LaneSummary[]): Card[] {
       body: (
         <>
           <div className="sg-k">
-            {name.toUpperCase()} 5H · {Math.round(lim.pct)}%
+            {name} 5 hours · {Math.round(lim.pct)}%
           </div>
           <Countdown to={lim.resetsAt * 1000} />
           <div className="sg-s">until it resets · {other.label} has room</div>
-          <Dots pct={lim.pct} n={20} color={lim.pct >= 95 ? 'var(--need)' : 'var(--warn)'} />
+          <Dots pct={lim.pct} n={20} color={meterFill(lim.pct, 'var(--warn)')} />
         </>
       ),
-      acts: [{ label: `SWITCH TO ${other.label.toUpperCase()}`, run: () => window.quill.setLaneAccount(s.laneId, other.id) }],
+      acts: [{ label: `Switch to ${other.label}`, run: () => window.quill.setLaneAccount(s.laneId, other.id) }],
     });
   }
-  // A server this session runs went down.
-  for (const c of me?.crashed ?? [])
-    out.push({
-      key: `crash:${c.server}`,
-      kind: 'Server',
-      lamp: 'var(--need)',
-      body: (
-        <>
-          <div className="sg-k">:{c.port} STOPPED</div>
-          <div className="sg-t">{c.name} exited{c.code !== undefined && c.code !== null ? ` (code ${c.code})` : ''}</div>
-        </>
-      ),
-      acts: [{ label: 'SERVERS', run: () => window.dispatchEvent(new Event(OPEN_SERVERS)) }],
-    });
   // This project's repo belongs to the other GitHub account (its origin owner): a push would go out as the wrong one.
   const ghRoot = me ? repoOf(me) : undefined;
   const mm = ghMismatch(L.github, ghRoot);
@@ -72,14 +57,14 @@ function cardsFor(s: WireState, L: LanesWire, all: LaneSummary[]): Card[] {
       lamp: 'var(--need)',
       body: (
         <>
-          <div className="sg-k">WRONG GITHUB ACCOUNT?</div>
+          <div className="sg-k">Wrong GitHub account?</div>
           <div className="sg-t">
             This is a {mm.owner} repo, but the project pushes as {mm.using.login} ({mm.using.kind})
           </div>
           <div className="sg-s">origin is under {mm.owner}; {mm.better.login} belongs to it</div>
         </>
       ),
-      acts: [{ label: `USE ${mm.better.login.toUpperCase()} HERE`, run: () => window.quill.setGithubAccount(ghRoot, mm.better.login) }],
+      acts: [{ label: `Use ${mm.better.login} here`, run: () => window.quill.setGithubAccount(ghRoot, mm.better.login) }],
     });
   // A card this session pinned itself.
   if (me?.pin) {
@@ -90,7 +75,7 @@ function cardsFor(s: WireState, L: LanesWire, all: LaneSummary[]): Card[] {
       lamp: 'var(--work)',
       body: (
         <>
-          <div className="sg-k">{p.title.toUpperCase()}</div>
+          <div className="sg-k">{p.title}</div>
           {p.until ? <Countdown to={p.until} /> : null}
           {p.percent !== undefined ? (
             <>

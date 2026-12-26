@@ -165,8 +165,8 @@ Recently blocked, `/copy`'s blockquote rows and its 'Also written to' file on ev
 hooks (registered in memory by a running Claude, not readable here), and these /config rows whose gates are internal
 to Claude Code (account, IDE, terminal or remote state): Fast mode, Artifacts, Show Clawd carrying files, Diff tool,
 Auto-install IDE extension, Teammate mode, Remote Control, push notification toggles, Default view, Messages from your
-other sessions, cloud-session and synced-memory rows, plugin options, custom API key. The app passes `disableAllHooks`
-unless asked, so listed hooks may not run here.
+other sessions, cloud-session and synced-memory rows, plugin options, custom API key. The app's Claude
+sessions run the listed hooks (`hooks: true` in `addLane()`); its one-shot side calls pass `disableAllHooks`.
 
 Screenshot views (`?view=`): status, config, usage, help, permissions, mcp, tasks, resume, effort, export,
 add-dir, thinking, hooks, copy (`DIALOG_VIEWS` in Pane.tsx).

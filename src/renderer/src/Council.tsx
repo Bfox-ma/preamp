@@ -13,6 +13,7 @@ import type { AccountInfo } from '../../main/accounts';
 import { ANTIGRAVITY_GRADIENT, colorCss, colorSolid } from '../../core/app';
 import { AccountMark, Ico } from './icons';
 import { BackToSessions, CallHead, Ro, Vfd } from './ui';
+import { DetailsToggle } from './DetailsNow';
 import type { ToolCall } from '../../core/session';
 
 export const OPEN_COUNCIL = 'quill:council-toggle';
@@ -217,13 +218,14 @@ export function CouncilView({ accounts, folder, onLeave }: { accounts: AccountIn
 }
 
 /** Right-hand Details pane while viewing Council (replaces the session Details panel in App.tsx). */
-export function CouncilDetails({ accounts, onLeave }: { accounts: AccountInfo[]; onLeave?: () => void }) {
+export function CouncilDetails({ accounts, onLeave, onCollapse }: { accounts: AccountInfo[]; onLeave?: () => void; onCollapse?: () => void }) {
   const { wire: w } = useCouncilStore();
   const d = useDraft();
   const colour: Colour = (agent, id) => seatColour(agent, id, accounts);
   if (!w || d.open) {
     return (
       <aside className="inspector wl df cn-details" aria-label="Council details">
+        {onCollapse && <DetailsToggle open onClick={onCollapse} />}
         <header className="df-head">
           <span className="df-name">New council</span>
           <div className="df-sub">
@@ -326,6 +328,7 @@ export function CouncilDetails({ accounts, onLeave }: { accounts: AccountInfo[];
                   : `Round ${w.round} of ${w.rounds}`;
   return (
     <aside className="inspector wl df cn-details" aria-label="Council details">
+      {onCollapse && <DetailsToggle open onClick={onCollapse} />}
       <header className="df-head">
         <div className="cn-dt-top">
           <span className="df-name">Council</span>

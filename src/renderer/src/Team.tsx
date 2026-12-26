@@ -8,7 +8,7 @@ import type { LaneSummary, LanesWire } from '../../main/index';
 import type { TeamEvent } from '../../main/wire';
 import type { Goal } from '../../core/goal';
 import { engineLabel } from '../../core/tools';
-import { eventOf, linkInfo, type LinkInfo, MAX_PEER_HOPS, MAX_WATCH_WAKES, TEAM_NOTE_CAP } from '../../core/orchestration';
+import { eventOf, linkInfo, MAX_PEER_HOPS, MAX_WATCH_WAKES, TEAM_NOTE_CAP } from '../../core/orchestration';
 import { DraftLane } from './Draft';
 import { SetGoalKey, Standards } from './Goals';
 import { focusSession } from './instant';
@@ -60,17 +60,6 @@ export function useTeamHover(id: string, ids: string) {
   useEffect(() => () => void (ids && setHot([])), []);
   return { on, bind: ids ? { onPointerEnter: () => setHot([id, ...ids.split(' ')]), onPointerLeave: () => setHot([]) } : {} };
 }
-const ROLE_TAG: Record<LinkInfo['role'], string> = { Lead: 'Lead', Worker: 'Wrk', Peer: 'Peer', Watching: 'Watch', Watched: 'Watch' };
-/** A linked session's plate in the rail: a lamp (lit while something is going on between them, amber while its watches
- *  are held) and its role; a lead's says how many it is linked with past one. */
-export const LinkMark = ({ role = 'Peer', n, tone, title }: { role?: LinkInfo['role']; n: number; tone: LinkInfo['tone']; title: string }) => (
-  <span className={`rl-link ${tone}`} title={title} aria-label={title}>
-    <i aria-hidden="true" />
-    {ROLE_TAG[role]}{role === 'Lead' && n > 1 && ` ${n}`}
-  </span>
-);
-/** The same on a tile of the collapsed rail: an LED bar on its right edge (the tile's label and hover card say it). */
-export const LinkBar = ({ tone, title }: { tone: LinkInfo['tone']; title: string }) => <span className={`sw-link-bar ${tone}`} title={title} aria-hidden="true" />;
 
 /** 'Send to' on a reply, while another session is open. */
 export function SendToKey({ text }: { text: string }) {

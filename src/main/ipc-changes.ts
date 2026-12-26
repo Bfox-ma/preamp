@@ -4,6 +4,7 @@ import { byId, DEMO, laneOr, SNAPSHOT } from './index';
 import { Session, transcriptFile } from '../core/session';
 import { app } from 'electron';
 import { changeCache } from './ipc-session';
+import { changeStatsOf } from './changestats';
 import { countLines, gitAt, hasHead } from './ipc-files';
 import { handle, on } from './ipc';
 import { join, resolve } from 'node:path';
@@ -90,53 +91,11 @@ handle('changeStats', (laneId?: string, paths: string[] = []): Promise<Record<st
   if (hit && Date.now() - hit.at < 1500) return hit.stats;
   if (!byPaths) changeCache.set(rootKey, (byPaths = new Map()));
   if (byPaths.size > 8) byPaths.clear();
-  const stats = changeStatsOf(cwd, list);
+  const git = gitAt(cwd);
+  const stats = changeStatsOf(cwd, list, git, () => hasHead(git, cwd), countLines);
   byPaths.set(pathsKey, { at: Date.now(), stats });
   return stats;
 });
-async function changeStatsOf(cwd: string, paths: string[]): Promise<Record<string, ChangeStat>> {
-  const git = gitAt(cwd);
-  const map: Record<string, ChangeStat> = {};
-  const key = (p: string) => p.replace(/\\/g, '/').toLowerCase();
-  // 'src/{a.ts => b.ts}' or 'a.ts => b.ts' -> the new name.
-  const renamed = (p: string) => (p.includes('{') ? p.replace(/\{[^{}]* => ([^{}]*)\}/, '$1').replace(/\/\//g, '/') : p.split(' => ').pop()!);
-  try {
-    const head = await hasHead(git, cwd);
-    if (head) {
-      // One git run for both: --raw lines (':<modes> <shas> <status>\t<path>[\t<new path>]') give the status,
-      // --numstat lines the counts.
-      const out = await git(['diff', '--raw', '--numstat', '-M', '--relative', 'HEAD']);
-      const statusOf = new Map<string, string>();
-      for (const line of out.split(/\r?\n/)) {
-        if (!line) continue;
-        if (line.startsWith(':')) {
-          const [meta, a, b] = line.split('\t');
-          statusOf.set(key(b ?? a ?? ''), meta.split(' ').pop() ?? '');
-          continue;
-        }
-        const [a, d, ...rest] = line.split('\t');
-        if (!rest.length) continue;
-        map[key(renamed(rest.join('\t')))] = { add: Number(a) || 0, del: Number(d) || 0, binary: a === '-' };
-      }
-      for (const [k, st] of statusOf) {
-        const m = map[k];
-        if (!m) continue;
-        m.status = st[0] === 'A' ? 'new' : st[0] === 'D' ? 'deleted' : st[0] === 'R' ? 'renamed' : undefined;
-      }
-    }
-    const want = paths.slice(0, 200).filter((p) => !map[key(p)]);
-    if (want.length) {
-      const fresh = (await git(['ls-files', '--others', '--exclude-standard', '--', ...want])) + (head ? '' : await git(['ls-files', '--cached', '--', ...want]));
-      for (const f of new Set(fresh.split(/\r?\n/).filter(Boolean))) {
-        const c = await countLines(join(cwd, f));
-        map[key(f)] = { add: c.lines, del: 0, status: 'new', binary: c.binary || undefined };
-      }
-    }
-  } catch {
-    // Not a repo, or git missing: no counts (the preview says why).
-  }
-  return map;
-}
 on('setEffort', (laneId: string, v) => byId(laneId)?.session.setEffort(v as Parameters<Session['setEffort']>[0]));
 on('setThinking', (laneId: string, on: boolean) => byId(laneId)?.session.setThinking(on === true));
 // /model's Enter: the pick becomes the default for new sessions, in ~/.claude/settings.json 'model' (as the CLI saves it).
