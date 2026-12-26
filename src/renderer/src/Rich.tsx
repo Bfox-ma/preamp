@@ -327,12 +327,12 @@ function TableRack({ hcells, rows, cols, align, wide, wideBars }: { hcells: HNod
         </span>
         {measured.some(Boolean) && (
           <button className={`rr-btn${bars ? ' on' : ''}`} aria-pressed={bars} title="Draw the numbers as bars, each column scaled to its largest" onClick={() => setBars(!bars)}>
-            BARS
+            Bars
           </button>
         )}
-        <CopyButton className="rr-btn" title="Copy as CSV" label="COPY AS CSV" text={csv} />
+        <CopyButton className="rr-btn" title="Copy as CSV" label="Copy as CSV" text={csv} />
         <button className="rr-btn" onClick={() => setBig(true)}>
-          OPEN WIDE
+          Open wide
         </button>
       </div>
       {big && (

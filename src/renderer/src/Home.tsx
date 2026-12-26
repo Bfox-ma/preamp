@@ -478,7 +478,7 @@ export function Home(p: {
                         </button>
                       )}
                     </span>
-                    <span className={`hm-go${live ? ' o' : ''}`}>{live ? 'OPEN ›' : 'RESUME ›'}</span>
+                    <span className={`hm-go${live ? ' o' : ''}`}>{live ? 'Open ›' : 'Resume ›'}</span>
                   </div>
                 </div>
               );
