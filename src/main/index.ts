@@ -73,7 +73,7 @@ import { conflictsOf, editHunks, existingLines, markSeen, normPath, pendingConfl
 import { demoAgentTicker, seedDemo } from './demo';
 import { demoGithub, killGhLoginPty } from './ipc-usage';
 import { killSetupTokenPty } from './ipc-accounts';
-import { dropChangeStats } from './ipc-session';
+import { changeRevOf, dropChangeStats } from './ipc-session';
 import { dropIfUntouched } from './ipc-worktrees';
 import { fileWatches, gitAt } from './ipc-files';
 import { laterWriter, listeners, pidsWriter, scanPorts, writePids } from './ports';
@@ -213,6 +213,8 @@ export type Lane = {
   /** When each file this lane edited was last edited (live turns only; loaded history counts as old). */
   touchedAt: Map<string, number>;
   touchedSeen: number;
+  /** The lastEdit.seq the change counts were last dropped for. */
+  editSeen?: number;
   /** The folder is someone else's repo: its project rules and hooks, until you answer the trust box. */
   trustNote?: TrustNote;
   /** The user's status line output for this session (statusLine.command), its input key and when it ran. */
@@ -558,7 +560,7 @@ export const followWhere = (src: FollowSource) => (src === 'terminal' ? 'the ter
 
 /** A session's servers: the app's own (dev_server) first, then the ones found under its Claude process. */
 function portsOf(l: Lane): LaneSummary['ports'] {
-  const own = laneServers(l.id).map((s) => ({ port: s.port, name: s.name, server: s.id }));
+  const own = laneServers(l.id).map((s) => ({ port: s.port, name: s.name, server: s.id, ...(s.status === 'starting' && { starting: true }) }));
   return own.length ? [...own, ...l.ports.filter((p) => !own.some((o) => o.port === p.port))] : l.ports;
 }
 export function summary(l: Lane): LaneSummary {
@@ -631,6 +633,7 @@ export function summary(l: Lane): LaneSummary {
     shells: s.tasks.filter((t) => t.status === 'running').length,
     following: s.follow ? (s.follow.idle ? 'idle' : 'live') : undefined,
     workflow: runProgress(s.workflows),
+    changeRev: changeRevOf(l),
     peek: peekOf(l),
     ask: askOf(l),
     v: 0, // set by lanesWire
@@ -1008,7 +1011,9 @@ function onLaneChange(l: Lane) {
     l.errored = false;
     for (const f of s.touched.slice(l.touchedSeen)) l.touchedAt.set(normPath(f), Date.now());
   }
-  if (s.touched.length !== l.touchedSeen) dropChangeStats(l); // an edit: +/- counts are stale
+  // touched alone misses a second edit of the same file.
+  if (s.touched.length !== l.touchedSeen || s.lastEdit?.seq !== l.editSeen) dropChangeStats(l);
+  l.editSeen = s.lastEdit?.seq;
   l.touchedSeen = s.touched.length;
   if (s.sessionId !== l.heldId) {
     // Let go of a conversation (/clear, /resume of another, a fork): not "live elsewhere" for a while.

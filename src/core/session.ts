@@ -122,8 +122,6 @@ export class Session implements Engine {
   private outByMsg = new Map<string, number>();
   /** The busy stretch's tokens from earlier segments (a steer answered mid-turn), so the count keeps going. */
   private segBase = 0;
-  /** Of turnTokens, how many are already in totalTokens (each segment's result adds only its own). */
-  private tokensCounted = 0;
   private turnCalls: ToolCall[] = [];
   /** The assistant entry currently receiving streamed text, if any. */
   private live?: Extract<Entry, { kind: 'assistant' }>;
@@ -1807,7 +1805,7 @@ export class Session implements Engine {
     this.state.startedAt = Date.now();
     this.state.turnTokens = 0;
     this.segBase = 0;
-    this.tokensCounted = 0;
+    this.state.turnCounted = undefined;
     this.state.thinkingAt = undefined;
     this.state.thoughtMs = undefined;
     this.state.thinkingPreview = undefined;
@@ -3611,8 +3609,8 @@ export class Session implements Engine {
         const turnCost = Math.max(0, (m.total_cost_usd ?? 0) - this.processCost);
         this.processCost = m.total_cost_usd ?? this.processCost;
         s.costUsd += turnCost;
-        s.totalTokens += s.turnTokens - this.tokensCounted;
-        this.tokensCounted = s.turnTokens;
+        s.totalTokens += s.turnTokens - (s.turnCounted ?? 0);
+        s.turnCounted = s.turnTokens;
         this.fastFrom(m);
         const printed = this.turnPrinted;
         s.retry = undefined;

@@ -368,8 +368,14 @@ on('trustFolder', (laneId: string) => {
  * once) and shared while in flight; dropped when the session edits a file, a turn ends, or the editor saves or reverts.
  */
 export const changeCache = new Map<string, Map<string, { at: number; stats: Promise<Record<string, ChangeStat>> }>>();
+/** By folder, not session: two sessions in one folder change each other's counts. */
+const changeRevs = new Map<string, number>();
+export const changeRevOf = (l: Lane) => changeRevs.get(resolve(l.meta.root).toLowerCase());
 export function dropChangeStats(l: Lane) {
-  changeCache.delete(resolve(l.meta.root).toLowerCase());
+  const k = resolve(l.meta.root).toLowerCase();
+  changeCache.delete(k);
+  changeRevs.set(k, (changeRevs.get(k) ?? 0) + 1);
+  push();
 }
 // ---- rewind / fork (focused lane)
 handle('rewindFiles', async (laneId: string, entryId: number, dryRun: boolean) => {

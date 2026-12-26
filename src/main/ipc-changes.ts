@@ -8,7 +8,7 @@ import { countLines, gitAt, hasHead } from './ipc-files';
 import { handle, on } from './ipc';
 import { join, resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 
 // ---- the Changes tab's files outside the session's folder: what Claude did to each, read from its transcript
@@ -124,12 +124,18 @@ async function changeStatsOf(cwd: string, paths: string[]): Promise<Record<strin
         m.status = st[0] === 'A' ? 'new' : st[0] === 'D' ? 'deleted' : st[0] === 'R' ? 'renamed' : undefined;
       }
     }
-    const want = paths.slice(0, 200).filter((p) => !map[key(p)]);
+    const want = paths.filter((p) => !map[key(p)]).slice(0, 200);
     if (want.length) {
       const fresh = (await git(['ls-files', '--others', '--exclude-standard', '--', ...want])) + (head ? '' : await git(['ls-files', '--cached', '--', ...want]));
       for (const f of new Set(fresh.split(/\r?\n/).filter(Boolean))) {
         const c = await countLines(join(cwd, f));
         map[key(f)] = { add: c.lines, del: 0, status: 'new', binary: c.binary || undefined };
+      }
+      const left = head ? want.filter((p) => !map[key(p)]) : [];
+      if (left.length) {
+        const tracked = new Set((await git(['ls-files', '--cached', '--', ...left])).split(/\r?\n/).filter(Boolean).map(key));
+        // Not tracked and still there: git ignores it, so nothing measured it.
+        for (const p of left) if (tracked.has(key(p)) || !existsSync(join(cwd, p))) map[key(p)] = { add: 0, del: 0, status: 'same' };
       }
     }
   } catch {

@@ -10,6 +10,7 @@ import { insideRoot } from './files';
 import { githubEnv } from './github';
 import { handle } from './ipc';
 import { gitAt } from './ipc-files';
+import { dropChangeStats } from './ipc-session';
 import { gitErr } from './worktrees';
 
 /** Chat renderers (ADR 0027): the commits a reply names, the ones that exist in its session's repo (5B). */
@@ -157,6 +158,7 @@ handle('laneGitAction', async (laneId: string, op: GitOp): Promise<{ ok: boolean
     return { ok: false, note: gitErr(e) || `git ${op} failed` };
   } finally {
     acting.delete(k);
+    dropChangeStats(l);
     await refreshGit(l).catch(() => {});
   }
 });

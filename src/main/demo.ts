@@ -527,7 +527,9 @@ export function seedDemo() {
     qsr.name = `${String.fromCodePoint(0x1f7e9)} Contoso | Lunch drill-in`;
     kb.name = `${String.fromCodePoint(0x1f7ea)} Fabrikam | Layout pass`;
   }
-  // Details views (ADR 0044): a session with a plan, agents, servers and a diff; details-quiet, one with none of them.
+  // Details views (ADR 0044): a session with a plan, agents, servers and a diff; details-done, that plan finished and
+  // nothing running; details-quiet, a session with none of them.
+  const finished = process.env.QUILL_VIEW === 'details-done';
   const details = !process.env.QUILL_VIEW?.startsWith('details-') ? undefined : process.env.QUILL_VIEW === 'details-quiet'
     ? mk('C:\\Dev\\acme-notes', 'Release notes wording', 'n4t6e2', (s) => {
         push(s, { kind: 'user', at: at(6), text: 'Is "ships with" or "comes with" better in the release notes?', uuid: 'dq1' });
@@ -540,7 +542,7 @@ export function seedDemo() {
         push(s, { kind: 'user', at: at(14), text: 'Move checkout to the new cart, one step at a time. Keep a task list.', uuid: 'da1' });
         push(s, { kind: 'assistant', at: at(13), text: 'The cart hook and the summary are on the new shape. Two agents are checking what still reads the old one while I move the shipping form.' });
         push(s, { kind: 'tools', at: at(1), calls: [call('Edit', 'ShippingForm.tsx', 'Update', 'src/checkout/ShippingForm.tsx')] });
-        const step = (id: number, subject: string, status: 'completed' | 'in_progress' | 'pending', activeForm?: string) => ({ id: String(id), subject, status, activeForm });
+        const step = (id: number, subject: string, status: 'completed' | 'in_progress' | 'pending', activeForm?: string) => ({ id: String(id), subject, status: finished ? ('completed' as const) : status, activeForm });
         s.state.taskList = [
           step(1, 'Read the current checkout', 'completed'),
           step(2, 'Add the new cart hook', 'completed'),
@@ -551,15 +553,15 @@ export function seedDemo() {
           step(7, 'Remove the old cart', 'pending'),
         ];
         const agent = (id: string, name: string, description: string, lastTool: string, secs: number, more: Partial<SubAgent> = {}): SubAgent => ({ id, name, description, prompt: description, startedAt: Date.now() - secs * 1000, status: 'running', tokens: 9_400, toolUses: 4, lastTool, log: [], dropped: 0, rev: 1, ...more });
-        s.state.agents = [
+        s.state.agents = finished ? [] : [
           agent('demo-atlas-1', 'Explore', 'Find what still reads the old cart', 'Searching for "legacyCart"', 96, { background: true }),
           agent('demo-atlas-2', 'general-purpose', 'Check the order API accepts the new shape', 'Reading orders.ts', 41),
           agent('demo-atlas-3', 'Plan', 'Order the migration steps', '', 700, { status: 'done', endedAt: Date.now() - 600_000 }),
         ];
         s.state.touched = ATLAS_DIFF.map(([path]) => join(s.cwd, ...path.split('/')));
         Object.assign(s.state, { sessionId: 'demo-atlas', model: 'claude-opus-5-5', ctxTokens: 460_000, totalTokens: 48_000, limits: rs.state.limits });
-      }, 134);
-  if (details && process.env.QUILL_VIEW !== 'details-quiet') {
+      }, finished ? undefined : 134);
+  if (details && !finished && process.env.QUILL_VIEW !== 'details-quiet') {
     const server = { laneId: details.id, folder: details.meta.cwd, startedAt: Date.now() - 22 * 60_000 };
     seedServer({ ...server, id: 'demo-atlas-web', name: 'web', command: 'npx vite --port 5173 --strictPort', port: 5173, status: 'running' }, ['VITE ready in 412 ms']);
     seedServer({ ...server, id: 'demo-atlas-api', name: 'api', command: 'node api.js', port: 8010, status: 'exited', code: 1 }, ['Listening on 8010', "Error: Cannot find module './orders'", '    at api.js:3:16']);

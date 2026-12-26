@@ -349,6 +349,8 @@ export type State = {
   /** The current (or last) turn ended in an error: a 'turn' row always follows it, so the last entry can't tell. */
   turnError?: boolean;
   turnTokens: number;
+  /** Of turnTokens, how many totalTokens already has (each result of a busy stretch adds its own). */
+  turnCounted?: number;
   /** A thinking block is streaming since (ms), or the last one took thoughtMs: the spinner's 'thinking' / 'thought for Ns'. */
   thinkingAt?: number;
   thoughtMs?: number;

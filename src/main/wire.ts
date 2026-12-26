@@ -206,7 +206,7 @@ export type LaneSummary = {
   later: LaterItem[];
   /** Dev servers (5170-5199, 8000-8099) whose process tree runs back to this lane's Claude, then the ones the app runs
    *  for it (dev_server; `server` is its id, for Stop). */
-  ports: { port: number; name: string; server?: string }[];
+  ports: { port: number; name: string; server?: string; /** The app's, not listening yet. */ starting?: boolean }[];
   /** A command runs in its Terminal tab: the tab's lamp. */
   termBusy?: boolean;
   /** Servers the app ran for this session that exited (crashed), until restarted or dismissed. */
@@ -227,6 +227,8 @@ export type LaneSummary = {
   following?: 'live' | 'idle';
   /** The newest live workflow run's progress for the rail ("Verify 1/3"): its current phase, that phase's done / total, failures in the run. */
   workflow?: { phase: string; done: number; total: number; failed: number; /** The phase's place (1-based) and how many phases the run has, for the rail's phase bar. */ index: number; phases: number };
+  /** Goes up when a changeStats answer for its folder is out of date (dropChangeStats). */
+  changeRev?: number;
   /** The rail's preview card (any session, focused or not), bounded so the push stays cheap: see peekOf(). */
   peek: LanePeek;
   /**
@@ -310,6 +312,6 @@ export type FileDiff = { kind: 'diff' | 'new' | 'deleted' | 'none' | 'nogit'; te
 export type RevertRequest = { at: number; expect: string[]; put: string[]; hash: string; root?: string; note: string; undoOf?: string };
 export type RevertResult = { ok: true; hash: string } | { ok: false; reason: 'changed' | 'gone' | 'binary' | 'large' | 'encoding' | 'mismatch' | 'moved' | 'demo' | 'follow' };
 /** +/- lines per changed file, keyed by its path relative to the session folder (lowercase, forward slashes). */
-export type ChangeStat = { add: number; del: number; status?: 'new' | 'deleted' | 'renamed'; binary?: boolean };
+export type ChangeStat = { add: number; del: number; /** 'same': as last committed. No entry at all: not measured. */ status?: 'new' | 'deleted' | 'renamed' | 'same'; binary?: boolean };
 export type { FileView, SaveResult } from './files';
 export type { ModelUse, StatsRange, UsageStats } from './stats';
