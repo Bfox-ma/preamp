@@ -30,5 +30,5 @@ Changed, in `custom.css`:
 
 - 0022 and 0026 still describe upstream's markup and behaviour. The look they describe is not this fork's.
 - An unfocused pane is no longer dimmed: its text has to stay readable. A light ring shows which one has the keyboard.
-- In a short pane the prompt card always shows whole: the transcript gives way first, a long draft scrolls in its field, and the agents
+- In a short pane the prompt card always shows whole: the transcript gives way first (to the pinned prompt's height), a long draft scrolls in its field, and the agents
   become one row of pills. Below 320px the tip goes, below 270px the pinned prompt.

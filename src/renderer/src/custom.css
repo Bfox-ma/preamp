@@ -752,10 +752,13 @@
 :root[data-theme="night"] .cdiff.dimmed .cdl > * { opacity: 1; }
 
 /* Upstream's pnx is the whole pane: beside an open file the chat is narrower and .pc-strip's cells overlap. size: for cqh below. */
-:root[data-theme="night"] .fpcol-chat { container: pnx / size; overflow: hidden auto; }
-/* The dock never shrinks, so what grows in it is capped against the pane; the transcript takes the rest, down to nothing. */
-:root[data-theme="night"] .dock, :root[data-theme="night"] .dock > * { flex: none; }
-:root[data-theme="night"] .transcript-wrap:not(:has(> :is(.st-pin-hover, .st-turn-pop, .tx-find))) { overflow: clip; }
+:root[data-theme="night"] .fpcol-chat { container: pnx / size; }
+/* 52px: .st-pin and its margins. The caps below keep .pc-strip and Send in the part of the dock that shows. */
+:root[data-theme="night"] .transcript-wrap { min-height: 52px; }
+:root[data-theme="night"] .dock { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+/* .sc-sheet opens upwards, out of the dock. */
+:root[data-theme="night"] .dock:has(.sc-sheet) { overflow: visible; }
+:root[data-theme="night"] .dock > * { flex: none; }
 :root[data-theme="night"] .composer textarea { max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
 :root[data-theme="night"] .composer.qc-grown textarea { min-height: min(9em, max(48px, calc(100cqh - 300px))); max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
 :root[data-theme="night"] .composer.qc-folded textarea { max-height: 1.5em; }
@@ -856,6 +859,12 @@
 :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit { height: 32px; margin-left: 6px; padding: 0 14px; border-radius: var(--r16, 16px); background: rgb(255 255 255 / 0.05); }
 :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit.on { background: var(--action); box-shadow: none; color: var(--accent-ink); }
 :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit.on:hover { background: var(--action-hi); }
+/* The keys alone are wider than the card here: Send stood outside it. */
+@container pnx (max-width: 300px) {
+  :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-k { min-width: 24px; padding: 0 5px; }
+  :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-g { display: none; }
+  :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit { margin-left: 2px; padding: 0 9px; }
+}
 
 :root[data-theme="night"] .hm { scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: transparent transparent; gap: 22px; }
 :root[data-theme="night"] .hm:hover { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }

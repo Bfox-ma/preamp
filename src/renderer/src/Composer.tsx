@@ -177,6 +177,8 @@ const TOKEN_ANY = /\[(?:Image #\d+|(?:Pasted text|\.\.\.Truncated text) #\d+(?: 
 /** The CLI collapses a paste over 800 characters or more than 2 line breaks. */
 /** An @-mention in the draft ('@src/a.ts', '@"C:/a b/c.png"'), marked like the other tokens. */
 const MENTION_RE = /(^|\s)@(?:"[^"\n]+"|[^\s@"]+)/;
+/** A ref: runs when the element mounts or becomes the selected one. Module-level, or every render would scroll. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 const BIG_PASTE = (t: string) => t.length > 800 || (t.match(/\n/g)?.length ?? 0) > 2;
 /** A draft longer than this is cut to its first and last TRUNCATE_KEEP / 2 characters around a token. */
 const TRUNCATE_AT = 10_000;
@@ -1824,7 +1826,7 @@ export const Composer = React.memo(function Composer({
       >
         {!FIXED_LOOK && <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />}
         {!!queue?.length && <div className="pc-queues">{queue.map((q, i) => (
-          <div key={i} className="pc-queue" title="Up in an empty prompt takes every queued message back">
+          <div key={i} ref={i === queue.length - 1 ? intoView : undefined} className="pc-queue" title="Up in an empty prompt takes every queued message back">
             <Ico n="return" />
             <span className="pc-queue-tag">Queued · after turn</span>
             <span className="pc-queue-text">{q}</span>
@@ -2055,6 +2057,7 @@ export const Composer = React.memo(function Composer({
                     return (
                       <button
                         key={p}
+                        ref={n === pop.at ? intoView : undefined}
                         role="option"
                         aria-selected={n === pop.at}
                         tabIndex={-1}
@@ -2076,6 +2079,7 @@ export const Composer = React.memo(function Composer({
                   return (
                     <button
                       key={p}
+                      ref={n === pop.at ? intoView : undefined}
                       role="option"
                       aria-selected={n === pop.at}
                       tabIndex={-1}

@@ -60,7 +60,7 @@ tool rows use `--cli`, which is `--code-font`.
 - The mark on a permission box is `--ask-mark`, an SVG used as a mask.
 - The prompt card's ring is `::after` on `.composer`, reaching down over `.pc-strip` by `--strip-h`; with Later open, `.lt-tier` draws the top part.
 - `.fpcol-chat` is the `pnx` container for what is in it: the narrow-pane rules follow the chat's own width, not the pane's. It is a size container, so what
-  grows in the dock (draft, queue, Later, `@` list, agents) is capped in `cqh`; the dock itself never shrinks and the transcript gives way. Something new that grows
+  grows in the dock (draft, queue, Later, `@` list, agents) is capped in `cqh`; the transcript gives way down to 52px, then the dock scrolls. Something new that grows
   there needs a cap too, or a short pane has to scroll to reach the prompt.
 
 ## Rules
