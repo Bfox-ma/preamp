@@ -115,6 +115,8 @@ export type LaterItem = { id: string; text: string; at: number };
 export type LaneSummary = {
   id: string;
   name: string;
+  /** The emoji that opens name, when you or your hook set that name (ADR 0041). name still has it. */
+  swatch?: string;
   root: string;
   /** The project you put it in (userprojects.ts); undefined = Unsorted. */
   projectId?: string;

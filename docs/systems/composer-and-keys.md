@@ -139,6 +139,10 @@ reset to the tag `before-prompt-card`.
   `ChipSelect`, only with more than one account), AGENTS (click moves into the agents list, as Down), then on the
   right 5H (this account's 5-hour window: ladder, %, time left) and CTX (10-segment `Ladder` + %; click opens the Context display above it, `openContext()`; typing `/context` still prints the CLI's grid) and attach (a file picker; files go through `addFiles`) and snip (Ctrl+Shift+X, `SNIP_ASK_EVENT`). With an account cell the 5-hour
   window lives there (ladder, %, time left) and there is no 5H cell of its own.
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)): card and strip are one 20px-corner surface with one ring, lavender while the prompt has the keyboard, and Send
+  is lavender once there is text. ADR 0039: the labels are sentence case, a ladder where Studio draws one is a smooth bar (with one account, and for
+  context, only the percent shows), and the 5-hour and context percents turn yellow,
+  then rose, by `meterTone`; in a narrow pane that percent is the only sign left.
   All of them keep the keyboard in the prompt (`tabIndex -1`, mousedown prevented): every one has a key.
 - **Later** (prompt design L1, `LaterTier` in `Later.tsx`): prompts saved in this session without sending.
   Alt+L or the panel's LATER key saves what is typed and clears the box; Alt+L on an empty
@@ -153,7 +157,7 @@ reset to the tag `before-prompt-card`.
   user's status line is not drawn under the prompt (2026-11-24): its model, folder and limits are in the strip, the
   pane header and the title bar; a followed session's terminal footer still shows it.
 - Narrow panes (container `pnx`): under 760px the kbd hints, the strip's labels and the status line go; under
-  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row.
+  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row (not on this fork, ADR 0040).
 
 ## Status line and footer, terminal parity (build 2, 2026-11-14)
 - The user's status line: main runs `statusLine.command` from
@@ -197,6 +201,9 @@ reset to the tag `before-prompt-card`.
 - The transcript draws no scrollbar until the pointer is over it (then a thin one).
 
 ## The tuning dial on the prompt box
+**Not mounted on this fork** (`FIXED_LOOK` in `Composer.tsx`, [ADR 0039](../decisions/0039-calm-chrome.md)): the working line's
+time and token count are what is left of it. Upstream's behaviour:
+
 While Claude works (design M1, 2026-11-25), `TuningDial` turns the prompt card's top rule into
 an FM dial (ticks every 1%, taller at 5% and 10%, 88-108 printed above) with a lit LED pointer and a fading
 tail, stepping at 12 frames a second. It reads the turn through a `Pulse` ref the pane fills each render (so

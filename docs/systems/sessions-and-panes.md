@@ -13,8 +13,24 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   cd / git -C targets, Git Bash's `/c/...` form included (`pathsIn`). The root is saved with the session and used
   after a restart until newer paths name another (`savedRoot`): a compacted conversation reloads without the tool
   calls that found it. A blank session at `C:\Dev` can be retargeted to a project (`retargetLane`).
-- Names: Claude Code's stored title, else an auto name refined from the first prompt
-  (`refineName()`); F2 or double-click renames (`renameLane`).
+- Names (`laneName()`, order in `pickName()`, ADR 0041): your rename (F2, a double-click or the session menu:
+  `renameLane`, `Lane.name`), else the conversation's custom title (`customTitle()`: `/rename`, or a hook's
+  `hookSpecificOutput.sessionTitle`), else the auto name (`Lane.autoName`: a Haiku title after a turn, `refineName()`,
+  or one the app gave), else a stored title (`storedTitle()`: Antigravity's own), else the first prompt's first 40
+  characters, else "New session". `refineName()` asks Haiku only when there is no
+  rename, custom or inherited title, auto name or stored title, and reads the transcript's title before asking and again
+  before using the answer (`askName()`).
+- Claude Code writes a custom title as a `custom-title` transcript line, which the SDK does not stream: `Session.load()`
+  reads the last one, then `TitleTail` reads on from there while the session is open (every second in a turn, every 5 s
+  idle; `followLine()` for a followed one). `ai-title` lines are ignored.
+- A title belongs to one transcript: on a new conversation id `Session.bindId()` moves it to `State.inheritedTitle` and
+  reads the new transcript's own. So Continue here and a rewind keep the name, and Continue on... passes it to the new
+  session (`addLane()`); it is saved, and shown until the conversation has a title of its own. Every engine's `reset()`
+  (/clear, typed or from a menu) drops it, and `load()` drops it once the other conversation is bound: a failed resume
+  keeps it.
+- Swatch: when a rename or custom title opens with exactly one emoji, `LaneSummary.swatch` has it (`splitSwatch()`).
+  It leads the rail row and the strip's short name, there with two letters, or one of a wide script (`src/core/rowname.ts`). `LaneSummary.name` keeps the emoji,
+  so the pane header, window title, hover card and search show it too. It never changes the tab colour.
 - Each Claude process gets `QUILL_LANE=<id>` plus the account's env, so hooks and scripts can tell
   which session they run in.
 - Lazy start: showing, focusing, restoring or loading a session never starts its Claude process. It starts
@@ -74,6 +90,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   keyboard has the brighter inner line), a coral ring on one that needs you without it. The inactive pane stays live; only its prompt card and hint row dim, its placeholder
   reads `click or Ctrl+N to type here`, and a waiting box there is dimmed and capped in height with `❯ click or
   Ctrl+N to answer here` under it (a click focuses the pane and the box takes keys).
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a light 1px ring, and a waiting box keeps the capped height and the hint.
 - Small panes (container `pnx` under 760px): the step goes from the header, the status line keeps
   its first line and the prompt card sheds hints (composer-and-keys, Prompt card); under 680px the Ctrl key goes, under 600px the clock, under 560px the state word.
 - Ctrl+1-9 and Ctrl+Tab follow the rail's displayed order (`railOrder()`: grouped by project, see below); Ctrl+J walks every blocker in that order (in
@@ -158,7 +175,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 - Strip (`StripItem`, design W5, 2026-12-08; numbers and labels 2026-12-22): `Wait N` in coral on top while something needs
   you (a click goes to the next, as Ctrl+J), then each project
   group under its short name and a rule in its colour (`sw-head`; your name and colour for it when set), and per session
-  its Ctrl number (`·` past 9, underlined when pinned), the first four letters of its name (`stripLabel`) and the app's
+  its Ctrl number (`·` past 9, underlined when pinned), the first four letters of its name (`stripLabel()`; its swatch and one or two letters when it has one) and the app's
   Fine wave five cells long as the second half of the row (`StripWave`, `railKind()` picks the drawing, `railFrames()` in `src/core/wave.ts`
   draws it, 120 ms a frame; design round 4, 2026-12-09): working rolls; background (agents or shells after the turn) a
   lower roll, dimmed; compacting every bar up, pressed in from both ends nearly flat and back; needs you a knock (every
@@ -334,7 +351,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   same way (`focusSession()`).
 
 ## Key symbols
-- `src/main/index.ts`: `Lane`, `addLane()`, `closeLane()`, `focusLane()`, `statusOf()`, `summary()`, `laneName()`, `alert()`, `updateTitle()`, `save()`, `restore()`, `refreshGit()`, `byId`, `setRoot()`, `peekOf()`, `askOf()`
+- `src/main/index.ts`: `Lane`, `addLane()`, `closeLane()`, `focusLane()`, `statusOf()`, `summary()`, `laneName()`, `customTitle()`, `alert()`, `updateTitle()`, `save()`, `restore()`, `refreshGit()`, `byId`, `setRoot()`, `peekOf()`, `askOf()`
 - `src/main/wire.ts`: `LaneSummary`, `LaneStatus`
 - `src/main/agenttools.ts`: `refineName()`
 - `src/main/ports.ts`: `writePids()`, `scanPorts()`
@@ -364,7 +381,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   top / bottom; the 2x2 grid with focus on a working session, so the waiting one shows its dimmed box).
 - `bash scripts/shots.sh <dir> main split blank inspector narrow narrow-files session-menu session-menu-colors session-colors session-custom`
   (the last four open the right-click menu, the menu then Change tab color, the colour flyout and the custom picker on the Harbor demo session). The snapshot
-  window is 1600x1000 (full rail); `narrow` and `narrow-files` (renderer-only views) force strip
+  window is 1600x1000 cut down to the display, or exactly the size `QUILL_SNAP_SIZE` gives, which may exceed the display (full rail); `narrow` and `narrow-files` (renderer-only views) force strip
   mode and lay out at 1280x800 scaled by 1.25, the second with the file overlay open.
 - Rail redesign: `bash scripts/shots.sh <dir> main narrow narrow-hover rail-peek rail-peek-needs`. `narrow-hover`
   opens the first strip item's preview card (the Reach session, needs you), `rail-peek` the second rail row's

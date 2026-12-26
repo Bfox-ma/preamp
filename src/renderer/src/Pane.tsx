@@ -2247,7 +2247,7 @@ export const Pane = React.memo(function Pane({
                     {s.pending && !(INITIAL_VIEW === 'model' && picker) && !(DIALOG_VIEWS[INITIAL_VIEW] && dialog) && (
                       <PendingCard key={`${id}:${s.pending.id}`} laneId={id} p={shotPlan(s.pending)} waiting={s.waiting} active={active} root={s.root} home={s.home} prePlan={s.prePlanMode} agent={engineLabel(s.engine ?? 'claude')} engine={s.engine} canBypass={s.canBypass} respond={(d) => window.quill.respond(id, s.pending!.id, d)} />
                     )}
-                    {/* Pane design D: a split pane without the keyboard shows its box dimmed and says how to answer. */}
+                    {/* Pane design D: a box in a split pane without the keyboard takes no keys until the pane is focused. */}
                     {s.pending && split && !active && (
                       <div className="pnx-wait-hint">{'❯'} click{ctrlN ? ` or Ctrl+${ctrlN}` : ''} to answer here</div>
                     )}
