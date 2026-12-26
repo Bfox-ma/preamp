@@ -376,7 +376,7 @@
   .vr-note, .vr-method, .sg-k, .sg-s, .ctx-k, .ctx-arg, .cx-k, .cx-sub, .cx-ann > span, .cx-r, .cx-scale > span, .cx-step, .cx-step .cx-t, .cx-yax, .lc-tag, .lc-sess, .lc-lbl, .lc-k, .lc-t, .lc-ann > span, .gh-tag,
   .gh-val .mono, .gh-who small, .term-n, .rl-fly-head, .rl-fly-need, .wl-eyebrow, .wl-lbl, .wl-sub, .wl-hint, .tour-step, .feat-gname, .feat-where, .acct-rd-sub, .acct-ann span, .acct-sh-dim, .acct-id .who, .acct-kind,
   .acct-meter, .acct-n, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .us-ann span, .us-gh span, .cs-sw > span, .cs-keys > button, .wd-rh span, .wd-sub, .wd-src, .th-ch, .set-page .th-glow-note, .th-grp, .th-card-note,
-  .th-tune-sw code, .th-tune-note, .th-disp-top b, .ghl-wait, .ghl-ok, .ghl-err, .lane-head.pnx-head .head-title .sub, .ho-key, .cn-label, .cn-acct, .cn-btn, .cn-link, .cn-mi-m, .cn-seg > button, .cn-seg.compact > button,
+  .th-tune-sw code, .th-tune-note, .th-disp-top b, .ghl-wait, .ghl-ok, .ghl-err, .pnx-where, .ho-key, .cn-label, .cn-acct, .cn-btn, .cn-link, .cn-mi-m, .cn-seg > button, .cn-seg.compact > button,
   .cn-motion-meta, .cn-node, .cn-state, .cn-pill, .cn-to, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-strip-chip, .cn-round, .cn-take, .cn-menu-h, .cn-dt-points .cn-point code, .cn-chair-m, .cn-dt-guide code,
   .view-back, .view-back > kbd, .team-role, .team-note-n, .pal-group, .pal-keys, .rl-sort, .rl-pill, .rl-pill b, .rl-eng, .sw-wait, .sd-k, .sd-sub, .sd-ann > span, .sd-r, .pc-strip .pc-cell, .mbar-title,
   .wd-count, .rl-key-n, .sc-picker .sc-title, .sc-picker .sc-num, .sc-picker .sc-model > .dim, .sc-picker .sc-effort, .sc-picker .sc-key, .st-pin-you, .st-pin-kind, .st-pin-arg, .st-pin-time, .st-pin-n, .st-pin-index, .st-pin-hh,
@@ -920,6 +920,92 @@
 /* A border: the header's padding differs between one pane and several. */
 :root[data-theme="night"] .pane > .lane-head.pnx-head { border-right: var(--corner, 0px) solid transparent; }
 :root[data-theme="night"] .body:is(.thin, .r-auto) > .center:not(.panes) { padding-top: calc(var(--cap-h) - var(--gap-top)); }
+
+/* Window tabs (ADR 0043). The header is one line; what does not fit in .pnx-info wraps out of sight, so its order is its priority. */
+:root[data-theme="night"] .pane .lane-head.pnx-head { height: 40px; min-height: 0; padding: 0 6px; gap: 2px; }
+/* Empty header that is never a tab or a button. */
+:root[data-theme="night"] .pnx-pad { flex: 1 0 28px; align-self: stretch; }
+:root[data-theme="night"] .pnx-info { flex: 1000 0 110px; min-width: 0; height: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 10px; margin-right: 8px; overflow: clip; font: 400 12px/20px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .pnx-info > .pnx-now { display: contents; }
+:root[data-theme="night"] .pnx-info :is(.pnx-word, .pnx-time) { line-height: 20px; }
+:root[data-theme="night"] .pnx-info .pnx-step { flex: 1 1 120px; max-width: max-content; padding-block: 0; line-height: 20px; }
+:root[data-theme="night"] .pnx-where { flex: 0 1 auto; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .pnx-where > .dirty-dot { display: inline-block; width: 5px; height: 5px; margin-left: 6px; vertical-align: middle; }
+:root[data-theme="night"] .pnx-head .pnx-act { flex: none; width: 28px; height: 28px; border-radius: var(--r7, 7px); }
+:root[data-theme="night"] .pnx-head .tabs { height: 28px; }
+:root[data-theme="night"] .pnx-head .tabs button > svg { display: none; }
+
+/* A width, not a flex-basis: a size container has no content size, so the strip around it would shrink to the minimum. */
+:root[data-theme="night"] .wt { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 60px; }
+:root[data-theme="night"] .wt-list { flex: 0 1 auto; display: flex; gap: 2px; min-width: 32px; overflow: auto hidden; scrollbar-width: none; animation: wt-more linear both; animation-timeline: scroll(self inline); }
+/* Tabs past the edge: a scroll timeline is inactive, and the fade gone, while they all fit. */
+@keyframes wt-more {
+  from { mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
+  to { mask-image: linear-gradient(90deg, transparent, #000 20px); }
+}
+:root[data-theme="night"] .wt-tab { flex: 0 8 auto; width: 240px; display: flex; align-items: center; min-width: 32px; height: 28px; border-radius: var(--r8, 8px); container: wt / inline-size; color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .wt-tab.on { flex-shrink: 1; background: rgb(255 255 255 / 0.05); }
+:root[data-theme="night"] .wt-tab:hover { background: var(--st-hover); }
+:root[data-theme="night"] .pane.active .wt-tab.on { background: rgb(255 255 255 / 0.1); color: var(--ink-0); }
+:root[data-theme="night"] .wt-tab.renaming { flex-shrink: 0; width: 200px; padding: 0 10px; }
+:root[data-theme="night"] .wt-tab > .head-rename { margin: 0; font: 500 13px/20px var(--ui-font); }
+:root[data-theme="night"] .wt-name { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 9px; border-radius: inherit; font: 500 13px/20px var(--ui-font); color: inherit; }
+:root[data-theme="night"] .wt-name:active { transform: none; }
+:root[data-theme="night"] .wt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .wt-name > .rl-swatch { margin: 0; }
+:root[data-theme="night"] .wt-name > .sw-wave { flex: none; }
+:root[data-theme="night"] .wt-name:has(> :is(.wt-ask, .sw-wave)) > .rl-swatch:has(> svg) { display: none; }
+:root[data-theme="night"] .wt-ask { flex: none; width: 14px; height: 14px; color: var(--need); }
+:root[data-theme="night"] .wt-code { display: none; font: 500 12px/1 var(--ui-font); }
+:root[data-theme="night"] .wt-x { flex: none; display: none; place-items: center; width: 18px; height: 18px; margin-right: 5px; border-radius: var(--r5, 5px); color: var(--ink-4); }
+:root[data-theme="night"] :is(.wt-tab.on, .wt-tab:hover) > .wt-x { display: grid; }
+:root[data-theme="night"] .wt-x:hover { background: rgb(255 255 255 / 0.12); color: var(--ink-0); }
+:root[data-theme="night"] .wt-add { flex: none; width: 26px; height: 26px; border-radius: var(--r7, 7px); color: var(--ink-4); }
+:root[data-theme="night"] .wt-name:focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
+:root[data-theme="night"] .wt-menu { max-height: min(420px, 60vh); overflow-y: auto; }
+:root[data-theme="night"] .wt-menu > .rk-it { width: 100%; }
+:root[data-theme="night"] .wt-menu .rl-swatch { width: 14px; margin: 0; }
+:root[data-theme="night"] .wt-away { flex: none; margin-left: auto; padding-left: 14px; font: 400 12px/1 var(--ui-font); color: var(--ink-4); }
+@container wt (max-width: 88px) {
+  :root[data-theme="night"] .wt-name { justify-content: center; padding: 0; }
+  :root[data-theme="night"] :is(.wt-text, .wt-ask, .wt-name > .sw-wave, .wt-name > .rl-swatch:has(+ .wt-code), .wt-tab > .wt-x.wt-x) { display: none; }
+  :root[data-theme="night"] .wt-code { display: block; }
+  :root[data-theme="night"] :is(.wt-is-working, .wt-is-compacting, .wt-is-background) > .wt-name { box-shadow: inset 0 0 0 1.5px rgb(var(--work-rgb) / 0.6); }
+  :root[data-theme="night"] .wt-is-waiting > .wt-name { box-shadow: inset 0 0 0 1.5px var(--need); }
+  :root[data-theme="night"] .wt-is-limit > .wt-name { box-shadow: inset 0 0 0 1.5px rgb(var(--warn-rgb) / 0.4); }
+  :root[data-theme="night"] .wt-is-error > .wt-name { box-shadow: inset 0 0 0 1.5px var(--err); }
+}
+@container wt (max-width: 124px) {
+  :root[data-theme="night"] .wt-tab.on:not(:hover) > .wt-x { display: none; }
+}
+/* Several tabs need the room sooner than one. */
+@container (max-width: 900px) {
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .tabs button > svg { display: block; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .tabs .pnx-tw { display: none; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .tabs button { display: flex; align-items: center; gap: 5px; padding: 0 var(--view-pad, 8px); }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .pnx-info { flex: 1000 1 0; }
+}
+@container (max-width: 700px) {
+  :root[data-theme="night"] .pnx-head .tabs button > svg { display: block; }
+  :root[data-theme="night"] .pnx-head .tabs .pnx-tw { display: none; }
+  :root[data-theme="night"] .pnx-head .tabs button { display: flex; align-items: center; gap: 5px; padding: 0 var(--view-pad, 8px); }
+}
+@container (max-width: 560px) {
+  :root[data-theme="night"] .pnx-info { display: none; }
+}
+@container (max-width: 340px) {
+  :root[data-theme="night"] .pnx-head .tabs { --view-pad: 6px; }
+  :root[data-theme="night"] .pnx-sep { display: none; }
+}
+@container (max-width: 300px) {
+  :root[data-theme="night"] .pnx-head .tabs { --view-pad: 4px; }
+  :root[data-theme="night"] .pnx-head .pnx-act { display: none; }
+}
+
+:root[data-theme="night"] .pnx-drop.off { opacity: 0.35; }
+:root[data-theme="night"] .drop-zone.pnx-swap { left: 0; right: 0; top: auto; bottom: 8px; width: auto; height: calc(28% - 8px); }
+:root[data-theme="night"] .drop-zone.pnx-swap.off { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-theme="night"] .pnx-drop:has(+ .pnx-swap) { align-items: start; padding-top: 72px; }
 
 /* The rail lies on the canvas, not on a card. */
 :root[data-theme="night"] .body > .rail { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; margin-top: calc(-1 * var(--gap-top)); }

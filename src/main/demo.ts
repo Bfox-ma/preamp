@@ -505,6 +505,12 @@ export function seedDemo() {
   ];
   kb.meta.branch = 'feature/knowledge-base';
   mk(DEV, 'New session', 'b5n8v3', () => {});
+  // Tab views: titles as a user's hook writes them, the swatch first (ADR 0041).
+  if (process.env.QUILL_VIEW?.startsWith('tabs')) {
+    reach.name = `${String.fromCodePoint(0x1f7e5)} Northwind | Phase 2 copy`;
+    qsr.name = `${String.fromCodePoint(0x1f7e9)} Contoso | Lunch drill-in`;
+    kb.name = `${String.fromCodePoint(0x1f7ea)} Fabrikam | Layout pass`;
+  }
   // Walkthrough: Claude's show_code steps over the stand-in Reach files, on step 2 of 3.
   const demoView = process.env.QUILL_VIEW;
   // Prompt views (slash, slash-pinned, slash-hint, drop, paste, composer, composer-folded): the Reach prompt free

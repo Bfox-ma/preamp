@@ -187,11 +187,11 @@ const STOPS: Stop[] = [
     ),
   },
   {
-    sel: '[role="tablist"]',
+    sel: '.pnx-head .tabs',
     title: 'Chat, Changes, Terminal',
     body: (
       <>
-        Each session has three tabs. Chat reads like the agent's own terminal; Changes is every file it touched, as diffs you can edit or send back; Terminal is a shell in its folder.{' '}
+        Each session has three views. Chat reads like the agent's own terminal; Changes is every file it touched, as diffs you can edit or send back; Terminal is a shell in its folder.{' '}
         <Kbd>Alt 1</Kbd> <Kbd>Alt 2</Kbd> <Kbd>Alt 3</Kbd>.
       </>
     ),
@@ -371,6 +371,8 @@ const GROUPS: { name: string; items: Feature[] }[] = [
       ['Jump to a session', 'Ctrl 1-9'],
       ['Next session that needs you', 'Ctrl J'],
       ['Split two side by side', 'Ctrl \\'],
+      ['Several sessions as tabs in one window', undefined, '+ in its header, or drag'],
+      ['Previous / next tab in a window', 'Ctrl PageUp / PageDown'],
       ['Rename', 'F2'],
       ['Reopen the last closed session', 'Ctrl Shift T'],
       ['Resume a saved conversation', '/resume'],

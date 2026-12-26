@@ -54,13 +54,13 @@ function Since({ from, mode }: { from?: number; mode: 'elapsed' | 'ago' | 'agoSh
 }
 
 /** What a screen reader hears for each state (matches what the card shows). */
-const STATE_WORD: Record<LaneSummary['status'], string> = { waiting: 'needs you', working: 'working', done: 'finished', error: 'stopped with an error', idle: 'new' };
+export const STATE_WORD: Record<LaneSummary['status'], string> = { waiting: 'needs you', working: 'working', done: 'finished', error: 'stopped with an error', idle: 'new' };
 
 // ---------------------------------------------------------------- session list
 
 /** F2 from anywhere renames the focused session: the key handler asks the card by id. */
 export const RENAME_EVENT = 'quill:rename';
-/** The session being dragged from the list, so the drop zones can tell a visible session (swap) from a new one. */
+/** The session being dragged from the list, since dragover cannot read the drag's data. */
 export let draggedId = '';
 
 type CardProps = {
@@ -216,19 +216,19 @@ export function railKind(l: Pick<LaneSummary, 'status' | 'unread' | 'compacting'
   if (l.status === 'done') return l.unread ? 'done' : 'seen';
   return 'idle';
 }
-/** The states drawn at a row's end; finished, seen and idle leave the place to the time. */
-const markKind = (l: LaneSummary): RailKind | undefined => {
+/** The states drawn at a row's end and on a tab; finished, seen and idle leave the place to the time. */
+export const markKind = (l: LaneSummary): RailKind | undefined => {
   const k = railKind(l, bgLive(l));
   return k === 'done' || k === 'seen' || k === 'idle' ? undefined : k;
 };
-/** What leads a session's row: its title's emoji, else its tab colour, else a plain mark. */
-const Swatch = ({ l }: { l: LaneSummary }) => (
+/** What leads a session's row and its tab: its title's emoji, else its tab colour, else a plain mark. */
+export const Swatch = ({ l }: { l: LaneSummary }) => (
   <span className="rl-swatch" aria-hidden="true">
     {l.swatch ?? (l.color ? <i /> : <Ico n="chat" />)}
   </span>
 );
 const STRIP_CELLS = 5;
-export function StripWave({ kind, cells = STRIP_CELLS }: { kind: RailKind; cells?: 5 | 7 }) {
+export function StripWave({ kind, cells = STRIP_CELLS }: { kind: RailKind; cells?: 3 | 5 | 7 }) {
   const set = railSet(kind, cells);
   const delay = useMemo(() => (set.n > 1 ? `-${Date.now() % (set.n * 120)}ms` : undefined), [set]);
   return (
@@ -552,8 +552,8 @@ function RailMenu({ at, details, view, allFolded, onFoldAll, onClose, strip }: {
   );
 }
 
-/** A session dragged from the rail or the strip onto the panes: split, replace or swap. */
-const sessionDrag = (id: string) => ({
+/** A session dragged from the rail, the strip or a window's tabs. */
+export const sessionDrag = (id: string) => ({
   onDragStart: (e: React.DragEvent) => {
     e.dataTransfer.setData('text/x-quill-session', id);
     e.dataTransfer.effectAllowed = 'move';
