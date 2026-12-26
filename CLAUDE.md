@@ -15,7 +15,8 @@ chat that behaves like the Claude Code CLI. Processes, data flow, file map and g
   UI text, titles, toasts or shortcuts.
 - **One look** (ADR 0038 on this fork, over 0031): calm charcoal cards, colour means state only (ADR 0002). Tokens are at the top
   of `src/renderer/src/custom.css`; do not edit `styles.css` or `studio.css` for looks.
-- **No emojis** anywhere. Claude Code's own glyphs above are fine.
+- **No emojis** anywhere, except in a session title the user or their hook set, shown as written (ADR 0041); the app never
+  generates one. Claude Code's own glyphs above are fine.
 - **No new settings or toggles** unless asked.
 
 ## Commands
@@ -69,7 +70,7 @@ ADRs in `docs/decisions/`; ask before reversing one. The full index, one line ea
 | `docs/systems/sessions-and-panes.md` | session list, split, persistence, ports, trust, notifications |
 | `docs/systems/worktrees.md` | worktree sessions: New session in a worktree, Use worktree on the start screen, Merge / Discard, the sweep |
 | `docs/systems/dev-servers.md` | the dev_server tool: ports, starting, Stop, logs, ports.ps1 |
-| `docs/systems/projects.md` | your projects (any folders), the rail's Flat / Projects view, the start screen, the briefing, the agents' project tools, @session / ask_session |
+| `docs/systems/projects.md` | your projects (any folders), the sidebar's Recents and Projects (ADR 0046), the start screen, the briefing, the agents' project tools, @session / ask_session |
 | `docs/systems/orchestration.md` | /race, consult_agent, /ask and the other tools that let a session bring in another agent (ADR 0032) |
 | `docs/systems/council.md` | the Council (Go > Council): Claude, Codex and Antigravity debating one question read-only, the verdict |
 | `docs/systems/accounts-and-limits.md` | accounts, OAuth tokens, limit bars, auto-continue |
