@@ -251,6 +251,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/common.ts` | small helpers the UI parts share: number / time formats (`k`, `elapsed()`, `ago()`, `resetsPhrase()`), paths (`splitTouched()`, `tilde()`, `noProject()`), `modelLabel()`, the per-machine `store`, the screenshot view `INITIAL_VIEW`, window event names | this page |
 | `src/renderer/src/Composer.tsx` | the prompt card (input, queued rows, tool row) and its keys | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/Commands.tsx` | `/` menu, local commands, model picker | [commands](systems/commands.md) |
+| `src/renderer/src/commandGroups.ts` | the `/` sheet's groups: order and headings, no DOM (`byGroup()`, `groupHeads()`) | [commands](systems/commands.md) |
 | `src/renderer/src/Dialogs.tsx` | the CLI's command dialogs (Settings, help, permissions, mcp, tasks, resume, memory, effort, export, copy, add-dir), `/context` grid, `ShortcutsGrid` | [commands](systems/commands.md) |
 | `src/renderer/src/Prompts.tsx` | permission / plan / question / trust boxes, CLI diffs | [permissions](systems/permissions.md) |
 | `src/renderer/src/StatsChart.tsx` | /stats extras: the Models tab's Tokens per Day chart (`tokenChart()`, `TokensPerDay`) and ctrl+s's picture (`copyLines()`, `linesToPng()`) | [commands](systems/commands.md) |
@@ -360,7 +361,7 @@ brackets where it differs.
 |---|---|
 | menus | Files · Servers · Team · Commands · Settings, then Session · Edit · View · Go · Window · Help, behind the More key in the sidebar's foot (`MenuBar`) |
 | limits | each AI's 5-hour and weekly use at the sidebar's foot (`SidebarUsage`); a click has every account |
-| rail | code name of the sidebar, the left column: Recents, Projects, limits, Layout and More (`Rail`) |
+| rail | code name of the sidebar, the left column: Recents, Projects, limits, Layout, Skills and More (`Rail`) |
 | strip | the sidebar collapsed to 56px: an emoji or a letter per session, its state at the corner (`RailStrip`) |
 | preview card | the card that opens when hovering a sidebar row, answerable in place (`PreviewCard`) |
 | project folder | a project in the sidebar with its closed conversations in it (`Projects`) |
@@ -383,7 +384,7 @@ brackets where it differs.
 | prompt | the input inside the prompt card (placeholder 'Message <session name>') |
 | instrument strip | the recessed strip docked under the prompt card: MODE, MODEL, ACCT, AGENTS, CTX cells and attach (`.pc-strip`) |
 | composer | the prompt card grown taller for a long draft (5+ lines or Alt+E) |
-| slash palette | the sheet that opens when you type '/' (`SlashMenu`) |
+| slash palette | the sheet that opens when you type '/', or taller, to browse, from the Skills key (`SlashMenu`) |
 | hint row | the line under the strip: the status line on the left, key hints (or 'esc to interrupt', passing hints, notices) on the right (`.pc-hints`) |
 | status line | the user's own Claude Code status line, dim, at the left of the hint row (only when `statusLine.command` is set) |
 | mode line | gone with ADR 0022 (its parts are on the instrument strip); a followed session still shows it |

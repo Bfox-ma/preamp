@@ -59,3 +59,4 @@ with the folder; a Superseded ADR comes off the list).
 - [0047](0047-focus-mode-and-quiet-windows.md) only the focused window has a prompt area; focus mode makes that window two thirds and the others summary cards (amends 0005 and 0043)
 - [0048](0048-context-meters-per-ai.md) a window's header has a context meter for each AI among its tabs, with a popover for limits and Compact; the prompt strip's context cell is hidden; Continue on another agent opens in the same window (amends 0043, 0047 and 0022)
 - [0049](0049-compact-writes-a-handoff-note-first.md) a Compact key asks for a handoff note first and compacts only when that turn ends well, also while the session works; it is the bare /compact where a turn's end is a task's end; nothing is set on Codex (amends 0048 and 0001)
+- [0050](0050-skills-key-opens-the-slash-sheet.md) the `/` sheet groups by source and a Skills key opens it to browse; still no Skills screen (amends 0033 and 0046)

@@ -37,7 +37,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   on the first action that needs it (a prompt, the `/` menu's `loadCommands()`, `/mcp`'s `refreshMcp(true)`,
   `/context`, a rewind), through `Session.startSoon()`, which runs `startQuery()` after the current IPC
   reply and wire push have gone out (`query()` spawns `claude.exe` synchronously, 300-400 ms on Windows).
-  Until it reports, the `/` menu shows the last list any session got (`lastCommands`) and `/mcp` the last
+  Until it reports, the `/` menu shows the last list any session got, less what only its folder has (`lastCommands`) and `/mcp` the last
   known status. A model, effort or mode change with no process is just kept for the start. An Esc before
   the deferred start ends the turn without starting anything (`interrupt()`).
 - `statusOf()` gives working / waiting / done / error / idle; `summary()` builds the
@@ -166,7 +166,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   text, then the state, then closes it. The strip opens first.
 - Keyboard: each list is one Tab stop (`useNav()`), arrows, Home and End walk what is drawn, Left / Right fold a project, Right on an open row goes into its card. When the row you are on goes (Delete, a reopen), the keyboard goes to the one in its place,
   or to the reopened session's.
-- Limits and their card: [accounts-and-limits](accounts-and-limits.md). Foot: Layout (one to four windows, `setWindows()` in `App`) and More, with a rose dot when a dev server crashed (the running count is beside Servers in it).
+- Limits and their card: [accounts-and-limits](accounts-and-limits.md). Foot: Layout (one to four windows, `setWindows()` in `App`), Skills (the focused session's `/` sheet to browse: [commands](commands.md)) and More, with a rose dot when a dev server crashed (the running count is beside Servers in it).
 - Files (Ctrl+Shift+E, More > Files): the tree between the lists and the limits, closed by default (`quill.railFiles`), its share by the divider (`RAIL_FILES_KEY`); over the windows beside the strip (`FilesOverlay`).
 - Strip: below `STRIP_BELOW` (1440px) or with two windows or more; a pick (Ctrl+Shift+L, the panel key; `railPick`, `RAIL_KEY`) wins until the window's state comes round to it. Only a real change of the automatic state clears it: not
   the first render, nor the panes filling in at startup. Per session its emoji, else a letter (`monogram()`), tinted with its tab colour if it has one; its state at the corner. It starts at its first session; one that needs you and is scrolled out has a yellow edge in its own room at that end
@@ -387,7 +387,7 @@ There is no title row ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)); 
 - Details starts below the buttons. With Details thin or compact, `--corner` (set by `areaStyle()` in `App` on the top right area only) keeps that
   pane's header clear of them by `--cap-over`; the other center screens start lower.
 - `MenuBar` (`src/renderer/src/MenuBar.tsx`) is always mounted in `App`, as it owns the palette, About and the Alt tap. Its list of titles shows
-  over the sidebar's More key (`.rl-menu`, `OPEN_MENUS`), or at the window's bottom left while the sidebar is hidden. Its first four, Files, Servers, Team and Commands, act by themselves
+  over the sidebar's More key (`.rl-menu`, `OPEN_MENUS`), or at the window's bottom left while the sidebar is hidden. Its first five, Files, Servers, Team, Skills and Commands, act by themselves
   (`MenuDef.run`) and Settings comes next; a rule, then the menus. An Alt tap starts on Session, below them.
 - Menus and items (each calls the same function as its shortcut; `MenuApp` is built in `App`, and the pane's
   part comes from `PaneApi`: `command()` runs `/resume`, `/rewind`, `/help` through `runLocalCommand()`, `find()`
