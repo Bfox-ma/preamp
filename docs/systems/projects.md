@@ -110,7 +110,7 @@ clearing it.
 the account and model new sessions there start on, and a never-do list; the briefing tells every session the check,
 the servers and the never list (`setupBrief`). The project menu
 edits the check (`patchSetup()`: every other key stays, a broken file is left alone); edit the rest by hand. Each
-run of `run_check`, of verify before done and of the check you start yourself (Details' Check row and its CHK lamp; `laneCheckInfo` / `runLaneCheck`,
+run of `run_check`, of verify before done and of the check you start yourself (Details' Check row, and Needs you when it failed; `laneCheckInfo` / `runLaneCheck`,
 `projectCheckRun()` in `agenttools.ts`, one at a time per project) is kept per machine in health.json; when the last run failed, the briefing says so with the end of
 its output, or that it is flaky when it flipped twice in its last six runs (`knownFailures`).
 

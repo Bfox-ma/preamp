@@ -35,10 +35,10 @@ logs and stop act only on the session's own servers and never ask (`askPermissio
 - `LaneSummary.ports` lists the app's running servers first (`portsOf()`, with `server` = its id), then the ones found
   under the session's Claude process (`scanPorts()`); `LaneSummary.crashed` lists app servers that exited. A server
   that exits stays listed (status exited, `endedAt`) until it is restarted or dismissed.
-- Details, Work: an app server's row (name, `:port`, Open beside it) opens in place on a click (`srvOpen`): its last
+- Details, the Now block's Servers: three rows, then "Show N more"; `:port` opens the browser, and an app server's name opens the row in place (`srvOpen`): its last
   output (`ServerLog`, re-read every 1.5 s, trouble lines in the error text colour) and `ServerKeys` (Open, Restart,
-  Stop, Full log; Restart, Dismiss, Full log once it exited). A crashed server has its own row (`exited N`). Other
-  servers keep the old row: Open :port, Copy.
+  Stop, Full log; Restart, Dismiss, Full log once it exited). A crashed one (an exit code other than 0) is red
+  (`exit N`) and also a row of Needs you; one that just ended is a row of Work. A server the app did not start has no log: `:port` and, on hover, Copy.
 - The Servers screen (`ServersView`, App's center view 'servers'): the rail foot's SERVERS key (`ServersKey`: lamp green
   while servers run, red when one crashed, the running count) or Go > Servers toggles it (`useServersSwitch()`).
   Drawn in the display style (design S1, 2026-12-16): a readout on top (running, crashed with the first crash named,
@@ -58,7 +58,7 @@ logs and stop act only on the session's own servers and never ask (`askPermissio
 
 ## Opening a server
 
-A server opens in your browser: its row in Details and the collapsed rail's SRV tile, Open in `ServerKeys` and on a Server
+A server opens in your browser: its `:port` in Details, Open in `ServerKeys` and on a Server
 card in the chat. The app does not show the page itself: the Preview tab and the agents' two page tools (ADR 0035) were
 removed on 2026-12-23 ([ADR 0037](../decisions/0037-no-embedded-preview.md)). To put a page in the prompt, use Snip
 (Ctrl+Shift+X, [composer-and-keys](composer-and-keys.md)).

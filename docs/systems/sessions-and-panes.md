@@ -114,10 +114,10 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   its first line and the prompt card sheds hints (composer-and-keys, Prompt card); under 680px the Ctrl key goes, under 600px the clock, under 560px the state word.
 - Ctrl+1-9 and Ctrl+Tab follow the rail's displayed order (`railOrder()`: grouped by project, see below); Ctrl+J walks every blocker in that order (in
   the other pane while split; `blockerOf()` in `App`): a permission, plan or question box, an error, and a finished
-  worktree session with commits its main branch lacks (ready to merge); a toast names what it is and 'N of M'; Ctrl+Shift+N new session (Ctrl+T opens Details on Claude's task list).
+  worktree session with commits its main branch lacks (ready to merge); a toast names what it is and 'N of M'; Ctrl+Shift+N new session (Ctrl+T opens Details on the plan's steps).
 - Layout (ADR 0020, 0042): `Rail` is 268px (`--rail-w`); below `STRIP_BELOW` (1440px) window width or while split,
   `RailStrip` replaces it (84px) and the file
-  tree opens in `FilesOverlay`, which closes when the strip goes (wider window, unsplit). `Details` is 240px, on by default (`DETAILS_KEY`), Ctrl+I hides it.
+  tree opens in `FilesOverlay`, which closes when the strip goes (wider window, unsplit). `Details` is 240px; Ctrl+I collapses it to a 48px strip.
 - Manual rail toggle: the button at the left of the rail's head, or Ctrl+Shift+L, expands or collapses the rail (`toggleRail()` in `App`). The pick (`railPick`,
   `RAIL_KEY` in localStorage) wins over the automatic strip until the user toggles back or the window
   state comes round to it (wider window / unsplit after an expand, narrower / split after a
@@ -225,13 +225,11 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   area (`.l-peek`, `.r-peek`), and it slides back 100 ms after the pointer leaves it, not while a menu is open
   (`peekSide` in `App`, a class set on the body directly so a peek never re-renders the app). What slides out is always the expanded form (the full session rail, the full Details), even when that rail is
   set to collapsed.
-- Details can be an 84px rail instead of the 240px column (`DetailsRail` in `Rails.tsx`, design S1a 2026-12-09: a
-  recessed display with context, 5-hour and tokens, digits and dot meters; an amber WAKES line for a scheduled job; code
-  + value rows under Session / Work / Project heads, quiet ones dimmed; hover cards).
-  It follows the Details rack: the same units in the same order, without the hidden ones, and no display when that is
-  off (Scripts, Limits, Notes, Files, Outline and Quick actions have nothing to show at this width). GIT (what is ahead and behind, else how many files
-  are not committed) opens Details at the Git unit. Ctrl+I, Ctrl+Shift+I or the button in the Details head switches, remembered per machine (`DETAILS_THIN_KEY`). The thin rail is its mini form; only Compact (its right-click menu) hides it, until the pointer or the keyboard reaches it. CHG opens the Changes tab, SRV the lowest port in your browser, CHK (only with a check
-  command: PASS, FAIL, RUN or --) runs the check; the hover cards say so (2026-12-22). Tiles: context ring, branch and changed files, model letter and effort glyph, permission mode, ports, then live work (workflow ring, agents, background tasks, todos), then plan limit, connectors, conversations, stash, warnings. A tile with nothing to say is dim; each has a hover card with the full facts; a click opens the full column (at that fold, for Connectors and Conversations). In dev builds devtools moved to F12 only.
+- Details can be a 48px strip instead of the column (`DetailsRail` in `Rails.tsx`, ADR 0044): the Now block's sections as an icon and a figure
+  each, absent when there is nothing to show. Top to bottom: the toggle; what needs you (a question with its count, else hidden characters, else a failed
+  check); plan `4/7`; agents; `+128` over `−34`; servers (red when one crashed); context as a ring. A hover card says it in words, and a click opens the
+  column at that section (`detailsNext`, `data-now`). Ctrl+I, Ctrl+Shift+I or the toggle switches, remembered per machine (`DETAILS_THIN_KEY`). Only Compact
+  (its right-click menu) hides it, until the pointer or the keyboard reaches it. No window width collapses it by itself. In dev builds devtools moved to F12 only.
 - The rail's foot (ADR 0013 amendment 2026-11-15): a `Files · <project>` row (with the count of files this
   session changed) shows or hides the file tree under the session list, as Ctrl+Shift+E does; closed by
   default (`quill.railFiles`). Open, the tree keeps its share at the foot (2/5 by default,
@@ -249,13 +247,12 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 
 ## Suggestions (design S1, 2026-12-09)
 
-One card at the top of the open Details (`Suggest.tsx`), like Siri Suggestions: the thing that matters most right
+One card near the top of the open Details, under Needs you (`Suggest.tsx`), like Siri Suggestions: the thing that matters most right
 now, with one action. Since 2026-12-21 it is only for anomalies: what needs you (asks, inbox questions, finished
 sessions, uncommitted work, a job about to wake) is the rail's, Ctrl+J's and Details' job, not repeated here.
 With several, dots page through them; x hides one until it changes. Most urgent first:
 
 - this account's 5 hours past 85% while another account has room: a live countdown to the reset, the dots, Switch;
-- a server this session runs stopped: the port and exit code, Servers;
 - the project pushes as the wrong GitHub account: Use the other one here;
 - the card this session pinned itself (the `pin_card` tool: a countdown, a progress, a note; one per session, kept
   two hours by default, told to be used rarely).
@@ -275,12 +272,12 @@ field, a dialog, a menu, a waiting box; the listener in `App`). `QUILL_VIEW=serv
 Both rails (the session rail on the left, Details on the right) follow the same rules, so a control is where you
 expect it on either side. New rail controls follow them too.
 
-1. Three forms, the same words everywhere: **Open** (full width), **Collapsed** (84px), **Compact** (no width; slides
+1. Three forms, the same words everywhere: **Open** (full width), **Collapsed** (84px on the left, 48px on the right), **Compact** (no width; slides
    out over the work area from its window edge for the pointer, for keyboard focus inside it and for the tour). Menus say "Collapse the rail" / "Open the
    rail", "Collapse Details" / "Open Details", "Compact: hide until hovered".
-2. One key per rail toggles Open and Collapsed: Ctrl+Shift+L (sessions), Ctrl+Shift+I (Details).
+2. One key per rail toggles Open and Collapsed: Ctrl+Shift+L (sessions), Ctrl+I (Details; Ctrl+Shift+I does the same).
 3. The collapse / open button has the panel icon of its side (`panel-left-*`, `panel-right-*`): the session rail's is first in its head
-   (ADR 0042), Details' is at the left end of its foot, as Windows' own buttons lie over its head.
+   (ADR 0042), Details' (`DetailsToggle`) is at its upper right, under Windows' own buttons, at the same spot open and collapsed (ADR 0044).
 4. Sections fold the same way: a click on the section's side label folds it to one line (lamp and name). Fold all /
    Show all is in each rail's right-click menu.
 5. Right-click anywhere on a rail that has no menu of its own (a session or a project have theirs) opens the rail's
@@ -291,7 +288,7 @@ expect it on either side. New rail controls follow them too.
    toggles as small squares that light. The session menu (`SessionMenu.tsx`) shares the look and gains Close tab
    (Ctrl W); the project menu (`ProjectMenu.tsx`) keeps the name and note on Enter or when the menu closes, and a colour
    applies on click.
-7. A rail never hides a question that needs you ("Waiting on you" in Details cannot be turned off).
+7. A rail never hides a question that needs you ("Needs you" in Details cannot be turned off).
 
 ## Persistence and processes
 
@@ -311,7 +308,7 @@ session or the window, and on the timer for sessions on screen or active in the 
 minute).
 
 Main never blocks on the disk for a click: the IPC handlers behind Details, the start screen, /resume and the
-editor use async fs. `listSessions` / `countSessions` share a per-folder-and-scope cache (10 s, dropped when a turn
+editor use async fs. `listSessions` answers from a per-folder-and-scope cache (10 s, dropped when a turn
 ends or a conversation is renamed or archived; `conversations()`); `recentProjects` answers from a 30 s cache and
 refreshes in the background; `sessionInfo`'s memory files are cached 10 s per folder; `changeStats` answers are
 shared for 1.5 s and dropped on any edit, save, revert or turn end. Closing a session ends its process 50 ms later,
@@ -376,7 +373,9 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/renderer/src/Pane.tsx`: `Pane`, `PaneLamp`, `PaneNow`, `useSteady()`, `clock()`, `TabLamp`
 - `src/renderer/src/DetailsUnits.tsx`: `useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`
 - `src/main/ipc-git.ts`: laneGitInfo, laneGitAction, laneScripts
-- `src/renderer/src/Details.tsx`: `Details`, `UnitHead`, `DfRow`, `DfTasks`, `askWords()`, `DetailsWorkflow`
+- `src/renderer/src/Details.tsx`: `Details`, `UnitHead`, `DfRow`, `DetailsWorkflow`
+- `src/renderer/src/DetailsNow.tsx`: `NowBlock`, `useNow()`, `DetailsToggle`, `detailsNext`, `revealInDetails()`, `askWords()`
+- `src/core/now.ts`: `nowSummary()`, `planLine()`, `diffLine()`
 - `src/renderer/src/Start.tsx`: `Start`
 - `src/renderer/src/SessionList.tsx`: `LaneCard`, `Rail`, `RailSessions`, `RailStrip`, `FilesOverlay`, `useSessionMenu()`, `StatusGlyph`, `StripWave`, `railKind()`, `StripItem`
 - `src/renderer/src/SessionMenu.tsx`: `SessionMenu`, `TAB_COLORS`, `CustomPicker`
@@ -405,6 +404,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   (LP, working), `rail-peek-needs` the first rail row's (the needs-you card in the expanded rail).
 - Menus: `bash scripts/shots.sh <dir> menu menu-session menu-edit menu-go menu-alt` (View, Session, Edit and Go
   open; the list in Alt mode with access keys underlined).
+- Details: `bash scripts/shots.sh <dir> details-busy details-open details-thin details-quiet inspector tabs-grid-thin`.
 - Persistence: check `lanes.json` only in a real run the user starts; never overwrite his.
 
 ## Window edges and menus
@@ -447,44 +447,42 @@ Toasts float over the bottom-right corner (`toast-float`); the empty live region
 `Details` (the 240px column, Ctrl+I; it follows the focused pane) is the home for what terminal Claude Code makes
 you run a command to see or change, laid out as one command list in the terminal's mono type (design "F"):
 
-- Header: name, branch (`*` when dirty), folder (title: Claude version), and three keys: **Rack** (opens
-  `DetailsMenu`), Copy resume (`CopyResume` with `icon`) and Rename (`RENAME_EVENT`, as F2). Startup warnings sit under it.
-- The display (`StudioDisplay`; described in [accounts-and-limits](accounts-and-limits.md)) in place of separate meters
-  and count chips. CONTEXT opens the Context display, CHANGED the Changes tab, the 5H and WK meters open Usage; Compact
-  and Clear are keys along its foot. SRV lights while a dev server runs; CHK is the project's check (green passed, red
-  failed, the working colour while it runs, dim when there is none or it never ran). Full, Slim (no meters) or Off
-  (Compact and Clear become rows of Session).
-- The rack (2026-12-22; `src/core/viewprefs.ts`, `useDetailsRack()`): twelve units (`DETAILS_UNITS`), each of which can be hidden, folded (a click
+- Header: name with its swatch, then branch (`*` when dirty; its tooltip has the folder and the Claude version) and three keys: Copy resume (`CopyResume` with
+  `icon`), Rename (`RENAME_EVENT`, as F2) and the menu (`DetailsMenu`). Startup warnings sit under it.
+- The Now block (`NowBlock` in `DetailsNow.tsx`, ADR 0044), from `nowSummary()`. A section with nothing to show is absent:
+  - Needs you: a raised card with the ask in plain words (`askWords()`; Enter or a click focuses its box in the pane), files with hidden characters
+    (a click opens them), a crashed server (a click opens its log below) and a failed check (Run).
+  - Plan: `Step 4 of 7`, the current step, a bar with a segment per step; the steps open from the figure (open by themselves up to five). Only the
+    session's task list counts. All done, an x dismisses it until the list changes. Ctrl+T opens the steps.
+  - Agents: the running ones, three then "Show N more": name, what it is doing, time (`runFrom`, without the gaps between runs). A click opens the agent; Stop shows on hover.
+  - Changes: lines added and removed (`changeStats`, only read in `useNow()`; its answer is keyed in lower case) and the file count; the files open from it, most
+    changed first, eight then the rest, then the files outside the project. A click opens the diff via `openChangeIn()`.
+  - Servers: [dev-servers](dev-servers.md).
+  - Usage: context (a click opens the Context display), 5 hours and week (a click opens Usage) with the even-pace mark, then Compact and Clear. Full, Slim
+    (context only) or Off (Compact and Clear become rows of Session).
+  - What is open is kept per session for the window's life, over a collapse too.
+- The units under it, the rack (2026-12-22; `src/core/viewprefs.ts`, `useDetailsRack()`): twelve units (`DETAILS_UNITS`), each of which can be hidden, folded (a click
   on its bar) and moved, per machine (`quill.detailsOrder`, `quill.detailsHidden`, `quill.detailsFolds`, `quill.detailsDisplay`;
-  an unknown name in them, like the old `context`, is ignored). `DetailsMenu` (the Rack key, or a right-click anywhere in
-  Details) has the presets (Studio, the default; Builder; Orchestrator; Minimal), the display's size, the units with
-  up / down keys, and Reset. What waits on you is not a unit: it is always first and cannot be hidden. A unit with
-  nothing to show hides itself. By default Files, Outline, Session and Project are folded and Quick actions is off. A rack
-  stored on a preset from before 2026-12-23 moves to that preset as it is now; any other keeps its choices and gets the
+  an unknown name in them, like the old `context`, is ignored). `DetailsMenu` (the menu key, or a right-click anywhere in
+  Details) has the presets (Studio, the default; Builder; Orchestrator; Minimal), Usage's size, the units with
+  up / down keys, and Reset. The Now block is not a unit: it is always first and cannot be hidden. Tasks is one only in stored racks (`IN_NOW`): the menu leaves it out. A unit with
+  nothing to show hides itself. By default only Git is open and Quick actions is off. A rack
+  stored on a preset from before 2026-12-23, or as Studio was before the Now block, moves to that preset as it is now; any other keeps its choices and gets the
   newer units beside the ones they usually follow (`detailsRack()`).
-- A unit is a 26px bar across the column (`UnitHead`, a button): its lamp (state only), its name, a rule, a readout (`↑2`,
-  `3`, `5h 42%`) and a chevron; under it the unit's content, full width. Folded, only the bar stays. The sideways names in
-  a 24px gutter went on 2026-12-23.
-- Claude's task list (`DfTasks`, the Tasks unit) while it has tasks: a lamp per task (in progress teal and bright with its activeForm, next unlit, done green and struck). Ctrl+T
-  opens the full column on it, showing and unfolding the unit if it was not; the chat keeps only `Next:` on the working line. Once every task is done an x
-  dismisses it for that session until Claude adds or changes a task.
+- A unit is a quiet heading (`UnitHead`, a button that folds it) over its content. Folded, it also shows a lamp for a state and a readout (`↑2`, `1 running`).
 - No filter box (removed 2026-11-24 at the user's request; its plumbing and Ctrl+Shift+K went 2026-12-21). Row buttons take Up / Down and Tab, Enter runs one, Left / Right step
-  effort; the footer says `↑↓ move · Enter run` while something in Details has the focus.
+  effort.
 - Design DA (2026-11-24, an instrument stack): each unit's rows sit in one well (`.df-well`); Session and Project rows
   read as printed label and value, without icons; Work rows (files) are mono.
 - Rows (`DfRow`), by unit, each showing its current value or command hint:
-  - Waiting on you: the ask in plain words (`askWords()`, coral; Enter or click focuses its box in the pane) and
-    files with hidden characters (Open).
   - Session: Verify
     (verify before done, on / off: [orchestration](orchestration.md)), Thinking (Alt+T's toggle), Fast mode (sends /fast when idle) and what will wake the session, with Cancel, come first; then Model (opens an inline list from `State.models`), Effort (Enter steps up and wraps, the chevrons or
     Left / Right step over the model's levels), Mode (inline list, `Shift Tab` hint).
-  - Work: servers (Open :port in your browser, Copy), running agents and shells (click opens the view, Stop beside it), changed
-    files (+/-, click opens the diff via `openChangeIn()`; eight, then 'Show all'), files outside the folder as one row (`N files outside the project`, All changes, opens the Changes tab on them),
-    Review changes (another agent reads what is not committed; a worktree with commits has Review the branch
-    instead), and a workflow run's
-    tree (`DetailsWorkflow`) while `detailsRuns()` lists one.
+  - Work (what the Now block leaves out): running shells (click opens the view, Stop beside it), a server that ended without crashing (its output, Restart,
+    Dismiss), Review changes (another agent reads what is not committed; a worktree with commits has Review the branch
+    instead), and a workflow run's tree (`DetailsWorkflow`) while `detailsRuns()` lists one.
   - Git (while the session's folder is a repo; `useGitInfo()`, `laneGitInfo`, read again on a branch, dirty, turn or edit
-    change and when the window comes back): the branch with its sync (`↑2 ↓1`, in sync, local), Fetch, and Pull when
+    change and when the window comes back): its sync (`2 to push · 1 to pull`, In sync, Local branch; the branch itself is in the header), Fetch, and Pull when
     there is something to pull (fast-forward only); the working tree (`3 modified · 1 untracked` or Clean, a click opens
     Changes) with Commit (asks the session to), Stash (tracked files) and Pop; New worktree, or this worktree's Merge /
     Discard / Review / Open PR; the last commits (a click copies the hash). `laneGitAction` refuses Pull, Stash and Pop
@@ -493,9 +491,9 @@ you run a command to see or change, laid out as one command list in the terminal
     [projects](projects.md); in Work when Scripts is hidden), then what package.json, the Makefile and pyproject.toml's poe
     tasks can run, eight then 'Show all'. A click types it in the session's Terminal tab (`RUN_IN_TERM_EVENT`,
     `runInTerminal()`), in a new terminal when the open one is busy. A name a shell would read as more than a name is left out.
-  - Limits (`LimitsUnit`): every signed-in account with its mark, a dot on the one this session runs on, the 5-hour window on ten
+  - Limits (`LimitsUnit`): every other signed-in account (this session's too unless Usage is on Full) with its mark, a dot on the one this session runs on, the 5-hour window on ten
     segments, its percent and when it resets (the week in the tooltip); a click opens Usage. Ask, on another agent's account
-    while there are changes to review, is Review changes by that agent. Hidden with one account and the display on Full.
+    while there are changes to review, is Review changes by that agent. Hidden with one account and Usage on Full.
   - Files (`FilesUnit`): the rail's tree in a scroller with a filter over every project file. A click opens beside the chat;
     Shift+click (or @ on a found file) puts the path in the prompt.
   - Outline (`OutlineUnit`, from two prompts on): your prompts with the files each changed and a red lamp where an error came up;
@@ -507,11 +505,10 @@ you run a command to see or change, laid out as one command list in the terminal
     is held by session id until the conversation begins; Continue on... takes a copy along), then the note on its project ([projects](projects.md)), not for a
     session in Unsorted. Edited in place, saved on leaving it or Ctrl Enter.
   - Quick actions: Review, Check, Worktree and Split as keys, only those that apply now.
-  - Project: Connectors (one row: connected / failed / not signed in, or how many are configured on Codex and Antigravity; a click, or the thin rail's tile, opens the pane's /mcp manage screen via `openMcpIn()`), Edit memory (`sessionInfo`: the instruction files its agent reads; one file
+  - Project: Connectors (one row: connected / failed / not signed in, or how many are configured on Codex and Antigravity; a click opens the pane's /mcp manage screen via `openMcpIn()`), Edit memory (`sessionInfo`: the instruction files its agent reads; one file
     opens, several list), Conversations in this folder (New, the five newest, Show all), Accounts (with more than one and Limits hidden: when each window resets, opens Accounts).
 - A followed session is read-only: Session rows, Compact / Clear, the ask and Stop are disabled or
-  hidden. The thin rail (`DetailsRail`, Ctrl+Shift+I) is unchanged; its Connectors / Conversations
-  rows open the column with that group open (`detailsNext.group`).
+  hidden.
 
 ## Home screen (launcher)
 A new session's empty transcript shows `Start` (`Start.tsx`), which is `Home` (`Home.tsx`) for every blank session: the

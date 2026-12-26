@@ -184,7 +184,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   colours come from the Display: working (`--work`), readouts (`--hf-silver`), LED ladders lit by zone (`Ladder`
   tags each segment `z0`-`z2`; warm / hot still override near a limit), and the big numbers in
   Details drawn as VFD 7-segment digits with their unlit segments showing (`Vfd` in `ui.tsx`). Studio's Details (design R4c) opens with one display window
-  (`StudioDisplay` in `Details.tsx`) in place of the meters and counts: VFD readouts for context, tokens and changed;
+  (on this fork the Now block instead, ADR 0044; the meters are its Usage) in place of the meters and counts: VFD readouts for context, tokens and changed;
   annunciators (stream, think, tool, agents, retry, srv, chk) lit for what is happening now; LED meters for context and the plan's
   5-hour and weekly windows (on this fork, ADR 0039: plain digits, smooth bars with the percent printed and no 0-100 scale, only the
   lit annunciators, no gutters), each with an even-pace mark (a lit cap where an even burn would be by now, from the reset
@@ -194,7 +194,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   labels and 5H / CTX read as VFD digits. The Settings menu offers each section (Accounts..., Appearance..., Chat and words...).
   Submenus (MenuBar `Item.sub`) open on hover or Right / Enter and close on Left. Studio's
   collapsed rails are channel strips: the left one a ruled row per session (Ctrl number, its sigil lit in its state
-  colour, lamp; coral rim when it needs you); the right one is `DetailsRail` (described in [sessions-and-panes](sessions-and-panes.md)). The pinned
+  colour, lamp; coral rim when it needs you); the right one is `DetailsRail` (on this fork a strip of figures, described in [sessions-and-panes](sessions-and-panes.md)). The pinned
   prompt is one 32px line ([chat-transcript](chat-transcript.md)). In the chat (design C3 + C4) a thin track runs down everything
   under your message, each tool row's lamp sitting on it; code blocks are display windows with a header strip (the
   language, Copy) and diffs are windows with dimmed line numbers. Your sent messages (design Y1) are

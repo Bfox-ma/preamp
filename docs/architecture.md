@@ -232,7 +232,8 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Draft.tsx` | the draft tool's row and editable card (`DraftRow`), edits per call for the app session, the pane's session for them (`DraftLane`) | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/Start.tsx` | what a blank session shows: the start screen (`Start`, over `Home`) and the model-successor notice | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Accounts.tsx` | plan limits (`UsageTable`, the rail head) and the accounts dialog (`Settings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
-| `src/renderer/src/Details.tsx` | the Details column (`Details`: header, `StudioDisplay`, the rack of units), `DetailsThin`, and the follow line / auto-continue note the pane also shows (`FollowLine`, `AutoContinue`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/Details.tsx` | the Details column (`Details`: header, the Now block, the rack of units), and the follow line / auto-continue note the pane also shows (`FollowLine`, `AutoContinue`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/DetailsNow.tsx` | Details' Now block (`NowBlock`), its data (`useNow()`, also for the slim strip), the toggle (`DetailsToggle`) and going to a section (`detailsNext`, `revealInDetails()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/DetailsUnits.tsx` | what Details' Git, Scripts, Limits, Notes, Files and Outline units read and draw (`useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/ProjectMenu.tsx` | a project's menu on the rail: name, note, folders, colour, order, delete (`ProjectMenu`) | [projects](systems/projects.md) |
 | `src/renderer/src/Home.tsx` | the start screen of every blank session (`Home`): usage deck (an account a row, a click picks it), Target (project, folder, what to know first), starters, Resume | [projects](systems/projects.md) |
@@ -245,7 +246,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Agents.tsx` | agent rows, agents panel, agent view | [subagents](systems/subagents.md) |
 | `src/renderer/src/Ansi.tsx` | ANSI colour text (the user's status line) in the Arctic Slate scheme | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/RackMenu.tsx` | right-click menus as rack units (design P1): `RackMenu` (portal, gutter lamp and name, keys), `MenuGroup`, `MenuItem`, `MenuPick` (one of a few, side by side); used by the rail, Details and project menus, the session menu shares its styles | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/renderer/src/Rails.tsx` | The Details collapsed rail: hover cards (`Hover`), `DetailsRail` (Details as an 84px rail, design S1a), `DetailsMenu` (the rack: presets, display, units and their order) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/Rails.tsx` | Details collapsed: `DetailsRail` (a 48px strip of figures, ADR 0044) and its hover cards (`Hover`); `DetailsMenu` (presets, Usage's size, units and their order); `useLaneCheck()` | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/SessionRail.tsx` | The session rail's shared parts: project grouping and order (`railGroups()`, `railOrder()`), per-state counts, the interactive hover (`usePeek()`) and the preview card (`PreviewCard`: answer an ask, queue a message, interrupt) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/SessionList.tsx` | the session rail itself: `Rail`, `RailSessions`, session rows (`LaneCard`), the strip (`RailStrip`), the rail's file tree (`RailFiles`), `StatusGlyph`, the Fine wave's dots (`WaveDots`), the session menu hook (`useSessionMenu()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/instant.ts` | optimistic clicks: `focusSession()`, `openConversation()` / `useOpening()`, the last-answer cache (`useCached()`), the shared clock (`useTick()`, `TickPause`) | this page |
@@ -367,9 +368,10 @@ brackets where it differs.
 | hint row | the line under the strip: the status line on the left, key hints (or 'esc to interrupt', passing hints, notices) on the right (`.pc-hints`) |
 | status line | the user's own Claude Code status line, dim, at the left of the hint row (only when `statusLine.command` is set) |
 | mode line | gone with ADR 0022 (its parts are on the instrument strip); a followed session still shows it |
-| Details | the right column (Ctrl+I): header, display, the rack of units (`Details`) |
-| thin Details | Details collapsed to an 84px rail (`DetailsRail`, Ctrl+Shift+I) |
-| unit | one part of the Details rack (Tasks, Work, Coordinating, Session, Notes, Quick actions, Project); each can be hidden, folded and moved |
+| Details | the right column (Ctrl+I): header, the Now block, the rack of units (`Details`) |
+| Now block | the top of Details: what needs you, plan, agents, changes, servers, usage (`NowBlock`) |
+| thin Details | Details collapsed to a 48px strip (`DetailsRail`, Ctrl+I) |
+| unit | one part of the Details rack (Git, Work, Coordinating, Session, Notes, Quick actions, Project); each can be hidden, folded and moved |
 | Changes tab | a pane's second tab: changed files and their diffs, per-hunk Revert |
 | preview column | the file viewer / editor beside the chat, with Following edits |
 | canvas | a design-mockup artifact (rulings A, B, C; HiFi; layout concepts) |

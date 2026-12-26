@@ -49,14 +49,14 @@ This is ADR 0016. Do not end a background agent on its Task result.
   resumes it).
 - An agent's view never reads as the main chat: its header (back, name, status) stays pinned at the top while
   you scroll, and the hint row under the prompt says 'Typing to agent: <description> (not the main chat)'.
-- While a pane shows an agent, Details has a one-line strip under its filter: 'Typing to <task>' and a
+- While a pane shows an agent, Details has a one-line strip under its header: 'Typing to <task>' and a
   Main chat button (`.df-talk`). The pane reports what it shows through `setViewingAgent()` /
   `useViewingAgent()`; `openAgentIn(laneId, '')` goes back to the main chat.
 - A resumed agent (SendMessage woke it after it finished) runs again: its next live message reopens it
   (`reopenAgent()`), so its view shows it working, its tool uses keep counting and its time adds this run
   to the earlier ones (`SubAgent.runFrom`, `priorMs`). Its `SubagentHandback` call is drawn in its view as its
   reply text (the message it handed back), not as a tool row cut off at one line.
-- Details lists running agents under Work (open, Stop) and counts them in its Running tile; session cards show the running count.
+- Details lists running agents in its Now block (Agents: three, then the rest; open, Stop on hover), and its slim strip counts them; session cards show the running count.
 - `openAgentIn()` opens an agent view from anywhere (a window event, `AGENT_EVENT`).
 
 ## Background tasks
