@@ -580,7 +580,7 @@ export function seedDemo() {
   // nothing running; details-quiet, a session with none of them.
   const finished = process.env.QUILL_VIEW === 'details-done';
   /** Focus mode and windows without the keyboard (ADR 0047); App deals these sessions out over the windows. */
-  const windowsView = /^(focus|quiet)/.test(process.env.QUILL_VIEW ?? '');
+  const windowsView = /^(focus|quiet|meters)/.test(process.env.QUILL_VIEW ?? '');
   const details = !windowsView && !process.env.QUILL_VIEW?.startsWith('details-') ? undefined : process.env.QUILL_VIEW === 'details-quiet'
     ? mk('C:\\Dev\\acme-notes', 'Release notes wording', 'n4t6e2', (s) => {
         push(s, { kind: 'user', at: at(6), text: 'Is "ships with" or "comes with" better in the release notes?', uuid: 'dq1' });
@@ -635,6 +635,21 @@ export function seedDemo() {
       push(s, { kind: 'error', at: at(6), text: 'API error: 529 overloaded. The turn stopped before the parked orders were moved.' });
     });
     Object.assign(sync, { errored: true, finishedAt: Date.now() - 6 * 60_000 });
+    // Sessions of the other AIs, as tabs beside Claude's (ADR 0048).
+    if (process.env.QUILL_VIEW?.startsWith('meters')) {
+      const other = (where: string, name: string, engine: 'codex' | 'antigravity', used: number, max: number, ask: string, reply: string) => {
+        const l = mk(where, name, `m-${name}`, (s) => {
+          push(s, { kind: 'user', at: at(16), text: ask, uuid: `m-${name}` });
+          push(s, { kind: 'assistant', at: at(14), text: reply });
+          push(s, { kind: 'turn', at: at(14), text: '1m 52s' });
+          Object.assign(s.state, { sessionId: `demo-${name}`, model: engine === 'codex' ? 'gpt-6.2-sol' : 'Gemini 4 Neon', ctxTokens: used, ctxMax: max });
+        }, undefined, engine);
+        l.finishedAt = Date.now() - 14 * 60_000;
+      };
+      other('C:\\Dev\\acme-atlas', 'Checkout review', 'codex', 318_000, 475_000, 'Review the checkout move so far.', 'One thing to fix: the shipping form still sends the old address field. The rest reads the new cart.');
+      other('C:\\Dev\\acme-sync', 'Import cleanup', 'codex', 100_000, 475_000, 'Drop the unused import paths.', 'Four unused paths are gone and the check passes.');
+      other('C:\\Dev\\acme-reach', 'Layout notes', 'antigravity', 147_000, 1_048_576, 'Compare the two hero layouts.', 'The one-line hero leaves room for the proof points on a phone. The two-line one does not.');
+    }
     harbor.session.state.trace.push({ at: at(0), name: 'Update', summary: 'src/app/reports/story_card.tsx' });
     Object.assign(reach, { pendingId: 1, waitingSince: Date.now() - 130_000 });
     if (process.env.QUILL_VIEW === 'quiet-marks') harbor.session.state.queue = ['Then run the drill-in tests', 'And compare it with the Lunch page'];

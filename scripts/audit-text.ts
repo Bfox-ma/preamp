@@ -260,7 +260,7 @@ async function main() {
   const size = opt('--size');
   const lines = flag('--lines');
   const reportOnly = flag('--report-only');
-  const views = args.length ? args : ['main', 'split', 'grid', 'tabs-grid', 'inspector', 'details-busy', 'details-quiet', 'blank', 'changes', 'plan', 'projects-open', 'usage-card', 'strip', 'strip-peek', 'strip-projects', 'quiet', 'quiet-marks', 'focus-tl', 'focus-tr', 'focus-rest'];
+  const views = args.length ? args : ['main', 'split', 'grid', 'tabs-grid', 'inspector', 'details-busy', 'details-quiet', 'blank', 'changes', 'plan', 'projects-open', 'usage-card', 'strip', 'strip-peek', 'strip-projects', 'quiet', 'quiet-marks', 'focus-tl', 'focus-tr', 'focus-rest', 'meters', 'meters-pop', 'meters-focus'];
   const kinds = new Map<string, Row>();
   for (const view of views) {
     const env = { QUILL_VIEW: view === 'main' ? '' : view, ...(size ? { QUILL_SNAP_SIZE: size } : {}) };
