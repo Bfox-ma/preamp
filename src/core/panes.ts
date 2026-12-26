@@ -241,6 +241,13 @@ export function follow(p: Panes, id: string, was: string, known?: ReadonlySet<st
   return settle(next, known);
 }
 
+/**
+ * Whose window a session that is in none joins, for follow()'s `was`: Continue on another agent (`from`) stays with the
+ * session it continues, though you may have moved to another window before main opened it.
+ */
+export const joins = (p: Panes, id: string, was: string, from?: string): string =>
+  from !== undefined && find(p, id) < 0 && find(p, from) >= 0 ? from : was;
+
 /** Show `id` in another window than `was`: where it already is, else a new one beside a lone window, else a tab in the last other one. */
 export function beside(p: Panes, id: string, was: string): Panes {
   const from = find(p, id);

@@ -108,6 +108,7 @@ export async function continueOn(l: Lane, accountId: string): Promise<Lane | und
     projectId: l.projectId,
     pinned: l.pinned,
     noteFrom: l.session.state.sessionId ?? l.noteFrom,
+    continues: l.id,
     at: lanes.indexOf(l) + 1,
   });
   n.session.carryFrom({ name: laneName(l), agent: agentName(l), work: workSoFar([...new Set(files)], stat) }, l.session.state.entries);

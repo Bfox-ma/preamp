@@ -126,6 +126,8 @@ export type Lane = {
   handoff?: { from: string; options: string[] };
   /** The conversation it continues (Continue on...), for the window to bring your note on that one along. */
   noteFrom?: string;
+  /** The lane it was made from (Continue on...). Not saved: ids are given out again after a restart. */
+  continues?: string;
   meta: Meta;
   name?: string;
   /** Picked tab colour (#rrggbb). */
@@ -586,6 +588,7 @@ export function summary(l: Lane): LaneSummary {
     engine: engineOf(l),
     handoff: l.handoff ? handoffWire(l.handoff) : undefined,
     noteFrom: l.noteFrom,
+    continues: l.continues,
     home: l.meta.root ? projectHome(l.meta.root) : undefined,
     branch: l.meta.branch,
     status,
@@ -605,6 +608,8 @@ export function summary(l: Lane): LaneSummary {
     crons: s.crons?.length ? s.crons.map((c) => ({ ...c, next: nextFire(c.schedule) })).sort((a, b) => (a.next ?? Infinity) - (b.next ?? Infinity)) : undefined,
     limited: s.autoContinueAt !== undefined ? true : undefined,
     ctxPct,
+    ctxTokens: s.ctxTokens,
+    ctxMax: s.ctxMax,
     waitingTool: s.pending?.tool,
     waitingId: s.pending?.id,
     waitingSummary: s.pending?.summary,
@@ -1186,6 +1191,7 @@ export function addLane(
     worker?: boolean;
     /** The conversation it continues (Continue on...): your note on that one comes along. */
     noteFrom?: string;
+    continues?: string;
     /** sessionId could not be read. */
     onLoadError?: () => void;
   } = {},
@@ -1280,6 +1286,7 @@ export function addLane(
     autoName: opts.autoName,
     orchestratorId: opts.orchestratorId,
     noteFrom: opts.noteFrom,
+    continues: opts.continues,
     errored: false,
     touchedAt: new Map(),
     touchedSeen: 0,

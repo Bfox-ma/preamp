@@ -153,6 +153,8 @@ export type LaneSummary = {
   handoff?: { from: string; options: { id: string; label: string; pct?: number; color?: string }[] };
   /** The conversation it continues (Continue on...): your note on that one is copied to this session. */
   noteFrom?: string;
+  /** The open session it was made from (Continue on...): the window puts it beside that one. */
+  continues?: string;
   branch?: string;
   status: LaneStatus;
   /** Short line under the name: "Working 2m 14s", "Allow Bash", "Done 4m ago". */
@@ -178,6 +180,8 @@ export type LaneSummary = {
   /** Stopped at a usage limit, waiting to continue by itself (the rail's walking dot). */
   limited?: boolean;
   ctxPct: number;
+  ctxTokens: number;
+  ctxMax: number;
   waitingTool?: string;
   /** The pending prompt's id and target, so the lane card can show and answer it. */
   waitingId?: number;
