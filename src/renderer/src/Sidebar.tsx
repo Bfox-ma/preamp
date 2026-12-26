@@ -962,11 +962,13 @@ function useHiddenAsks(box: React.RefObject<HTMLDivElement | null>, lanes: LaneS
     const el = box.current;
     if (!el) return [];
     const r = el.getBoundingClientRect();
+    // By the dot at a tile's lower corner, and the list fades out over its last pixels while there is more that way.
+    const top = r.top + (el.scrollTop > 1 ? 12 : 0);
+    const bottom = r.bottom - (el.scrollHeight - el.clientHeight - el.scrollTop > 1 ? 12 : 0);
     return asking.flatMap((id) => {
       const t = el.querySelector<HTMLElement>(`[data-lane="${id}"]`);
-      const b = t?.getBoundingClientRect();
-      const middle = b && (b.top + b.bottom) / 2;
-      return t && middle !== undefined && (end === 'up' ? middle < r.top : middle > r.bottom) ? [t] : [];
+      const dot = t && t.getBoundingClientRect().bottom - 6;
+      return t && dot && (end === 'up' ? dot < top : dot > bottom) ? [t] : [];
     });
   };
   const look = () => {
@@ -982,7 +984,7 @@ function useHiddenAsks(box: React.RefObject<HTMLDivElement | null>, lanes: LaneS
     return () => ro.disconnect();
   }, []);
   // The nearest one first.
-  return { ...at, look, show: (end: 'up' | 'down') => past(end).at(end === 'up' ? -1 : 0)?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }) };
+  return { ...at, look, show: (end: 'up' | 'down') => past(end).at(end === 'up' ? -1 : 0)?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }) };
 }
 
 /** The sidebar as a 56px strip (window under STRIP_BELOW, two windows or more, or your pick). The same order and drags. */
