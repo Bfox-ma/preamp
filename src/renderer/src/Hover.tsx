@@ -1,36 +1,67 @@
 /** The hover card of Details' meters and of its strip (docs/systems/sessions-and-panes.md). The session rail's: SessionRail.tsx. */
 import { createPortal } from 'react-dom';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { INITIAL_VIEW } from './common';
+import { TickPause } from './instant';
 
 /** Which card a screenshot view opens: 'thin-hover' the needs-you key's. */
 const SHOT_HOVER = INITIAL_VIEW === 'thin-hover' ? ['needs'] : [];
 
-/**
- * A card beside its anchor after a short hover (or on keyboard focus); never interactive, so moving
- * off the anchor closes it. Rendered in a portal so no rail clips it.
- */
+let shown: { el: HTMLElement; hide: () => void } | undefined;
+// Registered at import: ahead of the window capture listeners components add (Prompts.tsx answers an ask on Esc).
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key !== 'Escape' || !shown) return;
+    const { el, hide } = shown;
+    hide();
+    // Hovered while the focus is elsewhere: that Esc is the session's.
+    if (!el.contains(document.activeElement)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  },
+  true,
+);
+
+/** Never interactive, so leaving the anchor closes it. A portal, so no rail clips it. */
 export function Hover({ card, side, children, shot }: { card: () => React.ReactNode; side: 'left' | 'right'; children: React.ReactElement<React.HTMLAttributes<HTMLElement>>; shot?: string }) {
-  const [rect, setRect] = useState<DOMRect>();
+  const [at, setAt] = useState<{ el: HTMLElement; rect: DOMRect }>();
+  const open = (el: HTMLElement) => setAt({ el, rect: el.getBoundingClientRect() });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Screenshots (view '*-hover'): the named card opens once the layout settles.
   useEffect(() => {
     if (!shot || !SHOT_HOVER.includes(shot)) return;
     const t = setTimeout(() => {
       const el = document.querySelector<HTMLElement>(`[data-hover="${shot}"]`);
-      if (el) setRect(el.getBoundingClientRect());
+      if (el) open(el);
     }, 900);
     return () => clearTimeout(t);
   }, [shot]);
   const show = (el: HTMLElement, wait: number) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setRect(el.getBoundingClientRect()), wait);
+    timer.current = setTimeout(() => open(el), wait);
   };
   const hide = () => {
     clearTimeout(timer.current);
-    setRect(undefined);
+    setAt(undefined);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (paused) hide();
+  }, [paused]);
+  const el = at?.el;
+  useEffect(() => {
+    if (!el) return;
+    const me = { el, hide };
+    shown = me;
+    // An anchor hidden by CSS, scrolled off or removed sends no mouseleave or blur.
+    const seen = new IntersectionObserver((xs) => xs.at(-1)!.isIntersecting || hide());
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      if (shown === me) shown = undefined;
+    };
+  }, [el]);
   const p = children.props;
   const child = React.cloneElement(children, {
     ...(shot ? { 'data-hover': shot } : {}),
@@ -58,7 +89,7 @@ export function Hover({ card, side, children, shot }: { card: () => React.ReactN
   return (
     <>
       {child}
-      {rect && createPortal(<HoverBox rect={rect} side={side}>{card()}</HoverBox>, document.body)}
+      {at && createPortal(<HoverBox rect={at.rect} side={side}>{card()}</HoverBox>, document.body)}
     </>
   );
 }

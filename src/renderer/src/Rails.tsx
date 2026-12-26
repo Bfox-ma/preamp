@@ -89,7 +89,6 @@ function Ring({ pct }: { pct: number }) {
 export const DetailsRail = React.memo(function DetailsRail({ s, L, onExpand }: {
   s: WireState;
   L: LanesWire;
-  /** Open the full Details, at a section. */
   onExpand: (section?: string) => void;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number }>();
@@ -161,7 +160,7 @@ export const DetailsRail = React.memo(function DetailsRail({ s, L, onExpand }: {
   );
 });
 
-/** The Council is no session's: only the way back to its Details. */
+/** The Council is no session's: no figures. */
 export function CouncilRail({ onExpand }: { onExpand: () => void }) {
   return (
     <aside className="details-rail" aria-label="Council details">

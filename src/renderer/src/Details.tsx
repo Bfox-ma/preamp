@@ -164,7 +164,6 @@ type DfRow = {
 };
 type DfExtra = { label: string; title: string; onClick: () => void; tone?: 'bad' };
 const SCRIPTS_CAP = 8;
-const REVEAL_FOR = 3000;
 type LampTone = 'working' | 'waiting' | 'done' | 'error' | 'warn' | 'off';
 /** A unit's head: its name, and while folded its state and readout (open, the rows say them). The whole bar folds and unfolds it. */
 function UnitHead({ id, folded, lamp = 'off', read }: { id: DetailsUnit; folded: boolean; lamp?: LampTone; read?: React.ReactNode }) {
@@ -216,12 +215,14 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   useEffect(() => {
     window.quill.sessionInfo(s.laneId).then((i) => setMemory(i?.memory ?? []), () => setMemory([]));
   }, [s.laneId, s.cwd]);
-  /** What to go to: a Now section, a unit or a row. Kept until it is drawn: a failed check is known a moment after the
-   *  column mounts. Dropped after REVEAL_FOR, or it would jump there out of nowhere later. */
-  const wanted = useRef<{ group: string; focus?: boolean; until: number }>(undefined);
+  /** A Now section, a unit or a row to go to. Kept until it is drawn, as a failed check is known only after the column
+   *  mounts; another reveal, a collapse or another session drops it. */
+  const wanted = useRef<{ group: string; focus?: boolean; laneId: string }>(undefined);
+  const laneNow = useRef(s.laneId);
+  laneNow.current = s.laneId;
   const [, retry] = useReducer((n: number) => n + 1, 0);
   const reveal = (group: string, focus?: boolean) => {
-    wanted.current = { group, focus, until: Date.now() + REVEAL_FOR };
+    wanted.current = { group, focus, laneId: laneNow.current };
     retry();
   };
   useEffect(() => {
@@ -239,7 +240,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   useEffect(() => {
     const w = wanted.current;
     if (!w) return;
-    if (Date.now() > w.until) return void (wanted.current = undefined);
+    if (w.laneId !== s.laneId) return void (wanted.current = undefined);
     const unit = DETAILS_UNITS.find((u) => u === w.group) ?? rows.find((r) => r.id === w.group)?.sec;
     // Unfolding draws again, and this runs again.
     if (unit && unit !== 'wait' && rack.folds.includes(unit)) return toggleDetailsFold(unit);
@@ -250,7 +251,9 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     el.classList.remove('now-lit');
     void el.offsetWidth;
     el.classList.add('now-lit');
-    if (w.focus) (el.matches('button:not(:disabled)') ? el : el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
+    // The keyboard may have moved on while this waited.
+    const held = document.activeElement;
+    if (w.focus && (!held || held === document.body || held.closest('.df-tab'))) (el.matches('button:not(:disabled)') ? el : el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
   });
   // Another session: its own lists start closed.
   const shownLane = useRef(s.laneId);

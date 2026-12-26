@@ -380,7 +380,10 @@ export function dropChangeStats(l: Lane) {
 // ---- rewind / fork (focused lane)
 handle('rewindFiles', async (laneId: string, entryId: number, dryRun: boolean) => {
   const l = byId(laneId);
-  return l ? l.session.rewindFiles(entryId, dryRun) : { ok: false, error: 'That session was closed.' };
+  if (!l) return { ok: false, error: 'That session was closed.' };
+  const r = await l.session.rewindFiles(entryId, dryRun);
+  if (!dryRun) dropChangeStats(l);
+  return r;
 });
 handle('rewindChat', (laneId: string, entryId: number) => {
   const text = byId(laneId)?.session.rewindChat(entryId);

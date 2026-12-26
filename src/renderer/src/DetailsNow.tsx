@@ -41,7 +41,6 @@ export function revealInDetails(group: string) {
 export function holdDetailsFocus() {
   if (document.activeElement?.closest('.df-tab')) detailsNext.focus = true;
 }
-/** Ctrl T: the steps, a dismissed plan's too. */
 export function revealPlan(laneId: string) {
   keep(`${laneId}:plan`, true);
   kept.delete(`${laneId}:dismissed`);
@@ -76,12 +75,13 @@ export function DetailsToggle({ open, onClick }: { open: boolean; onClick: () =>
   );
 }
 
-/** Tokens of the focused session, in-flight ones too. Apart from Details' props: they change many times a second. */
+/** Apart from Details' props: they change many times a second. */
 let tokens = { laneId: '', n: 0 };
 const tokenSubs = new Set<() => void>();
 export function noteTokens(s: WireState) {
-  // Codex counts the running turn into its total itself.
-  const n = s.totalTokens + (s.busy && s.engine !== 'codex' ? s.turnTokens - (s.turnCounted ?? 0) : 0);
+  // Claude's two are both output tokens. Codex's total has the running turn in it already; Antigravity's is all tokens,
+  // reported as a turn ends, while its turnTokens is output only: the two do not add up.
+  const n = s.totalTokens + (s.busy && !s.engine ? s.turnTokens - (s.turnCounted ?? 0) : 0);
   if (tokens.laneId === s.laneId && tokens.n === n) return;
   tokens = { laneId: s.laneId, n };
   tokenSubs.forEach((f) => f());
@@ -150,7 +150,6 @@ export function useNow(s: WireState, me?: LaneSummary): NowData {
   return { now, edited, outside, stats, settled: !edited.length || got?.key === key };
 }
 
-/** The ask, as a Details row says it: 'Approve edit to App.tsx'. */
 export function askWords(p: NonNullable<WireState['pending']>): string {
   const i = p.input ?? {};
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -167,7 +166,6 @@ export function askWords(p: NonNullable<WireState['pending']>): string {
 }
 
 export const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
-/** '2 running', '1 running, 1 starting'. */
 export function serverWords(servers: Now['servers']): string {
   const starting = servers.filter((x) => x.state === 'starting').length;
   const up = servers.length - starting;
@@ -300,7 +298,7 @@ function ChangesSec({ s, c, data: { outside, stats, settled } }: { s: WireState;
           {(all ? rows : rows.slice(0, FILES_CAP)).map((f) => {
             const st = statOf(stats, f.path);
             const cut = f.path.lastIndexOf('/') + 1;
-            const word = st?.binary ? 'binary' : st?.status === 'same' ? 'unchanged' : st?.status === 'new' ? 'new' : undefined;
+            const word = st?.binary ? 'binary' : st?.status === 'same' ? 'unchanged' : st?.status === 'new' || st?.status === 'renamed' ? st.status : undefined;
             return (
               <button key={f.path} className="now-b now-file" title={`${f.path}\nOpen the diff`} onClick={() => openChangeIn(s.laneId, f.path)}>
                 <span className="now-t">{f.path.slice(cut)}{cut > 0 && <span className="now-dir"> {f.path.slice(0, cut - 1)}</span>}</span>
@@ -366,7 +364,7 @@ function ServersSec({ s, me, now, shown, onShow }: { s: WireState; me?: LaneSumm
   );
 }
 
-/** How far through its window a limit is (0-100), from its reset time: the even-pace mark on the meter. */
+/** 0-100: how far through its window a limit is, so where an even use would be. */
 function paceOf(resetsAt: number | undefined, windowSec: number): number | undefined {
   if (!resetsAt) return undefined;
   const left = resetsAt - Date.now() / 1000;
@@ -375,7 +373,7 @@ function paceOf(resetsAt: number | undefined, windowSec: number): number | undef
 }
 const openUsage = () => window.dispatchEvent(new Event(OPEN_USAGE));
 
-function SegMeter({ label, pct, pace, right, more, onClick }: { label: string; pct?: number; pace?: number; right: string; /** The card on hover and on keyboard focus: what the row has no room for. */ more: string[]; onClick: (el: HTMLElement) => void }) {
+function SegMeter({ label, pct, pace, right, more, onClick }: { label: string; pct?: number; pace?: number; right: string; more: string[]; onClick: (el: HTMLElement) => void }) {
   const n = 30;
   const lit = Math.round((Math.max(0, Math.min(100, pct ?? 0)) / 100) * n);
   const mark = pace === undefined ? -1 : Math.min(n - 1, Math.round((pace / 100) * n));
@@ -397,7 +395,7 @@ function ContextMeter({ s }: { s: WireState }) {
   const live = useTokens();
   const pct = s.ctxTokens > 0 ? Math.round((s.ctxTokens / s.ctxMax) * 100) : undefined;
   const n = live.laneId === s.laneId ? live.n : s.totalTokens;
-  const total = `${k(n)} tokens ${s.engine ? 'used' : 'written'} in this session`;
+  const total = `${k(n)} tokens ${s.engine ? 'used' : 'written'} in this session${s.engine === 'antigravity' && s.busy ? ', before this turn' : ''}`;
   return <SegMeter label="Context" onClick={(el) => pct !== undefined && openContext(s.laneId, el)} pct={pct} right={pct === undefined ? '-' : `${pct}%`} more={pct === undefined ? ['Context: nothing sent yet'] : [`Context: ${pct}% used`, `${k(s.ctxTokens)} of ${k(s.ctxMax)} tokens`, total]} />;
 }
 
@@ -424,10 +422,9 @@ export function NowBlock({ s, me, data, needs, suggest, server, onServer, usage 
   s: WireState;
   me?: LaneSummary;
   data: NowData;
-  /** The rows that wait on you, drawn by Details; undefined when there are none. */
+  /** Undefined when nothing waits. */
   needs?: React.ReactNode;
   suggest: React.ReactNode;
-  /** The server whose log is open. */
   server?: string;
   onServer: (id: string | undefined) => void;
   /** Left out while the rack has it off. */
