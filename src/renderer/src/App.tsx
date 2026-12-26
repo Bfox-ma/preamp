@@ -431,7 +431,7 @@ export function App() {
   // Replies name sessions (ADR 0027, NamedStrip): the chat's renderers read the current list.
   useEffect(() => setChatLanes(L.lanes), [L.lanes]);
   useEffect(() => carryNotes(L.lanes), [L.lanes]);
-  // New project (Session > New project, the rail's foot, Welcome): one of your projects, its menu open on the rail to name it.
+  // New project (Session > New project, + beside Projects, Welcome): one of your projects, its menu open in the sidebar to name it.
   const stripRef = useRef(false);
   useEffect(() => {
     const fresh = () =>
@@ -859,7 +859,7 @@ export function App() {
     setWork(follow(back, L.focused, focus));
   };
 
-  /** The rail's Layout key. The focused session stays in view. */
+  /** The sidebar's Layout key. The focused session stays in view. */
   const setWindows = (n: number) => {
     setAppView('lanes');
     if (n === panes.length) return;
@@ -1064,7 +1064,7 @@ export function App() {
         return;
       }
       if (ctrl && ev.key === 'Tab' && displayOrder.length > 1) {
-        // One ring while Ctrl is held: with the rail sorted by state, looking at a session can move it.
+        // One ring while Ctrl is held: a session that opens or closes meanwhile must not shift the walk.
         tabRing.current ??= displayOrder.map((l) => l.id);
         const ring = tabRing.current.filter((id) => L.lanes.some((l) => l.id === id));
         const i = ring.indexOf(L.focused);

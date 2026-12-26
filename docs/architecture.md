@@ -208,6 +208,7 @@ back from the end of the transcript instead of copying it.
 | `src/main/exec.ts` | `execOff()`: main's short child processes (git, gh, netstat, the port PowerShell lookup, `claude auth status`, the status line command) started from the exec worker so a Windows spawn never blocks main's event loop; falls back to `execFile` on main | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/exec-worker.ts` | the worker thread `execOff()` (exec.ts) hands those runs to (stdin input and shell command lines included) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/conversations.ts` | the /resume list (`conversations()`, cached per folder and scope) and prompt history (`promptHistory()`, appended part only) from Claude Code's files | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/main/closednames.ts` | the names closed sessions had in the app (closed-names.json), put on the sidebar's list and back on a reopened session | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/statusline.ts` | runs the user's Claude Code `statusLine.command` per session | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/preload/index.ts` | the `window.quill` API: one forwarder per channel of the contract, plus the event subscriptions | this page |
 | `src/shared/ipc.ts` | the IPC contract: every channel with its arguments and result (`Invoke`, `Send`), main's events (`Push`), `QuillApi`; type-only | this page |
@@ -232,7 +233,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Welcome.tsx` | first launch (design S1 / W1 / F1): the welcome sheet with four setup checks, the spotlight tour and Help > All features (`Onboarding`); shown once per machine, never in demo runs | [demo-and-screenshots](systems/demo-and-screenshots.md) |
 | `src/renderer/src/Draft.tsx` | the draft tool's row and editable card (`DraftRow`), edits per call for the app session, the pane's session for them (`DraftLane`) | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/Start.tsx` | what a blank session shows: the start screen (`Start`, over `Home`) and the model-successor notice | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/renderer/src/Accounts.tsx` | plan limits (`UsageTable`, the rail head) and the accounts dialog (`Settings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/Accounts.tsx` | which accounts have limits (`limitAccounts()`, `liveWindow()`) and the accounts dialog (`Settings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/Details.tsx` | the Details column (`Details`: header, the Now block, the rack of units), and the follow line / auto-continue note the pane also shows (`FollowLine`, `AutoContinue`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/DetailsNow.tsx` | Details' Now block (`NowBlock`), its data (`useNow()`, also for the slim strip), the toggle (`DetailsToggle`) and going to a section (`detailsNext`, `revealInDetails()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Hover.tsx` | the hover card of Details' meters and strip (`Hover`) | [sessions-and-panes](systems/sessions-and-panes.md) |
@@ -249,14 +250,18 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/Ansi.tsx` | ANSI colour text (the user's status line) in the Arctic Slate scheme | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/RackMenu.tsx` | right-click menus as rack units (design P1): `RackMenu` (portal, gutter lamp and name, keys), `MenuGroup`, `MenuItem`, `MenuPick` (one of a few, side by side); used by the rail, Details and project menus, the session menu shares its styles | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Rails.tsx` | Details collapsed: `DetailsRail` (a 48px strip of figures, ADR 0044), `CouncilRail`; `DetailsMenu` (presets, Usage's size, units and their order); `useLaneCheck()` | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/renderer/src/SessionRail.tsx` | The session rail's shared parts: project grouping and order (`railGroups()`, `railOrder()`), per-state counts, the interactive hover (`usePeek()`) and the preview card (`PreviewCard`: answer an ask, queue a message, interrupt) | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/renderer/src/SessionList.tsx` | the session rail itself: `Rail`, `RailSessions`, session rows (`LaneCard`), the strip (`RailStrip`), the rail's file tree (`RailFiles`), `StatusGlyph`, the Fine wave's dots (`WaveDots`), the session menu hook (`useSessionMenu()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/SessionRail.tsx` | a sidebar row's hover card (`usePeek()`, `PreviewCard`: answer an ask, open, retry) and the filter's state counts | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/Sidebar.tsx` | the sidebar: open (`Rail`), collapsed (`RailStrip`), the peek over the windows (`StripPeek`); its lists, rows, Projects and foot (ADR 0046) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/SidebarUsage.tsx` | the sidebar's limits: a line per AI and the card with every account (`SidebarUsage`), and the popover it opens in (`SidePopover`) | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/past.ts` | the closed conversations the sidebar lists, read again as sessions open and close (`useSidebarModel()`), and reopening one (`reopen()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/ActivityMark.tsx` | what a session is doing as one mark: the Tide (`ActivityMark`), and the mark of each state (`StateMark`, `railKind()`) | ADR 0046 |
+| `src/renderer/src/SessionList.tsx` | what the sidebar, the tabs and `App` share: a session's drag (`sessionDrag()`), menu (`useSessionMenu()`) and swatch, the sidebar's events, its file tree (`RailFiles`, `FilesOverlay`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/instant.ts` | optimistic clicks: `focusSession()`, `openConversation()` / `useOpening()`, the last-answer cache (`useCached()`), the shared clock (`useTick()`, `TickPause`) | this page |
 | `src/renderer/src/verbs.ts` | Claude Code's spinner verbs | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/Workflow.tsx` | workflow runs: dock run row and phase tree, Details tree, full run view | [subagents](systems/subagents.md) |
 | `src/renderer/src/Tasks.tsx` | background tasks, todos, MCP connector rows | [subagents](systems/subagents.md), [commands](systems/commands.md) |
 | `src/renderer/src/Rewind.tsx` | Rewind / fork confirmation dialog (`RewindDialog`, `RewindAsk`) | [chat-transcript](systems/chat-transcript.md) |
-| `src/renderer/src/Servers.tsx` | dev servers: the Servers screen (every session's servers and other dev-port listeners), its rail key and screen switch, the open-row log and keys Details reuses | [dev-servers](systems/dev-servers.md) |
+| `src/renderer/src/Servers.tsx` | dev servers: the Servers screen (every session's servers and other dev-port listeners), its screen switch, the open-row log and keys Details reuses | [dev-servers](systems/dev-servers.md) |
 | `src/renderer/src/Files.tsx` | file tree, preview/diff, unsaved-edit registry | [files-and-editor](systems/files-and-editor.md) |
 | `src/renderer/src/diffComments.ts` | comments on diff hunks: the per-session draft and the message they become, no DOM | [files-and-editor](systems/files-and-editor.md) |
 | `src/renderer/src/Editor.tsx` | CodeMirror 6 editor (graphite theme), Compare view | [files-and-editor](systems/files-and-editor.md) |
@@ -267,8 +272,8 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/paletteMatch.ts` | the palette's matching, no DOM (`paletteScore()`, `paletteRank()`) | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/MenuBar.tsx` | the menus behind the rail's Menu key (Session, Edit, View, Go, Window, Settings, Help), Alt access keys, the command palette, About; every item calls the function its shortcut runs (`MenuApp` from `App`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/AgentComms.tsx` | a message, watch update or brief from another session, as a card in the chat (`AgentCommsCard`) | [orchestration](systems/orchestration.md) |
-| `src/renderer/src/Goals.tsx` | setting a goal (`GoalHost`, `GoalKey`, `SetGoalKey`), its card (`GoalCard`, `PaneGoal`), its mark in the rail, the project's standards (`Standards`) | [orchestration](systems/orchestration.md) |
-| `src/renderer/src/Orchestration.tsx` | the Orchestration view (`OrchestrationView`) and the rail's `TeamKey` | [orchestration](systems/orchestration.md) |
+| `src/renderer/src/Goals.tsx` | setting a goal (`GoalHost`, `GoalKey`, `SetGoalKey`), its card (`GoalCard`, `PaneGoal`), the project's standards (`Standards`) | [orchestration](systems/orchestration.md) |
+| `src/renderer/src/Orchestration.tsx` | the Orchestration view (`OrchestrationView`) | [orchestration](systems/orchestration.md) |
 | `src/renderer/src/Team.tsx` | Details' Coordinating unit (`TeamUnit`), a reply's Send to (`SendToKey`, `SendToHost`), Pair with (`PairList`) | [orchestration](systems/orchestration.md) |
 | `src/renderer/src/SessionMenu.tsx` | right-click session menu (Windows Terminal tab menu): Change tab color flyout, custom picker, Rename tab, Duplicate tab | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Terminal.tsx` | the Terminal tab like VS Code's (`TerminalView`): a strip of terminals, a shell picker, xterm.js with copy / paste, find and links | [sessions-and-panes](systems/sessions-and-panes.md) |
@@ -284,13 +289,13 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/highlight-worker.ts` | Web Worker running Shiki's tokenizer, so colouring never blocks the window | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/viewPrefs.ts` | per-machine work-area view toggles: dense, turn times, now header (get / set / toggle / use hooks for the View menu); the Details rack (`useDetailsRack()` and its setters) | [chat-transcript](systems/chat-transcript.md) |
 | `src/core/home.ts` | the start screen's rules: who `/race` names (`pickRacePair()`), which skills are starters (`starterSkills()`), a starter in front of a draft (`withStarter()`) | [projects](systems/projects.md) |
-| `src/core/railorder.ts` | the rail's order: the sorts, pins first, workers under their boss, where a drag may land (`sortLanes()`, `canDropBeside()`, `movedBeside()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/core/recents.ts` | sidebar open order, recent conversations, project history and reopening (`sidebarModel()`, `reopenMoves()`), plus collapsed-strip initials (`monogram()`) | [sessions-and-panes](systems/sessions-and-panes.md), [projects](systems/projects.md) |
+| `src/core/railorder.ts` | pins first, workers under their boss (`sortLanes()`), where a drag may land (`canDropBeside()`, `movedBeside()`); its other sorts are not used on this fork | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/core/recents.ts` | the sidebar's lists: open order (`openOrder()`), recent and project conversations (`sidebarModel()`, `reopenMoves()`), when each closed, the strip's letter (`monogram()`) | [sessions-and-panes](systems/sessions-and-panes.md), [projects](systems/projects.md) |
 | `src/core/titletail.ts` | a conversation's newest `custom-title`, read from its transcript while the session is open (`TitleTail`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/title.ts` | session name precedence (`pickName()`), which titles count as yours (`customTitleFor()`) and leading title swatches (`splitSwatch()`); main only | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/core/rowname.ts` | a session's name in a rail row: beside its swatch (`rowText()`), its two letters in the strip (`stripLabel()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/core/rowname.ts` | a session's name beside its swatch (`rowText()`), its two letters on a collapsed tab (`stripLabel()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/panes.ts` | windows and their tabs, pure: the `Panes` model, the focus rule (`follow()`), layout changes, quadrant geometry, what a drop does | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/core/wave.ts` | the Fine wave frames and still marks, shared by the rail, the window title and the working line | ADR 0024 |
+| `src/core/wave.ts` | the Fine wave: the state in the window title | ADR 0024 |
 | `src/core/words.ts` | Settings > Chat, Words: the word lists (`Words`), cleaning (`cleanWords()`) and picking (`wordPool()`, `pickWord()`); main keeps them in words.json | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/icons.tsx` | the icon set (`Ico`): one 1px line on a 13px pixel grid, always drawn at 13px; every chrome icon comes from here | ADR 0023 |
 | `src/renderer/src/ui.tsx` | shared bits: wrap setting, Sigil, `Ladder` (the LED meter) and `Ro` (readout) of the HiFi Round 5 pieces, Modal, Icon, Kbd | ADR 0023 |
@@ -327,29 +332,28 @@ brackets where it differs.
 
 ```
 +-------------------------------------------------------------------------------+
-| RAIL      | WORK AREA                                           | DETAILS     |
-| limits    | +-- PANE -----------------------------------------+ | header      |
-| + New     | | PANE HEADER: lamp  name  state  Chat|Changes  [] | | display     |
-| project   | | +-- PLATE ------------------------------------+ | | units, your |
+| SIDEBAR   | WORK AREA                                           | DETAILS     |
+| head      | +-- PANE -----------------------------------------+ | header      |
+| Recents   | | PANE HEADER: lamp  name  state  Chat|Changes  [] | | display     |
+|  session  | | +-- PLATE ------------------------------------+ | | units, your |
 |  session  | | | NOW HEADER (pinned, when the prompt scrolls)| | | order:      |
 |  session  | | | TRANSCRIPT                                  | | |  Waiting    |
-| project   | | |   prompt rows, tool rows, replies, groups   | | |  Tasks      |
-|  session  | | |   turn lines, recap pill, dialogs           | | |  Work       |
-|           | | | SPINNER LINE (while working)                | | |  Session    |
-| Files ... | | | PROMPT AREA: prompt card (input, tool row), | | |  Notes      |
-| Menu      | | |   hint row, status line                     | | |  Project    |
+|  closed   | | |   prompt rows, tool rows, replies, groups   | | |  Tasks      |
+| Projects  | | |   turn lines, recap pill, dialogs           | | |  Work       |
+|  project  | | | SPINNER LINE (while working)                | | |  Session    |
+| limits    | | | PROMPT AREA: prompt card (input, tool row), | | |  Notes      |
+| Layout .. | | |   hint row, status line                     | | |  Project    |
 +-----------+-+---------------------------------------------+-+-+-------------+
 ```
 
 | Word | Meaning |
 |---|---|
-| menus | Session · Edit · View · Go · Window · Settings · Help, behind the Menu key in the rail's foot (`MenuBar`) |
-| needs-you button | the yellow button in the rail naming the next session waiting on you (Ctrl+J) |
-| limits | each account's 5-hour and weekly use with its reset, at the head of the rail (`UsageTable`) |
-| rail | the left column: limits, New session, session list, filter, Files / Servers / Team, Layout / Commands / Settings / Menu (`Rail`, `RailSessions`, `RailNav`) |
-| strip | the rail collapsed to 84px: a swatch per session, ringed by state (`RailStrip`) |
-| preview card | the card that opens when hovering a rail row or strip item, answerable in place (`PreviewCard`) |
-| project group | a project heading in the rail with its sessions under it |
+| menus | Files · Servers · Team · Commands · Settings, then Session · Edit · View · Go · Window · Help, behind the More key in the sidebar's foot (`MenuBar`) |
+| limits | each AI's 5-hour and weekly use at the sidebar's foot (`SidebarUsage`); a click has every account |
+| rail | code name of the sidebar, the left column: Recents, Projects, limits, Layout and More (`Rail`) |
+| strip | the sidebar collapsed to 56px: an emoji or a letter per session, its state at the corner (`RailStrip`) |
+| preview card | the card that opens when hovering a sidebar row, answerable in place (`PreviewCard`) |
+| project folder | a project in the sidebar with its closed conversations in it (`Projects`) |
 | work area | the middle: every pane together |
 | pane | one session's area; split = two, grid = up to four |
 | window tabs | the sessions a pane holds, one in view (`WindowTabs`); not the Chat / Changes / Terminal tabs |

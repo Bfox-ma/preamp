@@ -24,7 +24,6 @@ away by themselves.
 - `refreshGit()` reads `worktreeOf()` beside branch and dirty for any folder under `.claude/worktrees` (so Claude
   Code's own worktrees count too): `WorktreeInfo` on `Meta.worktree` and `LaneSummary.worktree` (repo, branch, the
   branch the repo has checked out as `into`, ahead / behind, merged).
-- The rail groups a worktree session under its repo (`railGroups()`), and its mark uses the repo as seed.
 - Details > Project > Worktree: `N ahead of <into>` (and behind), `merged into <into>` or `nothing to merge yet`;
   Enter merges (disabled mid-turn or with nothing to merge), Discard beside it.
 

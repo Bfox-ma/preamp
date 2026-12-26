@@ -2,7 +2,7 @@
 
 What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
 [ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md),
-[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md), [ADR 0044](decisions/0044-details-now-block.md) and [ADR 0045](decisions/0045-text-tones-by-contrast.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md), [ADR 0044](decisions/0044-details-now-block.md), [ADR 0045](decisions/0045-text-tones-by-contrast.md) and [ADR 0046](decisions/0046-sidebar-recents-and-projects.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
 
 | What | Where |
 |---|---|
@@ -12,7 +12,7 @@ What this fork changes about how the app looks, and where. Why: [ADR 0038](decis
 | Glows drawn with a literal shadow | the `box-shadow: none` lists in `custom.css` |
 | Labels, small text, meters, digits, keys, gutters, press and hover, popovers | the ADR 0039 part of `custom.css` |
 | Conversation, permission box, prompt card, start screen | the end of `custom.css`, from the `--prompt-fill` rule to the window edges |
-| Window edges, the rail, the menu list | the end of `custom.css` (ADR 0042) |
+| Window edges, the sidebar, the activity mark, the menu list | the end of `custom.css` (ADR 0042, 0046): `.sb-*`, `.uc-*` (usage card), `.am-*`, `.mbar` |
 | A window's header and tabs, the drop zones | the Window tabs part of `custom.css` (ADR 0043) |
 | Details, its Now block and its slim strip | the Details part of `custom.css` (ADR 0044) |
 | Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
@@ -65,7 +65,7 @@ tool rows use `--cli`, which is `--code-font`.
   A new upstream label joins all that apply.
 - Words the source types in capitals are lowercased by CSS with `--label-case`; MCP opts out with `.acr`. Edited in the source
   instead, because CSS would spoil a name or an acronym: suggestion cards
-  (`Suggest.tsx`), the collapsed rail's two letters (`stripLabel`).
+  (`Suggest.tsx`), a collapsed tab's two letters (`stripLabel`).
 - `::first-letter` needs a block box: it does nothing on an inline span or a flex container.
 - Meters are upstream's rows of cells with no gap inside a rounded clip. `Vfd` still draws segments; `custom.css` hides them and
   shows its `aria-label`.
@@ -74,11 +74,14 @@ tool rows use `--cli`, which is `--code-font`.
 
 ## Rail and window edges
 
-- The rail has no card: it lies on the canvas (a compact rail gets one while it is out).
+- The sidebar has no card: it lies on the canvas (a compact one, and the strip's peek, get one while they are out).
 - `--gap-top` is the gutter along the top, wider than `--gap` so that part of it is left to drag after Windows' resize border. `--cap-w` and `--cap-h` are the
   size of Windows' own buttons. Nothing goes under them: `--cap-over` is how far they reach past Details.
 - `.mbar` takes no transform, filter or backdrop-filter: its menus are `position: fixed` inside it.
-- A row's state is a mark at its end; in the collapsed rail a ring (`rl-is-*`).
+- Its rows are 36px, 55px with an ask; names 14px in `--ink-1`. A closed conversation's name is 13.5px in `--ink-3`: at 14px that tone is under ADR 0045's floor.
+- Its colours are states only: bell yellow, check green, stopped rose. The one exception is the dot or ring of a tab colour you picked.
+- The Tide (`.am`) is one svg twice as wide as its window, moved by exactly one wavelength (16px, 2.4s). Its gradient (`#am-tide`, `TideDefs`) repeats over the same 16px: change one and the loop jumps.
+- `sb-open` clips the sidebar as it opens; the grid's columns never animate. `.sb-moved` keeps it off the first paint. A folder opens by `grid-template-rows` (`.sb-fold`).
 
 ## Window header and tabs
 
@@ -96,7 +99,7 @@ tool rows use `--cli`, which is `--code-font`.
 - Three text sizes: 16px for a figure (18px for the diff), 13px for a row, 12px for a label (`--ink-3`) or an aside; nothing smaller. Digits are tabular.
 - Opening and closing animate a `clip-path` (`dt-open`, `dt-shut`), never the grid's columns, which would lay out every transcript on each frame. `.dt-moved` keeps it off the first paint.
 - A row reaches 6px past its text on both sides (`.now-b`); the list needs that much padding, or a scroll into view shifts the column sideways.
-- A running server's dot is `--done`, as in the rail; `--work` is starting.
+- A running server's dot is `--done`, `--work` is starting.
 
 ## Conversation
 

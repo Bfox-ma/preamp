@@ -91,7 +91,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
       label: 'Projects',
       state: projects.length ? 'done' : 'waiting',
       value: projects.length ? projects.map((p) => p.name).slice(0, 4).join(' · ') + (projects.length > 4 ? ` +${projects.length - 4}` : '') : 'No projects yet',
-      sub: 'A project is a name with any folders (or none); its sessions group under it in the rail. Optional: sessions run in any folder',
+      sub: 'A project is a name with any folders (or none); the sidebar keeps its closed sessions together. Optional: sessions run in any folder',
       action: (
         <button className="wl-key" onClick={later(openNewProject)}>
           New project
@@ -154,7 +154,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
           ))}
         </div>
         <div className="wl-foot">
-          <span className="wl-hint">Menu &gt; Help &gt; Welcome brings this back</span>
+          <span className="wl-hint">More &gt; Help &gt; Welcome brings this back</span>
           <span className="grow" />
           <button className="wl-key" onClick={() => go('features')}>
             All features
@@ -181,8 +181,8 @@ const STOPS: Stop[] = [
     title: 'Sessions',
     body: (
       <>
-        Every session, grouped by project. The mark at the end of a row says it is working or needs you; a time says how long ago it finished. <Kbd>Ctrl 1</Kbd>-<Kbd>9</Kbd> jumps to one; hover a row for a preview,
-        right-click for its menu.
+        Recents has the open sessions, then the ones you closed last: a click opens one again. The mark at the end of a row says it is working, needs you or has finished. Projects keeps the rest. <Kbd>Ctrl 1</Kbd>-<Kbd>9</Kbd> jumps to an
+        open one; hover a row for a preview, right-click for its menu.
       </>
     ),
   },
@@ -216,16 +216,16 @@ const STOPS: Stop[] = [
     ),
   },
   {
-    sel: '.ru',
+    sel: '.sb-use',
     title: 'Limits',
-    body: <>Your 5-hour and weekly use for each account. Hover for the pace; click to manage accounts. When one runs out, sessions can move to another.</>,
+    body: <>Your 5-hour and weekly use, a line for each AI. Click for every account, its pace and its resets. When one runs out, sessions can move to another.</>,
   },
   {
     sel: '.rl-menu',
-    title: 'The menus',
+    title: 'More',
     body: (
       <>
-        Every action is in here, with its shortcut beside it. Tap <Kbd>Alt</Kbd> to drive the menus from the keyboard.
+        Files, servers, team, commands and settings, then every menu, with its shortcuts. Tap <Kbd>Alt</Kbd> to drive the menus from the keyboard.
       </>
     ),
   },
@@ -240,7 +240,7 @@ const STOPS: Stop[] = [
   },
   {
     title: "That's the tour",
-    body: <>Menu &gt; Help &gt; All features lists everything the app does, with its keys. Take the tour, beside it, runs this again.</>,
+    body: <>More &gt; Help &gt; All features lists everything the app does, with its keys. Take the tour, beside it, runs this again.</>,
   },
 ];
 
@@ -418,8 +418,9 @@ const GROUPS: { name: string; items: Feature[] }[] = [
     name: 'Projects',
     items: [
       ['Your projects: any folders, or none', undefined, 'Session > New project'],
-      ['Flat or by project', undefined, 'Right-click the rail'],
-      ['Drag a session onto a project', undefined, 'The rail'],
+      ['Reopen a closed session', undefined, 'Recents and Projects in the sidebar'],
+      ['Find a session, open or closed', 'Ctrl P'],
+      ['Drag a session onto a project', undefined, 'The sidebar'],
       ['GitHub account per repo', undefined, "A project's menu"],
     ],
   },
@@ -428,7 +429,7 @@ const GROUPS: { name: string; items: Feature[] }[] = [
     items: [
       ['Sessions on Claude, Codex or Antigravity', undefined, 'Session > New session on'],
       ['Several Claude accounts, plus the Codex and Antigravity logins', undefined, 'Settings > Accounts'],
-      ['5-hour and weekly meters', undefined, 'top of the session list'],
+      ['5-hour and weekly meters', undefined, 'Foot of the sidebar'],
       ['Move to another account when one runs out', undefined, 'Settings > Accounts'],
       ['Usage by session and account', undefined, 'Go > Usage'],
     ],
@@ -438,7 +439,7 @@ const GROUPS: { name: string; items: Feature[] }[] = [
     items: [
       ...(FIXED_LOOK ? [] : [["Display, chassis and glow: Studio's readouts, panels and light", undefined, 'Settings > Display'] satisfies [string, undefined, string]]),
       ['Words while the agent works', undefined, 'Settings > Chat'],
-      ['Compact rail and Details', undefined, 'View menu'],
+      ['Compact sidebar and Details', undefined, 'View menu'],
       ['Thin Details', 'Ctrl I'],
     ],
   },
@@ -457,7 +458,7 @@ function Features({ onClose }: { onClose: () => void }) {
       <div className="feat-head">
         <h2 className="wl-h1">What {APP_NAME} can do</h2>
         <span className="wl-eyebrow">
-          Menu &gt; Help &gt; All features · {COUNT} features
+          More &gt; Help &gt; All features · {COUNT} features
         </span>
         <span className="grow" />
         <input className="feat-q" placeholder="Filter features…" value={q} onChange={(e) => setQ(e.target.value)} data-autofocus aria-label="Filter features" />
@@ -479,7 +480,7 @@ function Features({ onClose }: { onClose: () => void }) {
         {!groups.length && <div className="feat-none">Nothing matches "{q}".</div>}
       </div>
       <div className="feat-foot">
-        <span className="wl-hint">Menu &gt; Help &gt; Take the tour shows the main parts of the window</span>
+        <span className="wl-hint">More &gt; Help &gt; Take the tour shows the main parts of the window</span>
         <span className="grow" />
         <button className="wl-key" onClick={() => (onClose(), window.dispatchEvent(new Event(OPEN_TOUR)))}>
           Take the tour

@@ -207,7 +207,7 @@ function buildMenus(app: MenuApp, before: Before, win: WinInfo | undefined, abou
         { label: 'Transcript mode', keys: 'Ctrl+O', run: () => app.withPane((p) => p.toggleExpand()), checked: !!pane?.transcript },
         { label: 'Follow edits', keys: 'Ctrl+Shift+F', run: () => app.withPane((p) => p.toggleFollowEdits()), checked: !!pane?.followEdits },
         'sep',
-        { label: 'Compact session rail (hide until hovered)', run: () => void toggleRailAutoHide(), checked: getRailAutoHide() },
+        { label: 'Compact sidebar (hide until hovered)', run: () => void toggleRailAutoHide(), checked: getRailAutoHide() },
         { label: 'Compact Details (hide until hovered)', run: () => void toggleDetailsAutoHide(), checked: getDetailsAutoHide() },
         'sep',
         { label: 'Chat settings…', run: () => app.openSettings('chat'), title: 'Dense transcript (Ctrl+Shift+D), wrap (Alt+Z), turn times, Now header, diffs, Vim keys, words' },
@@ -424,7 +424,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       if (!navRef.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.rl-menu')) closeAll(false);
     };
     const blur = () => closeAll(false);
-    // The rail may swap for its other form next: RailNav passes the focus on.
+    // The rail may swap for its other form next: Foot (Sidebar.tsx) passes the focus on.
     const resize = () => {
       closeAll(false);
       document.querySelector<HTMLElement>('.rl-menu')?.focus({ preventScroll: true });

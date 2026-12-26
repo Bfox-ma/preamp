@@ -25,9 +25,11 @@ export function SidePopover({ anchor, place, label, until, onClose, className = 
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Its keys keep the focus where it was on a mouse press: the prompt then, the key itself from the keyboard.
+  const [from] = useState(() => document.activeElement as HTMLElement | null);
   const back = () => {
     close.current();
-    (anchor.matches('button') ? anchor : anchor.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+    if (from?.isConnected) from.focus({ preventScroll: true });
   };
   useLayoutEffect(() => {
     const el = box.current;
@@ -125,7 +127,7 @@ export function SidebarUsage({ L, onAccounts, strip }: { L: LanesWire; onAccount
       {ais.map((x) => {
         const words = `${x.name}: 5 hours ${x.five === undefined ? 'no reading yet' : pctText(x.five)}, week ${x.week === undefined ? 'no reading yet' : pctText(x.week)}`;
         return (
-          <button key={x.kind} className="sb-u" aria-haspopup="dialog" aria-expanded={open} aria-label={words} title={`${words}\nClick for every account`} onClick={() => setOpen((v) => !v)}>
+          <button key={x.kind} className="sb-u" aria-haspopup="dialog" aria-expanded={open} aria-label={words} title={`${words}\nClick for every account`} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((v) => !v)}>
             <AccountMark kind={x.kind} size={strip ? 14 : 15} glow={false} />
             {strip ? (
               <span className="sb-bars" aria-hidden="true">

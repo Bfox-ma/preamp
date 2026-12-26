@@ -1,5 +1,5 @@
-// Dev aid: hovers the rail head's limits in a demo copy of the app (off-screen, throwaway profile) and shoots
-// its hover card. Usage: npx tsx scripts/perf/probe-limits.ts <outDir>
+// Dev aid: opens the sidebar's usage card in a demo copy of the app (off-screen, throwaway profile) and shoots
+// it. Usage: npx tsx scripts/perf/probe-limits.ts <outDir>
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch } from './launch';
@@ -14,14 +14,14 @@ async function main() {
   const ev = async (expr: string) => (await page.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.value;
   try {
     await sleep(4500);
-    const r = (await ev(`(() => { const b = document.querySelector('.ru-row'); if (!b) return null; const x = b.getBoundingClientRect(); return [x.x + x.width / 2, x.y + x.height / 2]; })()`)) as [number, number] | null;
+    const r = (await ev(`(() => { const b = document.querySelector('.sb-u'); if (!b) return null; const x = b.getBoundingClientRect(); return [x.x + x.width / 2, x.y + x.height / 2]; })()`)) as [number, number] | null;
     console.log('scale:', r);
     if (r) {
-      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] });
+      for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: r[0], y: r[1], button: 'left', clickCount: 1 });
       await sleep(900);
-      console.log('card:', await ev(`!!document.querySelector('.lc-card')`));
+      console.log('card:', await ev(`!!document.querySelector('.sb-pop.uc')`));
       const shot = await page.send('Page.captureScreenshot', { format: 'png' });
-      writeFileSync(join(out, 'hover.png'), Buffer.from(shot.data, 'base64'));
+      writeFileSync(join(out, 'card.png'), Buffer.from(shot.data, 'base64'));
     }
   } finally {
     await app.stop();

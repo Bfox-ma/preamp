@@ -39,8 +39,8 @@ logs and stop act only on the session's own servers and never ask (`askPermissio
   output (`ServerLog`, re-read every 1.5 s, trouble lines in the error text colour) and `ServerKeys` (Open, Restart,
   Stop, Full log; Restart, Dismiss, Full log once it exited). A crashed one (an exit code other than 0) is a row of
   Needs you only, whatever listens on its port since, until it is restarted or dismissed; one that just ended is a row of Work. A server the app did not start has no log: `:port` and, on hover, Copy.
-- The Servers screen (`ServersView`, App's center view 'servers'): the rail foot's SERVERS key (`ServersKey`: lamp green
-  while servers run, red when one crashed, the running count) or Go > Servers toggles it (`useServersSwitch()`).
+- The Servers screen (`ServersView`, App's center view 'servers'): More > Servers (the More key at the sidebar's foot carries the running count, or
+  in red how many crashed) or Go > Servers toggles it (`useServersSwitch()`).
   Drawn in the display style (design S1, 2026-12-16): a readout on top (running, crashed with the first crash named,
   outside, every port in use as an annunciator, a crashed one coral), then a rack per session (its lamp and label down
   a gutter, name, folder, branch, Open session) with a row per server (`ServerLine`: lamp, name, the port on the VFD,
@@ -65,7 +65,7 @@ removed on 2026-12-23 ([ADR 0037](../decisions/0037-no-embedded-preview.md)). To
 
 ## Key symbols
 - `src/main/devservers.ts`: `ServerAsk`, `DevServer`, `ServerHost`, `initServers()`, `serverTool()`, `pickPort()`, `withPort()`, `stopServer()`, `stopLaneServers()`, `stopAllServers()`, `laneServers()`, `laneCrashed()`, `allServers()`, `serverLog()`, `restartServer()`, `serverPids()`
-- `src/renderer/src/Servers.tsx`: `ServersView`, `ServersKey`, `ServerLog`, `ServerKeys`, `useServersSwitch()`, `OPEN_SERVERS`
+- `src/renderer/src/Servers.tsx`: `ServersView`, `ServerLog`, `ServerKeys`, `useServersSwitch()`, `OPEN_SERVERS`
 - `src/main/index.ts`: `portsOf()` (the server host passed at app start lives here too; the stopServer channel is in `src/main/ipc-worktrees.ts`)
 - `src/core/walkthrough.ts`: `SERVER_DESCRIPTION`, `walkServer()`
 - `src/core/tools.ts`: `DEV_SERVER`, `DEV_SERVER_TOOL`

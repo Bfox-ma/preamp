@@ -29,7 +29,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   (/clear, typed or from a menu) drops it, and `load()` drops it once the other conversation is bound: a failed resume
   keeps it.
 - Swatch: when a rename or custom title opens with exactly one emoji, `LaneSummary.swatch` has it (`splitSwatch()`).
-  It leads the rail row (`src/core/rowname.ts`) and is all the strip shows of the session. `LaneSummary.name` keeps the emoji,
+  It leads the sidebar's row (`src/core/rowname.ts`) and is all the strip shows of the session. `LaneSummary.name` keeps the emoji,
   so the window title, hover card and search show it too; a tab draws it as its swatch. It never changes the tab colour.
 - Each Claude process gets `QUILL_LANE=<id>` plus the account's env, so hooks and scripts can tell
   which session they run in.
@@ -80,7 +80,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   where it is a tab; one in no window opens, while split, as a tab of another window, preferring one that is not waiting itself.
 - `beside()` (Alt+click, Split in a preview card, an overlap badge): in another window than yours, a new one when there is only one. A race (`pair()`) puts
   its two sides in front of two windows' tabs. Layout's 1-4 (`setWindows()`): fewer merges the last windows' tabs into the last one kept; more takes
-  sessions in no window (needs you, then working, then the rail's order), then tabs from the fullest window.
+  sessions in no window (needs you, then working, then the sidebar's order), then tabs from the fullest window.
 - Header on this fork, one 40px line: the tabs and + (`WindowTabs`), at least 28px of empty header (`.pnx-pad`, never a control), the state word, clock and step
   with folder · branch (`.pnx-info`: what does not fit is not shown), Chat / Changes / Terminal, the Ctrl key, split, close window. A tab is its swatch, a mark while it works, needs you or has stopped
   (`markKind()`), and its name; under 88px wide only the swatch (or two letters) in a ring of the state's colour, with a dot when it needs you.
@@ -92,8 +92,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   (`LaneSummary.termBusy`: `TermBusy` in `src/core/termbusy.ts` takes a command as running from Enter until the prompt's ending
   is back, so an unusual shell prompt shows no lamp). The open tab is lit.
 - Under it, design H3 (2026-11-25) over design B: no chips. The lamp is visually hidden (kept for screen
-  readers); `PaneNow` leads with the rail's long wave (`StripWave`, seven cells, five in a split; done stays lit here),
-  the state word in its colour (WORKING, AGENTS, WAITING, DONE, STOPPED), the time and the step as plain text (coral
+  readers); `PaneNow` leads with the state word in its colour (WORKING, AGENTS, WAITING, DONE, STOPPED), the time and the step as plain text (coral
   when it needs you, still a button that opens the ask). A 1.5px line under the bar in the state colour fades out
   (`.pnx-head.st-*::after`). Chat / Changes sit in the prompt's dark key panel (A1). The rest of this entry is design B.
 - Pane header (design B, `PaneLamp`, `PaneNow` in `Pane.tsx`): state lamp (a matte `.hf-lamp`: teal working, coral needs you,
@@ -112,93 +111,48 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a lavender ring (ADR 0043), and a waiting box keeps the capped height and the hint.
 - Small panes (container `pnx` under 760px): the step goes from the header, the status line keeps
   its first line and the prompt card sheds hints (composer-and-keys, Prompt card); under 680px the Ctrl key goes, under 600px the clock, under 560px the state word.
-- Ctrl+1-9 and Ctrl+Tab follow the rail's displayed order (`railOrder()`: grouped by project, see below); Ctrl+J walks every blocker in that order (in
+- Ctrl+1-9 and Ctrl+Tab follow the sidebar's order (`openOrder()`); Ctrl+J walks every blocker in that order (in
   the other pane while split; `blockerOf()` in `App`): a permission, plan or question box, an error, and a finished
   worktree session with commits its main branch lacks (ready to merge); a toast names what it is and 'N of M'; Ctrl+Shift+N new session (Ctrl+T opens Details on the plan's steps).
-- Layout (ADR 0020, 0042): `Rail` is 268px (`--rail-w`); below `STRIP_BELOW` (1440px) window width or while split,
-  `RailStrip` replaces it (84px) and the file
-  tree opens in `FilesOverlay`, which closes when the strip goes (wider window, unsplit). `Details` is 240px; Ctrl+I collapses it to a 48px strip.
-- Manual rail toggle: the button at the left of the rail's head, or Ctrl+Shift+L, expands or collapses the rail (`toggleRail()` in `App`). The pick (`railPick`,
-  `RAIL_KEY` in localStorage) wins over the automatic strip until the user toggles back or the window
-  state comes round to it (wider window / unsplit after an expand, narrower / split after a
-  collapse), when it clears to automatic. Only a real change of the automatic state clears it: not the
-  first render, nor the panes and their states filling in at startup. An expanded rail over a narrow window docks and narrows the
-  chat instead of overlaying it: the choice is deliberate and lasting, and an overlay that stays open
-  would hide the transcript's left edge.
-- Order (ADR 0004 amendment 2026-11-15; ADR 0030): `railGroups()` in `SessionRail.tsx`. Flat: one list in the
-  order sessions were opened. Projects: your projects in your order (empty ones too), sessions in creation order
-  inside each, then Unsorted (docs/systems/projects.md). Nothing re-sorts on a state change.
-  Each group is stacked like Details' sections (2026-12-09; was the boxed unit R3b, then F1 rules): a 24px gutter
-  with its most urgent lamp on top and its name reading down in the project's colour (a click folds; its name opens
-  the project's menu, docs/systems/projects.md), a hairline between projects, its sessions beside the gutter,
-  + at the gutter's foot on hover; folded, one 26px line (lamp, name, what matters: "1 needs you"). Details'
-  sections fold the same way and ease their height (studio.css). The strip is 84px wide. Neither rail counts sessions by state (2026-12-09): each row's mark says it.
-  The unit of the project whose page is open is lit. + New project follows
-  (recent projects with nothing open are on Home, not the rail, since 2026-12-09).
-  The rail, the strip, Ctrl+1-9, Ctrl+Tab and Ctrl+J all use `railOrder()` (`displayOrder` in `App`), so a
-  row's Ctrl number is its position on screen. Retargeting a blank session moves it into its project's group.
-- Order (2026-12-22, ADR 0004 amendment; the rules are `src/core/railorder.ts`, no DOM): **Manual** is the default and never
-  moves by itself. Recent, Status and Name (A-Z) are picked under Sort in the rail's right-click menu (or the strip's),
-  kept per machine (`quill.railSort`, `useRailSort()`); while one is on, a small key in the rail's head says which and
-  opens that menu. They sort inside each project; projects keep your order. Pinned sessions (`LaneSummary.pinned`, Session
-  menu, Pin to top / Unpin, the `lanePin` channel) come first in their project under any sort. In Manual a worker follows
-  the session that started it. While Ctrl is held, Ctrl+Tab walks the order it started with (`tabRing` in `App`), as
-  looking at a session can move it under Status.
-- Drag a session onto the top or bottom half of another, in the rail or the strip (`useRowDrop()`): a line shows where it
-  lands, the drop sends the whole order (`laneOrder`; main's `lanes` array is the manual order, saved in `lanes.json`), plus
-  `laneProject` when it lands in another project. Dropped in a sorted list, the order on screen becomes the manual one
-  with that move. No line where it could not stay (`canDropBeside()`: across pinned and not pinned, a worker away from
-  its boss). Dropping on a pane still opens or swaps it there. Projects drag by their gutter ([projects](projects.md)).
-- Alt+click a row or strip item, its Split key on hover, or Split in the preview card opens the session beside the one
-  you are in (`openBeside`).
-- A row carries its agent's letter (`C`, `X`, `A`) only while the open sessions run on more than one agent, a pin when
-  pinned, and steps in under an elbow when it is a worker right below its boss (`workerRows()`).
-- Above the list: the limits table (`UsageTable`, [accounts-and-limits](accounts-and-limits.md)), New session, the needs-you button (`.needs-btn`:
-  the next waiting session not on screen, `+N` when more wait), then the Sessions line: the sort key when not Manual, Search, Flat / Projects;
-  a folded project shows its sessions on hover (a flyout beside the rail: each with its wave, a click opens it;
-  2026-12-11), then the filter box (`Filter sessions`, Ctrl+P), hidden until Ctrl+P and gone again once it is empty and loses focus
-  (2026-12-10): it narrows the rows
-  by name, folder or branch (numbers stay those of the full order), Enter opens the first match, Down moves
-  to the rows. Under the field, All / Needs you / Working / Errors with their counts narrow it by state too (2026-12-22;
-  a second click on the lit one goes back to All). Esc clears the text, then the state, then closes the box. Ctrl+P in strip mode expands the rail first. The pager's Ctrl+P
-  (transcript mode) and the list dialogs' Ctrl+P take it first.
-- Group header (`.rl-uhead`): the project's name, its count, a fold key. A click folds the group (`RAIL_FOLDS_KEY`, per
-  machine); folded, it says what is inside (`1 needs you` in coral, `1 stopped`, `2 working`, `1 idle`). A
-  group unfolds when one of its sessions takes focus (Ctrl+1-9, Ctrl+J, a new session); the filter shows every
-  group open.
-- `LaneCard` is one line (ADR 0042): `Swatch` (the title's emoji from `LaneSummary.swatch`, else the tab colour, else a plain mark), name,
-  unsaved dot, `follow` while following the terminal, a lamp when it runs dev servers, and at the end `markKind()`'s state (the wave while
-  working, compacting, waiting on its agents, at a limit or stopped; a speech mark when it needs you) or else a compact `4m` / `2h` since it
-  finished. Split and close take that place on hover. The Ctrl number is in the hover card. In the strip the state is a ring (`rl-is-*`). Each project's rows sit in a recessed
-  well (`.rl-well`), and every row has a second line (`.rl-ex`, ADR 0020 amendment 2026-11-25): what it is doing
-  (latest tool), `Done · N files changed` or the gist, `Idle`; a session whose turn is over but whose sub-agents
-  or workflow or background shell (run_in_background, counted as `shells` since 2026-12-08) still run (`bgLive`) says `Waiting on N agents · <types>`, `Workflow · <phase>` or `Waiting on N background shells` in teal, keeps a
-  dimmed rolling wave, counts as working, and a running workflow adds a phase bar (`.rl-wf`, `2/4`). An exception
-  replaces that line: the ask (`Approve edit · file.tsx`, `A plan is ready for you`, `Claude has a
-  question`) in coral, the error with Retry in rose, an overlap (`Overlaps <session>`, click opens it beside)
-  or invisible text in amber. Folder, ports and context are in the preview card. Bold = unread. No row fill except focus, on screen, and hover / preview.
-- Linked sessions carry a link mark, and the rail's foot has a Team key that opens Orchestration (docs/systems/orchestration.md).
-- `StatusGlyph` is the Fine wave (ADR 0024, `src/core/wave.ts`): the braille frames drawn as 2px pixel dots (12 x 11px SVG); while
-  working the 24 frames slide in a one-line clip by a stepped transform (`.st-wave`, delay from the wall clock so
-  every row rolls in step), waiting `⣿⣿` pulses in two steps, done `⣠⣾`, error `⣷⣄`, idle `⣀⣀` are still; coloured by state
-  (teal working, coral needs you, green done, rose error, grey idle). A picked tab colour is the row's
-  swatch (`--tab`, class `tabbed`); beside an emoji, which has taken the swatch, it is a bar at the row's edge.
-- Right-click the rail (not a
-  session or a project, which have their own menus) for `RailMenu`: Show what each session is doing (the second line
-  for every session; compact, the default, keeps it only for a session that needs you or stopped), Flat / Projects, Sort, Fold all projects
-  (Show all projects once every one is folded), Collapse the rail (`RAIL_TOGGLE_EVENT`). The tick is kept per machine (localStorage `quill.railDetails`).
-- Strip (`StripItem`, ADR 0042): sessions in the rail's order without their projects' names, each one centred `Swatch` ringed by its state (`rl-is-*`:
-  working, compacting and waiting on its agents in the working colour, needs you, at a limit, stopped); without a swatch or a tab colour, two letters
-  of its name (`stripLabel()`). Pinned, a scheduled job, a goal, links and an overlap or hidden-text warning are small marks at its corners. Above them the
-  limits, New session, and while something needs you a key with the count that goes to the next, as Ctrl+J. The foot has the open rail's keys as icons, Servers and
-  Team with a count; in a window up to 900px high, in two columns.
-- `StripWave` (`railKind()` picks the drawing, `railFrames()` in `src/core/wave.ts` draws it, 120 ms a frame): working rolls; background (agents or shells
-  after the turn) a lower roll, dimmed; compacting every bar up, pressed in from both ends nearly flat and back; needs you a knock (every bar up
-  twice, then a pause); limit (waiting for the reset, `LaneSummary.limited`) a dot walking the flat line, dimmed; error a jagged line that dims once a
-  loop; done a staircase to full, lit while unread and dimmed once seen; idle a dotted line. The colour is the state.
-- A list that does not fit ends on a whole row while it is at its top (`useWholeRows()`). In a low window the limits and the file tree give way and scroll; the foot
-  is always whole.
-- Preview card (`PreviewCard` in `SessionRail.tsx`, opened by `usePeek()`): hovering a rail row or strip item
+- Details can be a 48px strip instead of the column (`DetailsRail` in `Rails.tsx`, ADR 0044): the Now block's sections as an icon and a figure
+  each, absent when there is nothing to show. Top to bottom: the toggle; what needs you (everything in that card, counted; yellow for a question, red for a crash or a failed check); plan `4/7`; agents; `+128` over `−34`; servers that are up; context as a ring, captioned Ctx. A hover card says it in words, and a click opens the
+  column at that section (`detailsNext`, `data-now`; kept until the section is drawn, or another reveal, a collapse or another session). Beside the Council it is only the toggle (`CouncilRail`). When a key swaps the two forms with the focus inside, the toggle takes it (`holdDetailsFocus()`). Ctrl+I, Ctrl+Shift+I or the toggle switches, remembered per machine (`DETAILS_THIN_KEY`). Only Compact
+  (its right-click menu) hides it, until the pointer or the keyboard reaches it. No window width collapses it by itself. In dev builds devtools moved to F12 only.
+- Widths (2026-12-22): the inner edge of the open rail and of open Details drags (`ColumnGrip` in `App`, double-click for
+  the usual width), 180 to 340px (268) and 200 to 380px (240), clamped by `columnWidth()` in `src/core/viewprefs.ts`, kept
+  per machine (`quill.railWidth`, `quill.detailsWidth`) and set as `--rail-w` / `--details-w` on `<html>` before the
+  first paint. No grip on a collapsed or compact rail.
+
+## Sidebar
+
+[ADR 0046](../decisions/0046-sidebar-recents-and-projects.md). `Rail` is the open form (256px by default, `--rail-w`), `RailStrip` the collapsed one (56px), `StripPeek` the open form over the windows; code says rail where the UI says sidebar.
+
+- What it lists comes from one pure model, `sidebarModel()` in `src/core/recents.ts`: `open`, `closed` (the last four, more with "N earlier"), each project's `history`, `loose` (no
+  project). A conversation is in exactly one of them. `useSidebarModel()` in `past.ts` feeds it.
+- Order: `openOrder()`. Main's `lanes` array turned round: the last opened is on top, pinned ones first (Session menu, Pin to top / Unpin, `lanePin`), a worker under the session that
+  started it. Nothing moves on a state change. The strip, Ctrl+1-9, Ctrl+Tab and Ctrl+J use the same order (`displayOrder` in `App`). While Ctrl is held, Ctrl+Tab walks the order it started with (`tabRing`).
+- Closed conversations: the `pastConversations` channel (`ipc-servers.ts`): Claude Code's first, then with Codex's threads and Antigravity's conversations, whose lists start
+  those agents (kept ten minutes unless one of theirs closed). Read when a session opens, closes or gets a conversation, and when the window comes back after a minute.
+- Names of closed ones: `named()` in `closednames.ts` puts the app's rename or generated name over the transcript's, in `pickName()`'s order; `closeLane()` records them.
+- A click on a closed one is `reopen()`: `openSessionIn`, the same call as the start screen's Resume, so it is a new tab of the window with the focus. `reopenMoves()` lifts its row into Recents
+  at once, with the activity mark, until the session is on the wire. While it loads, `LaneSummary.sessionId` already names the conversation, so it is not listed twice. A folder that is gone says so.
+- Row (`SessionRow`): its lead (`Lead`: emoji, tab colour, quiet dot), its name, its state (`StateMark` of `railKind()`), and under it the ask (`askLine()`) while it needs you. Double-click or F2 renames, a middle click or Delete
+  closes, Alt+click opens it in another window (`openBeside`), right-click has the rest (Retry, an overlap, Pin, Split). `data-lane` and `.rl-row` are what scripts look for.
+- Marks (`ActivityMark.tsx`): the Tide while it works or compacts, dimmed while its turn is over and what it started still runs (`bgLive()`); a bell when it needs you; a clock at a usage limit; a warning sign when
+  it stopped; a check when it finished and you have not looked. Idle and seen have none. The tabs show the same ones but the check.
+- Projects (`Projects`): a folder per project in your order, then Unsorted. A click folds it (`useOpenProjects()`, `quill.railOpen`, per machine; closed by default), its figure is what is inside.
+  Right-click for its menu; drag it to reorder; drop a session on it to move the session there ([projects](projects.md)).
+- Drag an open row above or below another (`useRowDrop()`): a line shows where it lands, the drop sends the whole order (`laneOrder`). No line where it could not stay (`canDropBeside()`).
+- Find (Ctrl+P, or the glass in the head): name, folder or branch of the open ones, title or folder of the closed ones; Enter opens the first; All / Needs you / Working / Errors narrow the open ones. Esc clears the
+  text, then the state, then closes it. The strip opens first.
+- Keyboard: each list is one Tab stop (`useNav()`), arrows, Home and End walk what is drawn, Left / Right fold a project, Right on an open row goes into its card.
+- Limits and their card: [accounts-and-limits](accounts-and-limits.md). Foot: Layout (one to four windows, `setWindows()` in `App`) and More, which carries the count of dev servers running, red when one crashed.
+- Files (Ctrl+Shift+E, More > Files): the tree between the lists and the limits, closed by default (`quill.railFiles`), its share by the divider (`RAIL_FILES_KEY`); over the windows beside the strip (`FilesOverlay`).
+- Strip: below `STRIP_BELOW` (1440px) or with two windows or more; a pick (Ctrl+Shift+L, the panel key; `railPick`, `RAIL_KEY`) wins until the window's state comes round to it. Only a real change of the automatic state clears it: not
+  the first render, nor the panes filling in at startup. Per session its emoji, else a letter (`monogram()`), ringed in its tab colour if it has one; its state at the corner. The folder key opens `Projects` in a card.
+- Peek (`StripPeek`): 180 ms on the strip slides the open sidebar over the windows; it goes 100 ms after the pointer leaves both, not while a menu or card opened from it is up or you type in it (`held()`). A press on the strip first
+  cancels it. A click within 300 ms of it arriving goes to the tile that was under the pointer. In strip mode F2 renames in the window's tab.
+- Preview card (`PreviewCard` in `SessionRail.tsx`, opened by `usePeek()`): hovering a sidebar row
   for 250 ms, or giving it keyboard focus, opens a card beside it. It is interactive: it stays open while the
   pointer is over the row or the card (160 ms to cross the gap), Right arrow on the focused row moves focus
   into it, and Esc, leaving, a click on the row (which opens the session) or focus moving elsewhere closes it.
@@ -212,7 +166,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   well with what it is doing or waiting on (`Waiting on 2 agents · Explore` while `bgLive`, the latest tool
   while working, the plan / question line, the error, Finished) and when, plus the workflow phase bar; what
   Claude last said (`gist`, else the latest reply line in `peek.tail`); one line of numbers (+/- in N files from
-  `changeStats`, ctx %, servers as links); overlaps and warnings in amber; model, mode and branch at the foot
+  `changeStats`, ctx %, servers as links); its project, goal, links, schedule and unsaved files, which the row leaves out; overlaps and warnings in amber; model, mode and branch at the foot
   with Enter / Open (and Retry on an error). Queueing and Interrupt are in the session itself.
   A followed session's card is read-only.
 - Main feeds the card through `LaneSummary.peek` (`peekOf()`: walks back from the transcript's end to this
@@ -225,24 +179,6 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   area (`.l-peek`, `.r-peek`), and it slides back 100 ms after the pointer leaves it, not while a menu is open
   (`peekSide` in `App`, a class set on the body directly so a peek never re-renders the app). What slides out is always the expanded form (the full session rail, the full Details), even when that rail is
   set to collapsed.
-- Details can be a 48px strip instead of the column (`DetailsRail` in `Rails.tsx`, ADR 0044): the Now block's sections as an icon and a figure
-  each, absent when there is nothing to show. Top to bottom: the toggle; what needs you (everything in that card, counted; yellow for a question, red for a crash or a failed check); plan `4/7`; agents; `+128` over `−34`; servers that are up; context as a ring, captioned Ctx. A hover card says it in words, and a click opens the
-  column at that section (`detailsNext`, `data-now`; kept until the section is drawn, or another reveal, a collapse or another session). Beside the Council it is only the toggle (`CouncilRail`). When a key swaps the two forms with the focus inside, the toggle takes it (`holdDetailsFocus()`). Ctrl+I, Ctrl+Shift+I or the toggle switches, remembered per machine (`DETAILS_THIN_KEY`). Only Compact
-  (its right-click menu) hides it, until the pointer or the keyboard reaches it. No window width collapses it by itself. In dev builds devtools moved to F12 only.
-- The rail's foot (ADR 0013 amendment 2026-11-15): a `Files · <project>` row (with the count of files this
-  session changed) shows or hides the file tree under the session list, as Ctrl+Shift+E does; closed by
-  default (`quill.railFiles`). Open, the tree keeps its share at the foot (2/5 by default,
-  the divider resizes it, `RAIL_FILES_KEY`) and the list has the rest. Under the row: New session and the collapse button.
-  Since 2026-11-25 (design F2) the foot is the prompt's key panel (the CHANGED well above it went 2026-12-09:
-  the Changes tab's record has the changed files) (`.pc-act.pk.rl-keys`): Files (shows / hides the tree,
-  Ctrl+Shift+E; lit while open), Servers and Team. The `Files · <project>` row and the Queue
-  row are gone (the QUEUE key too, ADR 0033). Under them (`RailNav`, ADR 0042): Layout (one to four windows, `setWindows()` in `App`), Commands (Ctrl+K), Settings, Menu. The collapse key is in the head, New session above the list.
-- Widths (2026-12-22): the inner edge of the open rail and of open Details drags (`ColumnGrip` in `App`, double-click for
-  the usual width), 180 to 340px (268) and 200 to 380px (240), clamped by `columnWidth()` in `src/core/viewprefs.ts`, kept
-  per machine (`quill.railWidth`, `quill.detailsWidth`) and set as `--rail-w` / `--details-w` on `<html>` before the
-  first paint. No grip on a collapsed or compact rail.
-- In strip mode F2 renames in the window's tab (no card to rename in).
-
 
 ## Suggestions (design S1, 2026-12-09)
 
@@ -271,16 +207,15 @@ field, a dialog, a menu, a waiting box; the listener in `App`). `QUILL_VIEW=serv
 Both rails (the session rail on the left, Details on the right) follow the same rules, so a control is where you
 expect it on either side. New rail controls follow them too.
 
-1. Three forms, the same words everywhere: **Open** (full width), **Collapsed** (84px on the left, 48px on the right), **Compact** (no width; slides
-   out over the work area from its window edge for the pointer, for keyboard focus inside it and for the tour). Menus say "Collapse the rail" / "Open the
-   rail", "Collapse Details" / "Open Details", "Compact: hide until hovered".
+1. Three forms, the same words everywhere: **Open** (full width), **Collapsed** (56px on the left, 48px on the right), **Compact** (no width; slides
+   out over the work area from its window edge for the pointer, for keyboard focus inside it and for the tour). Menus say "Collapse the sidebar" / "Open the
+   sidebar", "Collapse Details" / "Open Details", "Compact: hide until hovered".
 2. One key per rail toggles Open and Collapsed: Ctrl+Shift+L (sessions), Ctrl+I (Details; Ctrl+Shift+I does the same).
-3. The collapse / open button has the panel icon of its side (`panel-left-*`, `panel-right-*`): the session rail's is first in its head
+3. The collapse / open button has the panel icon of its side: the sidebar's is first in its head
    (ADR 0042), Details' (`DetailsToggle`) is at its upper right, under Windows' own buttons, at the same spot open and collapsed (ADR 0044).
-4. Sections fold the same way: a click on the section's side label folds it to one line (lamp and name). Fold all /
-   Show all is in each rail's right-click menu.
+4. Sections fold by a click on their name. Fold all is in each rail's right-click menu.
 5. Right-click anywhere on a rail that has no menu of its own (a session or a project have theirs) opens the rail's
-   menu, always laid out the same: the rail's name; what it shows (checkboxes; the session rail's Sort); a rule; Compact; a rule; Fold all;
+   menu, always laid out the same: the rail's name; what it shows (checkboxes, Details only); a rule; Compact; a rule; Fold all;
    Collapse / Open with its key.
 6. Every right-click menu the app draws is a rack unit (design P1, `RackMenu.tsx`): a gutter with the lamp of what it
    acts on and its name reading down, groups under small mono rules, 30px rows with a line icon and a key cap,
@@ -295,6 +230,7 @@ expect it on either side. New rail controls follow them too.
 |---|---|---|
 | `lanes.json` | `save()` (300 ms debounce, async temp-file-and-rename via `laterWriter()`; a pending change is written synchronously on quit) / `restore()` | open sessions: cwd, conversation id, resume plan, names, account, seed, follow flag, team links (`savedId`, orchestrator, peers, role, team note, allow orchestration); focus; last limits |
 | `lane-pids.json` | `writePids()` (150 ms debounce, same `laterWriter()`) | Claude process pid per session, read by the user's `ports.ps1` |
+| `closed-names.json` | `keepClosedName()` (300 ms debounce) | the app's rename and generated name of the last 500 closed conversations |
 | `trusted-folders.json` | `trustFolder` channel | folders whose third-party settings were accepted |
 
 Each session runs the user's installed `claude.exe` when present (`claudeExecutable()`).
@@ -336,7 +272,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   (`newAgentLane` in `ipc-plans.ts`; one not signed in is off with a hint), and the start screen's usage deck lists
   every account of the three alike: a click runs the blank session on it (`setLaneAccount`, `Home.tsx`).
   The Welcome sheet's first row is Agents (whichever are signed in), and its copy names all three.
-- Right-click a rail row or strip item (or the Menu key / Shift+F10 on it): `SessionMenu`
+- Right-click a sidebar row or strip tile (or the Menu key / Shift+F10 on it): `SessionMenu`
   (`src/renderer/src/SessionMenu.tsx`, opened through `useSessionMenu()` in `SessionList.tsx`), Windows
   Terminal's tab menu with its wording: Change tab color, Rename tab, Duplicate tab. Between Rename and Duplicate, on a session that has run and is not working or asking: Poke: carry on (`POKE_TEXT`, sent as a prompt: pick up where you left off after the app closed under it). Pair with... lists the other open sessions: a click pairs the two as peers, or unpairs ([orchestration](orchestration.md)). Arrows and Enter
   move and pick, Tab / Shift+Tab cycle inside it at every stage, Esc / a click outside / a pick closes
@@ -354,7 +290,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   pane title takes it. Duplicate tab (`duplicateLane` IPC) opens a new session right after the source
   in the same folder, with its account, colour, mark, model and effort and a fresh conversation, and
   focuses it.
-- Middle-click a rail row or strip item closes the session (same path as the close button / Delete). The row goes
+- Middle-click a sidebar row or strip tile closes the session (same path as the close button / Delete). The row goes
   and focus moves in the same frame, before main answers; a close main never confirms is put back after 1.5 s
   (`closing`, `optimisticLanes()`; architecture, The renderer side of the wire). Picking a session focuses it the
   same way (`focusSession()`).
@@ -376,14 +312,20 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/renderer/src/DetailsNow.tsx`: `NowBlock`, `useNow()`, `DetailsToggle`, `detailsNext`, `revealInDetails()`, `askWords()`
 - `src/core/now.ts`: `nowSummary()`, `planLine()`, `diffLine()`
 - `src/renderer/src/Start.tsx`: `Start`
-- `src/renderer/src/SessionList.tsx`: `LaneCard`, `Rail`, `RailSessions`, `RailStrip`, `FilesOverlay`, `useSessionMenu()`, `StatusGlyph`, `StripWave`, `railKind()`, `StripItem`
+- `src/core/recents.ts`: `sidebarModel()`, `reopenMoves()`, `openOrder()`, `asOpened()`, `laneOrderOf()`, `closedWhen()`, `historyWhen()`, `monogram()`
+- `src/main/closednames.ts`: `keepClosedName()`, `closedName()`, `named()`
+- `src/renderer/src/Sidebar.tsx`: `Rail`, `RailStrip`, `StripPeek`, `SessionRow`, `PastRow`, `Projects`, `Lists`, `Foot`
+- `src/renderer/src/past.ts`: `useSidebarModel()`, `reopen()`
+- `src/renderer/src/ActivityMark.tsx`: `ActivityMark`, `StateMark`, `railKind()`, `markKind()`, `TideDefs`
+- `src/renderer/src/SessionList.tsx`: `sessionDrag()`, `useSessionMenu()`, `Swatch`, `RailFiles`, `FilesOverlay`
 - `src/renderer/src/SessionMenu.tsx`: `SessionMenu`, `TAB_COLORS`, `CustomPicker`
 - `src/renderer/src/MenuBar.tsx`: `MenuBar`, `MenuApp`, `MenuPane`
 - `src/main/wire.ts`: `WinAction`, `WinInfo` (the winAction channel)
-- `src/renderer/src/SessionRail.tsx`: `railGroups()`, `railOrder()`, `stateCounts()`, `usePeek()`, `PreviewCard`
+- `src/renderer/src/SessionRail.tsx`: `stateCounts()`, `usePeek()`, `PreviewCard`
 - `src/renderer/src/ui.tsx`: `Sigil` (per-project pixel mark)
 
 ## Traps
+- A new way to list saved conversations has to answer from `demoConversations()` in a demo run, as `listSessions` and `pastConversations` do, or a screenshot shows real titles.
 - Demo and snapshot runs must never call `save()` or `writePids()` for real; both return early
   on `DEMO` / `SNAPSHOT`.
 - A hidden tab's pane stays mounted: a window-level listener or a portal menu inside a pane checks its session's id, `active` or `TickPause`,
@@ -398,9 +340,8 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   (the last four open the right-click menu, the menu then Change tab color, the colour flyout and the custom picker on the Harbor demo session). The snapshot
   window is 1600x1000 cut down to the display, or exactly the size `QUILL_SNAP_SIZE` gives, which may exceed the display (full rail); `narrow` and `narrow-files` (renderer-only views) force strip
   mode and lay out at 1280x800 scaled by 1.25, the second with the file overlay open.
-- Rail redesign: `bash scripts/shots.sh <dir> main narrow narrow-hover rail-peek rail-peek-needs`. `narrow-hover`
-  opens the first strip item's preview card (the Reach session, needs you), `rail-peek` the second rail row's
-  (LP, working), `rail-peek-needs` the first rail row's (the needs-you card in the expanded rail).
+- Sidebar: `bash scripts/shots.sh <dir> main projects-open usage-card strip strip-peek strip-usage strip-projects narrow narrow-hover rail-peek rail-peek-needs`. `rail-peek`
+  opens the card of the first working session, `rail-peek-needs` of the one that needs you, `narrow-hover` the same from the strip's peek.
 - Menus: `bash scripts/shots.sh <dir> menu menu-session menu-edit menu-go menu-alt` (View, Session, Edit and Go
   open; the list in Alt mode with access keys underlined).
 - Details: `bash scripts/shots.sh <dir> details-busy details-open details-thin details-quiet inspector tabs-grid-thin`.
@@ -409,12 +350,13 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 ## Window edges and menus
 There is no title row ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)); Windows' own min / max / close (`titleBarOverlay`, 138 x 32px) lie over the top right corner.
 
-- The window drags by `.ru` (the rail head), and by `.win-drag`: the gutter along the top (`--gap-top`) and the empty band over Details. Buttons in them are
+- The window drags by `.sb-head` (the sidebar's head), and by `.win-drag`: the gutter along the top (`--gap-top`) and the empty band over Details. Buttons in them are
   `no-drag`. Never a pane header: a drag region swallows every mouse event and maximizes on a double-click.
 - Details starts below the buttons. With Details thin or compact, `--corner` (set by `areaStyle()` in `App` on the top right area only) keeps that
   pane's header clear of them by `--cap-over`; the other center screens start lower.
 - `MenuBar` (`src/renderer/src/MenuBar.tsx`) is always mounted in `App`, as it owns the palette, About and the Alt tap. Its list of titles shows
-  over the rail's Menu key (`.rl-menu`, `OPEN_MENUS`), or at the window's bottom left while the rail is hidden.
+  over the sidebar's More key (`.rl-menu`, `OPEN_MENUS`), or at the window's bottom left while the sidebar is hidden. Its first four, Files, Servers, Team and Commands, act by themselves
+  (`MenuDef.run`) and Settings comes next; a rule, then the menus. An Alt tap starts on Session, below them.
 - Menus and items (each calls the same function as its shortcut; `MenuApp` is built in `App`, and the pane's
   part comes from `PaneApi`: `command()` runs `/resume`, `/rewind`, `/help` through `runLocalCommand()`, `find()`
   opens transcript mode with its `/` search):
@@ -426,20 +368,20 @@ There is no title row ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)); 
     act. Find in transcript.
   - View (checkmarks): Session list (Ctrl+Shift+L), Files (Ctrl+Shift+E), Thin Details (Ctrl+I)
     Transcript mode (Ctrl+O), Wrap long lines (Alt+Z), Follow edits (Ctrl+Shift+F).
-  - Go: Next session needing you (Ctrl+J, with the count), sessions 1-9 in the rail's order with their state dot
+  - Go: Next session needing you (Ctrl+J, with the count), sessions 1-9 in the sidebar's order with their state dot
     and Ctrl+N (check on the focused one), then Servers, Usage and Council (Schedule and Queue were removed in
     ADR 0033).
   - Window: Minimize, Maximize / Restore; in dev also Reload (F5) and Toggle devtools (F12).
   - Help: Keyboard shortcuts (`/help`), About (`APP_NAME`, app, Electron and Claude Code versions).
-- Mouse: a click on a title or 120 ms of moving over it opens its menu, the Menu key, a click outside, a resize or the window losing
+- Mouse: a click on a title or 120 ms of moving over it opens its menu, the More key, a click outside, a resize or the window losing
   focus closes. A click on a drag region does not reach the page, so it does not close an open menu.
 - Keys: see [composer-and-keys](composer-and-keys.md). While the list holds the keyboard it carries
   `aria-modal`, so the app's other key layers stand down (deliberate, commented in `MenuBar`).
-- The View menu holds layout only (session list, Files, Details, transcript mode, follow edits for this session, the compact rail and Details) and ends with Chat settings…; the chat's preferences (dense transcript, wrap, turn times, Now header) live only in Settings > Chat since 2026-12-21, their keys unchanged.
+- The View menu holds layout only (session list, Files, Details, transcript mode, follow edits for this session, the compact sidebar and Details) and ends with Chat settings…; the chat's preferences (dense transcript, wrap, turn times, Now header) live only in Settings > Chat since 2026-12-21, their keys unchanged.
 
 ## No status bar
 The window has no bottom status bar: its counts (working, needs you, finished) repeated the session list, and the
-space goes to the panes. Ctrl+J still jumps to the next session that needs you (the rail's button shows which).
+space goes to the panes. Ctrl+J still jumps to the next session that needs you (its row and its tab show which).
 Toasts float over the bottom-right corner (`toast-float`); the empty live region stays mounted for screen readers.
 
 ## Details: what the CLI needs a command for

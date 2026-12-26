@@ -119,7 +119,7 @@ A queued agent (id `#<index>`) has no log yet. Idle: the window compares `lastAc
 | Details, in Work | `WorkflowSection` (filled into the `DetailsWorkflow` slot; design W1 + W2, 2026-11-24): a recessed panel with the run name (opens the run), its lamp and time, a phase bar with the phase names (click one to show its agents), a dot per agent and done/total, the shown phase's agents as lamp rows with times, then time and tokens; `detailsRuns()`: while a run is live, then until your next prompt (own sessions; never a run read back before your first turn) or 30 s (followed) |
 | Chat pane | `WorkflowView`, the run view (design M1: phase bar, phase rail and agent rows, the selected agent in full; `phasesOf()`), see below |
 | Transcript | the Workflow call's row (`WorkflowCallRow` in `Transcript.tsx`) adds the run's live `(4m 12s · ↓ 412.6k tokens)` and, while it runs, `(ctrl+o to expand)`; a click opens the run view |
-| Rail row, second line | `LaneSummary.workflow` (`runProgress()` in main): the phase at work with its done and total agents (Verify, 1 of 3), a red `✕N` for failed agents; the ports before it shrink and ellipse so it reads whole |
+| A sidebar row's hover card | `LaneSummary.workflow` (`runProgress()` in main): the phase at work with its done and total agents (Verify, 1 of 3), a red `✕N` for failed agents |
 
 - Opening: Enter or a click on the dock row, a click on the run name in Details (`openRunIn()`,
   `RUN_EVENT`), or Ctrl+O on a focused dock run row. The app-wide Ctrl+O is transcript mode only; from the

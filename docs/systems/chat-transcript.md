@@ -153,9 +153,9 @@ exactly the earlier look.
   'up', else `↓`. The brackets show only with tokens, thinking, compaction or past 16 s.
   `thinkingWord()` adds ` with <effort> effort`; `thought for Ns` shows for 2 s after a thinking block
   (after at least 2 s of 'thinking'), then clears.
-- The frame is the three-cell Fine wave (`waveLongFrame()`, ADR 0024), drawn as pixel dots (`WaveDots`), on the
-  wall clock so it rolls in step with the rail; not the CLI's star.
-- An API retry (`State.retry`) replaces the row (`RetryLine`): red `API error` after a flatline of dots (`WAVE_FLAT`) (the error text from
+- The mark is the Tide (`ActivityMark`, ADR 0046), on the wall clock so it moves in step with the sidebar's; not the
+  CLI's star.
+- An API retry (`State.retry`) replaces the row (`RetryLine`): red `API error` after a warning sign (the error text from
   attempt 3) ` · Retrying in 12s · attempt 2/10`; kinds `stalled` (`Waiting for API response · will
   retry in …`), `auto_mode_unavailable`, `low_priority_waiting`, `rate_limit` (`<Limit> reached`).
 - The `⎿` line under it (`SpinnerSub` in `src/renderer/src/Tasks.tsx`), first that applies: during a retry, the overload hint ` If it persists, check

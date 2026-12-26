@@ -47,10 +47,10 @@ Extra Claude subscriptions per session, and the 5-hour / weekly limit readout.
   switch order and `pingUsage()` never see it. Settings > Accounts shows its row (no rename, default or Remove).
 - `src/main/codexAccount.ts` keeps one long-lived `codex app-server` (`AppServer` in `src/core/codex.ts`, started on
   first use and again after it exits): `refreshCodex()` reads account/read and account/rateLimits/read on every
-  `pollUsage()` and the rail head's Sync; `watchCodex()` passes on account/rateLimits/updated and account/updated
+  `pollUsage()` and the usage card's Sync; `watchCodex()` passes on account/rateLimits/updated and account/updated
   as they come. `codexLimits()` turns a snapshot into the app's windows (`five_hour` from the 300-minute window,
   `seven_day` from the 10080-minute one), stored in `limitsSeen` under its id like any account.
-- `limitAccounts()` (`Accounts.tsx`) is every account with limits to show: `UsageTable` and `LimitCard`,
+- `limitAccounts()` (`Accounts.tsx`) is every account with limits to show: the sidebar's lines and card,
   Settings > Accounts and the Usage screen. The card's "has room" annunciator
   names only Claude accounts. Home's usage deck lists every account too.
 - The prompt strip's account cell (`accountCell` in `Pane.tsx`) lists the Claude accounts, then the Codex login:
@@ -124,7 +124,7 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
   access token in Claude Code's credentials file and never refreshes it (an expired one is skipped
   until Claude Code refreshes it); a setup-token whose scope the endpoint refuses is not asked again.
 - Saved setup-token accounts can't read that endpoint (their token lacks the `user:profile` scope,
-  so it also can't say whose account it is). The rail head's Sync button (`syncUsage()`) reads them
+  so it also can't say whose account it is). The usage card's Sync (`syncUsage()`) reads them
   by `pingUsage()`: a one-word Haiku message with no tools, settings or history, keeping the
   `rate_limit_event` numbers it answers with (about $0.0003 and 10-15 s each).
 - Main merges them per account into `limitsSeen` in `lanesWire()` (only a lane's new numbers, so
@@ -143,23 +143,19 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 - The briefing is frozen per conversation (`frozenBrief`, saved with the lanes): every restart of a conversation (an
   account move, a model change, the app restarting) sends the same text, so the prompt cache holds and the
   conversation is not read again in full. A new briefing is made only for a new conversation.
-- `UsageTable` is the rail's head ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)): a row per signed-in account (`limitAccounts()`), 5 hours and
-  week, each a percent, its reset ('3:40p' within a day, else the weekday) and a bar toned by `meterTone`. No reading, or a
-  window that has reset: a dash and no bar. Sync and the collapse key are in its heading row; a click on a row opens Accounts.
-  The focused session's account is filled and bold. Under 266px of rail the readings go below the name. Collapsed, an account is the provider's mark with two
-  letters of its name, a bar for 5 hours over one for the week (an outline where there is no reading) and the higher percent.
-- Hovering the rows (a quarter second) opens `LimitCard` beside the rail: per account its 5-hour figure, its meter running
-  faintly on to where this pace lands by the reset (`limitPace()` in `src/main/usage.ts`: the rise over the last hour of
-  samples in this window, IPC `limitPace`; 'runs out' and the time when it would pass 100 first), the week under it, a
-  countdown to the reset with its time, and how many sessions run on it; along the foot, an account near its limit and,
-  then, the one with the most room (`npx tsx scripts/perf/probe-limits.ts <outDir>` shoots it).
+- `SidebarUsage` is the sidebar's foot ([ADR 0046](../decisions/0046-sidebar-recents-and-projects.md)): a line per AI that has an account (Claude, Codex, Antigravity), with the highest 5-hour and week reading of its
+  accounts, toned by `meterTone`. No reading, or a window that has reset (`liveWindow()`): a dash. Collapsed, the AI's mark with a bar for 5 hours over one for the week.
+- A click on any of them opens the card (`UsageCard`, in `SidePopover`: Esc, a press outside, another session or the keyboard leaving closes it): every account (`limitAccounts()`) with both windows as a bar, a percent and
+  its reset ('3:40p' within a day, else the weekday), the time left, how many sessions run on it, the focused session's in bold. The 5-hour bar runs faintly on to where this pace lands by the reset
+  (`limitPace()` in `src/main/usage.ts`: the rise over the last hour of samples in this window, IPC `limitPace`), in words 'pace 62%', or 'runs out' and when. Below, an account near its limit and the one with the most room.
+  Sync and Accounts (Settings) are in its head (`npx tsx scripts/perf/probe-limits.ts <outDir>` shoots it).
 - Hitting a limit: Claude Code's own message text is the line (`apiErrorEntry()`); with none,
   `apiErrorNote()` / `limitReset()` word it; `armAutoContinue()` schedules
   "Continuing automatically at <time> · Esc to cancel" (`cancelAutoContinue()`, `continueNow()`).
 
 ## Settings
 
-- `Settings` (the rail foot's Settings, Ctrl+,, the Settings menu, or a click on the limits) has three pages: Accounts (first; Ctrl+, opens
+- `Settings` (More > Settings, Ctrl+,, or Accounts in the usage card) has three pages: Accounts (first; Ctrl+, opens
   it), Appearance and Chat (keys 1-3 switch; Words folded into Chat 2026-12-21). Chat (`ChatSettings` in `Accounts.tsx`) is
   the one home of the chat's view preferences (dense transcript, turn times, now header, wrap, diff layout, follow edits for
   new sessions, vim keys; the keys Ctrl+Shift+D and Alt+Z still flip theirs) beside a small live preview, then Words. Studio draws the sidebar as a SETTINGS rack unit with numbered pages and the Chat rows in rack units (design W1); design C1 gives each row a lamp (lit when on) and the switches as OFF / ON key pairs (`cs-sw`, the diff layout as UNIFIED / SIDE BY SIDE keys).
@@ -236,7 +232,8 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 - `src/core/limits.ts`: `apiErrorNote()`, `limitReset()`, `planReset()`
 - `src/core/memoryfiles.ts`: `memoryFilesFor()`, `MEMORY_NAMES`
 - `src/core/mcpconfig.ts`: `parseCodexMcp()`, `parseAgyMcp()`, `readMcp()`
-- `src/renderer/src/Accounts.tsx`: `Settings`, `AccountName`, `UsageTable`, `limitAccounts()`
+- `src/renderer/src/Accounts.tsx`: `Settings`, `AccountName`, `limitAccounts()`, `liveWindow()`
+- `src/renderer/src/SidebarUsage.tsx`: `SidebarUsage`, `UsageCard`, `SidePopover`
 - `src/main/codexAccount.ts`: `CODEX_ID`, `codexInfo()`, `refreshCodex()`, `watchCodex()`
 - `src/core/codex.ts`: `codexLimits()`, `AppServer`
 - `src/core/words.ts`: `Words`, `cleanWords()`, `wordPool()`, `pickWord()`

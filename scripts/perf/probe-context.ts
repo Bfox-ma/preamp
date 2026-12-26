@@ -19,7 +19,7 @@ async function main() {
   };
   try {
     await sleep(4500);
-    console.log('opened:', await ev(`(() => { const row = [...document.querySelectorAll('.lane.rl-row, .strip-item')].find((e) => e.textContent.includes('Reach phase 2')); if (!row) return false; row.click(); return true; })()`));
+    console.log('opened:', await ev(`(() => { const row = [...document.querySelectorAll('.rl-row, .sb-tile')].find((e) => e.textContent.includes('Reach phase 2')); if (!row) return false; row.click(); return true; })()`));
     await sleep(1500);
     console.log('lines:', await ev(`(() => { const l = document.querySelectorAll('.ctx-line'); l[0]?.scrollIntoView({ block: 'center' }); return l.length; })()`));
     await sleep(600);

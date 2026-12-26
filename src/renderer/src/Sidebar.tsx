@@ -962,7 +962,7 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
         })}
       </div>
       <i className="sb-hr" />
-      <button ref={folder} className="sb-ib" aria-label="Projects" aria-haspopup="dialog" aria-expanded={projects} title="Projects and their earlier sessions" onClick={() => setProjects((v) => !v)}>
+      <button ref={folder} className="sb-ib" aria-label="Projects" aria-haspopup="dialog" aria-expanded={projects} title="Projects and their earlier sessions" onMouseDown={(e) => e.preventDefault()} onClick={() => setProjects((v) => !v)}>
         <Glyph n="folder" />
       </button>
       <span className="sb-sp" />
@@ -994,8 +994,8 @@ const SLIDE_MS = 160;
 /** A click this soon after the peek slid under the pointer was meant for the strip. */
 const MEANT_MS = 300;
 const STRIP_W = 56;
-/** Something opened from the peek, or the keyboard in it, holds it out. */
-const held = () => !!document.querySelector('.rk-menu, .smenu-wrap, .mbar.active, .sb-pop, .peek, .sb-over :focus-visible');
+/** Something opened from the peek, or typing in it, holds it out. Not any focus: a card gives it back to its key, and the peek would stay. */
+const held = () => !!document.querySelector('.rk-menu, .smenu-wrap, .mbar.active, .sb-pop, .peek, .sb-over input:focus');
 const PEEK_VIEW = INITIAL_VIEW === 'strip-peek' || INITIAL_VIEW === 'narrow-hover';
 
 /**
