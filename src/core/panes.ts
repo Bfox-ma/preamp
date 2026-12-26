@@ -67,6 +67,29 @@ export function paneDrop(sl: Slots, id: string, at: number | 'here' | 'right' | 
 
 export type Panes = { slots: (string | null)[]; stacks: string[][] };
 
+export function meters(
+  stack: readonly string[],
+  visibleId: string | null,
+  of: (id: string) => { engine: string; ctxPct?: number | null } | undefined,
+): { id: string; engine: string; pct: number | null }[] {
+  const active = visibleId !== null && stack.includes(visibleId) ? of(visibleId) : undefined;
+  const byEngine = new Map<string, { id: string; engine: string; pct: number | null }>();
+  for (const id of stack) {
+    if (id === visibleId) continue;
+    const tab = of(id);
+    if (!tab || tab.engine === active?.engine) continue;
+    const pct = tab.ctxPct ?? null;
+    const best = byEngine.get(tab.engine);
+    if (!best || (pct !== null && (best.pct === null || pct > best.pct))) {
+      byEngine.set(tab.engine, { id, engine: tab.engine, pct });
+    }
+  }
+  const others = [...byEngine.values()];
+  return active && visibleId !== null
+    ? [{ id: visibleId, engine: active.engine, pct: active.ctxPct ?? null }, ...others]
+    : others;
+}
+
 export function normalize(p: Panes, known?: ReadonlySet<string>): Panes {
   const slots = Array.from({ length: MAX_PANES }, (_, q) => p.slots[q] ?? null);
   const owners = new Map<string, number>();

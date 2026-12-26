@@ -1,9 +1,72 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, changeLayout, close, find, fromSlots, normalize, packSlots, paneDrop, pick, quadArea, slotCells, tidySlots, visible } from '../src/core/panes';
+import { add, changeLayout, close, find, fromSlots, meters, normalize, packSlots, paneDrop, pick, quadArea, slotCells, tidySlots, visible } from '../src/core/panes';
 import type { Panes, Slots } from '../src/core/panes';
 
 const nameOf = (id?: string) => id?.toUpperCase() ?? 'session';
+
+test('meters keeps the visible tab when every tab shares its engine', () => {
+  const tabs: Record<string, { engine: string; ctxPct: number }> = {
+    a: { engine: 'claude', ctxPct: 20 }, b: { engine: 'claude', ctxPct: 80 },
+  };
+  assert.deepEqual(meters(['a', 'b'], 'a', (id) => tabs[id]), [
+    { id: 'a', engine: 'claude', pct: 20 },
+  ]);
+});
+
+test('meters includes both engines', () => {
+  const tabs: Record<string, { engine: string; ctxPct: number }> = {
+    a: { engine: 'claude', ctxPct: 20 }, b: { engine: 'codex', ctxPct: 30 },
+  };
+  assert.deepEqual(meters(['a', 'b'], 'a', (id) => tabs[id]), [
+    { id: 'a', engine: 'claude', pct: 20 }, { id: 'b', engine: 'codex', pct: 30 },
+  ]);
+});
+
+test('meters picks the highest percentage, keeping engine order and breaking ties by stack order', () => {
+  const tabs: Record<string, { engine: string; ctxPct: number }> = {
+    a: { engine: 'codex', ctxPct: 10 },
+    b: { engine: 'claude', ctxPct: 40 },
+    c: { engine: 'codex', ctxPct: 80 },
+    d: { engine: 'codex', ctxPct: 80 },
+  };
+  assert.deepEqual(meters(['a', 'b', 'c', 'd'], null, (id) => tabs[id]), [
+    { id: 'c', engine: 'codex', pct: 80 }, { id: 'b', engine: 'claude', pct: 40 },
+  ]);
+});
+
+test('meters ranks missing percentages below zero and retains engines without a percentage', () => {
+  const tabs: Record<string, { engine: string; ctxPct?: number | null }> = {
+    a: { engine: 'codex', ctxPct: null },
+    b: { engine: 'claude', ctxPct: null },
+    c: { engine: 'antigravity' },
+    d: { engine: 'codex', ctxPct: 0 },
+  };
+  assert.deepEqual(meters(['a', 'b', 'c', 'd'], null, (id) => tabs[id]), [
+    { id: 'd', engine: 'codex', pct: 0 },
+    { id: 'b', engine: 'claude', pct: null },
+    { id: 'c', engine: 'antigravity', pct: null },
+  ]);
+});
+
+test('meters skips unknown ids, including an unknown visible tab', () => {
+  assert.deepEqual(meters(['missing', 'a', 'unknown'], 'missing', (id) => (
+    id === 'a' ? { engine: 'claude', ctxPct: 20 } : undefined
+  )), [{ id: 'a', engine: 'claude', pct: 20 }]);
+});
+
+test('meters puts a later visible tab first', () => {
+  const tabs: Record<string, { engine: string; ctxPct: number }> = {
+    a: { engine: 'claude', ctxPct: 20 }, b: { engine: 'codex', ctxPct: 30 },
+  };
+  assert.deepEqual(meters(['a', 'b'], 'b', (id) => tabs[id]), [
+    { id: 'b', engine: 'codex', pct: 30 }, { id: 'a', engine: 'claude', pct: 20 },
+  ]);
+});
+
+test('meters returns an empty array for an empty stack', () => {
+  assert.deepEqual(meters([], 'a', () => ({ engine: 'claude', ctxPct: 20 })), []);
+});
 
 test('packSlots fills the default quadrants and caps the list at four', () => {
   assert.deepEqual(packSlots([]), [null, null, null, null]);
