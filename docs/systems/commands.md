@@ -171,7 +171,22 @@ sessions run the listed hooks (`hooks: true` in `addLane()`); its one-shot side 
 Screenshot views (`?view=`): status, config, usage, help, permissions, mcp, tasks, resume, effort, export,
 add-dir, thinking, hooks, copy (`DIALOG_VIEWS` in Pane.tsx).
 
+## Compact: the wrap-up (ADR 0049)
+
+The Compact keys (`CompactKey`, Details, the palette) do not send `/compact`. They call the `wrapup` IPC, which runs the session's `Wrapup` (`src/core/wrapup.ts`):
+
+1. `press()` looks at the session again (`allowed`) and sends `HANDOFF` with `Engine.send`'s `turn` option. Busy, or a box waiting: the engine queues it.
+2. The engine's `OwnTurn` keeps it apart in the queue (`takeQueued()`, `Session.drain()`) and reports that turn alone: `turnStarted`, `turnEnded` with ok, stopped or failed, or `turnDropped` when it never became one.
+3. `reduceWrapup()` answers a note that ended well with `compactCommand()`, sent the same way, ahead of the queue. For it, ok means that the engine saw the conversation compacted (Claude's `compact_boundary`, Codex's `contextCompaction` item, agy's end of its `/compact`).
+4. `stopTurn()` calls `Wrapup.stop()` before `interrupt()`. `/clear`, closing and an account change call `reset()`.
+
+What Stop does to a running compaction: Claude Code and Codex end it, and the conversation stays as it was (both seen in a real run). Antigravity gets `session/cancel`, as for its own `/compact` (tests only).
+
+`HANDOFF` in plan mode is sent without the ask for a plan, and raises no plan box. Tests: `tests/wrapup.test.ts` (the reducer), `tests/wrapup-engines.test.ts` (the three engines against stand-ins). Real check: `npx tsx scripts/check-wrapup.ts claude|codex`.
+
 ## Key symbols
+- `src/core/wrapup.ts`: `HANDOFF`, `KEEP`, `CODEX_COMPACT_PROMPT`, `compactCommand()`, `reduceWrapup()`, `statusLine()`, `endNote()`, `Wrapup`
+- `src/core/ownturn.ts`: `OwnTurn`, `TurnEvent`
 - `src/renderer/src/Commands.tsx`: `LOCAL`, `TERMINAL_ONLY`, `mergeCommands()`, `sourceOf()`, `matchCommands()`, `slashRows()`, `recentCommands()`, `noteCommand()`, `pinnedCommands()`, `togglePin()`, `findCommand()`, `SlashMenu`, `runLocalCommand()`, `parseCommand()`, `CommandCtx`, `DialogReq`, `ModelPicker`, `resumeCommand()`, `effectiveEffort()`
 - `src/renderer/src/Dialogs.tsx`: `SettingsDialog`, `HelpDialog`, `ShortcutsGrid`, `PermissionsDialog`, `AddDirDialog`, `ContextGridView`, `McpDialog`, `TasksDialog`, `ResumePane`, `MemoryDialog`, `EffortDialog`, `ExportDialog`, `CopyPicker`, `ThinkingDialog`, `HooksDialog`, `HOOK_EVENTS`, `cfgKind()`, `CFG_COMPARE`, `amItems()`, `hookWhere()`
 - `src/main/ipc-settings.ts`: `editSettings()`, `editJson()`, `settingsLayers()`, `configRows()`, `configWrite()`, `ConfigRow`, `StatusInfo`, `PermRules`, and the IPC channels statusInfo, statusAccount, configSet, outputStyles, permRules, permEdit, removeDir
@@ -233,6 +248,8 @@ files, read-only servers: [accounts-and-limits](accounts-and-limits.md)). /add-d
 (`writableRoots`, from its next turn); Antigravity has no such thing in the app. In Codex its own entries come from the engine
 (`CodexEngine.loadCommands()`): /compact and Codex's skills (skills/list); `/skill-name` sends a skill input. /clear,
 /model, /effort and a read-only /hooks (Codex's hooks/list) are answered by the engine (ADR 0028).
+
+A typed /compact on Codex (`CodexEngine.compact()`) is answered at once and runs in a turn of Codex's own (turn/started, a contextCompaction item, turn/completed); the session is not busy meanwhile, only `State.compacting`, and Codex refuses a message until it is done.
 
 Antigravity's /compact (`AcpEngine.compact()`) runs agy's own, which rewrites the conversation in place (seen in
 1.6.3). An agy without one is asked for a summary on a read-only copy, and the next message starts a new conversation
