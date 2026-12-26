@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, changeLayout, close, find, fromSlots, meters, normalize, packSlots, paneDrop, pick, quadArea, slotCells, tidySlots, visible } from '../src/core/panes';
+import { add, beside, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, unfold, visible } from '../src/core/panes';
 import type { Panes, Slots } from '../src/core/panes';
 
 const nameOf = (id?: string) => id?.toUpperCase() ?? 'session';
@@ -76,15 +76,6 @@ test('packSlots fills the default quadrants and caps the list at four', () => {
   assert.deepEqual(packSlots(['a', 'a', 'c', 'd', 'e']), ['a', 'a', 'c', 'd']);
 });
 
-test('tidySlots drops rejected, repeated and falsy ids while keeping occupied quadrants', () => {
-  const slots = [null, 'a', 'b', 'a'];
-  assert.deepEqual(tidySlots(slots, () => true), [null, 'a', 'b', null]);
-  assert.deepEqual(tidySlots(slots, (id) => id !== 'b'), ['a', null, null, null]);
-  assert.deepEqual(tidySlots(slots, () => false), [null, null, null, null]);
-  assert.deepEqual(tidySlots(['', null, null, 'b'], () => true), ['b', null, null, null]);
-  assert.deepEqual(slots, [null, 'a', 'b', 'a']);
-});
-
 test('slotCells fills an empty or solo grid and favours vertical neighbours', () => {
   assert.deepEqual(slotCells([null, null, null, null]), [null, null, null, null]);
   assert.deepEqual(slotCells([null, null, null, 'a']), ['a', 'a', 'a', 'a']);
@@ -101,49 +92,116 @@ test('quadArea bounds cells across divider tracks and preserves the empty result
   assert.deepEqual(quadArea([]), { r0: Infinity, r1: -Infinity, c0: Infinity, c1: -Infinity });
 });
 
-test('paneDrop gives solo replacement and split previews', () => {
-  const slots = [null, null, 'a', null];
-  assert.deepEqual(paneDrop(slots, 'b', 'here', nameOf), {
-    slots: ['b', null, null, null], area: { r0: 1, r1: 4, c0: 1, c1: 2 }, label: 'Open here', key: 'here',
+const win = (...stacks: (string[] | null)[]): Panes => ({ slots: [0, 1, 2, 3].map((q) => stacks[q]?.[0] ?? null), stacks: [0, 1, 2, 3].map((q) => stacks[q] ?? []) });
+
+test('paneDrop on a lone window: a tab, or a split beside or below it', () => {
+  const p = win(null, null, ['a', 'h']);
+  assert.deepEqual(paneDrop(p, 'b', 'here', false, nameOf), {
+    next: { slots: [null, null, 'b', null], stacks: [[], [], ['a', 'h', 'b'], []] }, area: quadArea([0, 1, 2, 3]), label: 'Open as a tab', key: 'here',
   });
-  assert.deepEqual(paneDrop(slots, 'b', 'right', nameOf), {
-    slots: ['a', 'b', null, null], area: quadArea([1, 3]), label: 'Split right', key: 'right',
-  });
-  assert.deepEqual(paneDrop(slots, 'b', 'below', nameOf), {
-    slots: ['a', null, 'b', null], area: quadArea([2, 3]), label: 'Split below', key: 'below',
-  });
-  assert.equal(paneDrop(slots, 'a', 'right', nameOf), undefined);
-  assert.equal(paneDrop(packSlots([]), 'a', 'here', nameOf), undefined);
-  assert.equal(paneDrop(packSlots(['a', 'b']), 'c', 'here', nameOf), undefined);
+  assert.deepEqual(paneDrop(p, 'b', 'right', false, nameOf), { next: win(['a', 'h'], ['b']), area: quadArea([1, 3]), label: 'Split right', key: 'right' });
+  assert.deepEqual(paneDrop(p, 'b', 'below', false, nameOf), { next: win(['a', 'h'], null, ['b']), area: quadArea([2, 3]), label: 'Split below', key: 'below' });
+  assert.deepEqual(paneDrop(p, 'a', 'right', false, nameOf)?.next, win(['h'], ['a']));
+  assert.equal(paneDrop(p, 'a', 'here', false, nameOf), undefined);
+  assert.equal(paneDrop(p, 'h', 'here', false, nameOf), undefined);
+  assert.equal(paneDrop(win(['a']), 'a', 'right', false, nameOf), undefined);
+  assert.equal(paneDrop(fromSlots([]), 'a', 'here', false, nameOf), undefined);
+  assert.equal(paneDrop(win(['a'], ['b']), 'c', 'here', false, nameOf), undefined);
 });
 
-test('paneDrop swaps or replaces an anchored pane and previews its full span', () => {
-  const slots = ['a', 'b', null, null];
-  assert.deepEqual(paneDrop(slots, 'a', 1, nameOf), {
-    slots: ['b', 'a', null, null], area: quadArea([1, 3]), label: 'Swap with B', key: '1',
+test('paneDrop on a window adds a tab; its low band trades places with the whole window', () => {
+  const p = win(['a', 'h'], ['b'], null, ['c']);
+  assert.deepEqual(paneDrop(p, 'x', 0, true, nameOf), {
+    next: { slots: ['x', 'b', null, 'c'], stacks: [['a', 'h', 'x'], ['b'], [], ['c']] }, area: quadArea([0, 2]), label: 'Open as a tab', key: '0',
   });
-  assert.deepEqual(paneDrop(slots, 'c', 1, nameOf), {
-    slots: ['a', 'c', null, null], area: quadArea([1, 3]), label: 'Replace B', key: '1',
+  assert.deepEqual(paneDrop(p, 'h', 1, false, nameOf), {
+    next: { slots: ['a', 'h', null, 'c'], stacks: [['a'], ['b', 'h'], [], ['c']] }, area: quadArea([1]), label: 'Move here as a tab', key: '1', swap: { area: quadArea([1]), on: false },
   });
-  assert.equal(paneDrop(slots, 'b', 3, nameOf), undefined);
-  assert.equal(paneDrop(slots, 'c', 4, nameOf), undefined);
-  assert.deepEqual(paneDrop(packSlots(['a']), 'b', 3, nameOf), {
-    slots: ['a', null, null, 'b'], area: quadArea([3]), label: 'Add right of A', key: '3',
+  assert.deepEqual(paneDrop(p, 'b', 0, true, nameOf), {
+    next: win(['b'], ['a', 'h'], null, ['c']), area: quadArea([0, 2]), label: 'Swap places with A', key: '0s', swap: { area: quadArea([0]), on: true },
   });
-  assert.deepEqual(slots, ['a', 'b', null, null]);
+  assert.equal(paneDrop(p, 'h', 0, false, nameOf), undefined);
+  assert.equal(paneDrop(p, 'a', 4, false, nameOf), undefined);
 });
 
-test('paneDrop adds or moves into an empty quadrant and previews only that quadrant', () => {
-  const slots = ['a', 'b', null, null];
-  assert.deepEqual(paneDrop(slots, 'c', 2, nameOf), {
-    slots: ['a', 'b', 'c', null], area: quadArea([2]), label: 'Add below A', key: '2',
-  });
-  assert.deepEqual(paneDrop(slots, 'a', 3, nameOf), {
-    slots: [null, 'b', null, 'a'], area: quadArea([3]), label: 'Move below B', key: '3',
-  });
-  assert.equal(paneDrop([null, 'a', null, 'b'], 'c', 0, nameOf)?.label, 'Add left of A');
-  assert.equal(paneDrop([null, null, 'a', 'b'], 'c', 0, nameOf)?.label, 'Add above A');
-  assert.equal(paneDrop(['a', null, 'b', null], 'c', 1, nameOf)?.label, 'Add right of A');
+test('paneDrop: the last tab out of a window removes it, and a lone window left over fills the area', () => {
+  assert.deepEqual(paneDrop(win(['a'], ['b']), 'a', 1, false, nameOf)?.next, { slots: ['a', null, null, null], stacks: [['b', 'a'], [], [], []] });
+});
+
+test('paneDrop on an empty quadrant splits the window that spans it', () => {
+  const p = win(['a', 'h'], ['b']);
+  assert.deepEqual(paneDrop(p, 'c', 2, false, nameOf), { next: win(['a', 'h'], ['b'], ['c']), area: quadArea([2]), label: 'Add below A', key: '2' });
+  assert.deepEqual(paneDrop(p, 'a', 2, false, nameOf), { next: win(['h'], ['b'], ['a']), area: quadArea([2]), label: 'Move below H', key: '2' });
+  assert.equal(paneDrop(p, 'b', 3, false, nameOf), undefined);
+  assert.equal(paneDrop(win(null, ['a'], null, ['b']), 'c', 0, false, nameOf)?.label, 'Add left of A');
+  assert.equal(paneDrop(win(null, null, ['a'], ['b']), 'c', 0, false, nameOf)?.label, 'Add above A');
+  assert.equal(paneDrop(win(['a'], null, ['b']), 'c', 1, false, nameOf)?.label, 'Add right of A');
+  assert.deepEqual(p, win(['a', 'h'], ['b']));
+});
+
+test('settle drops unknown ids and moves a lone window to quadrant 0', () => {
+  assert.deepEqual(settle(win(null, ['a'], null, ['b', 'c'])), win(null, ['a'], null, ['b', 'c']));
+  assert.deepEqual(settle(win(null, ['a'], null, ['b', 'c']), new Set(['b', 'c'])), win(['b', 'c']));
+  assert.deepEqual(settle(win(['a']), new Set()), fromSlots([]));
+});
+
+test('follow shows a tab where it is, and adds any other session to the window that had the focus', () => {
+  const p = win(['a', 'h'], ['b']);
+  assert.deepEqual(follow(p, 'h', 'b').slots, ['h', 'b', null, null]);
+  assert.deepEqual(follow(p, 'c', 'b'), { slots: ['a', 'c', null, null], stacks: [['a', 'h'], ['b', 'c'], [], []] });
+  assert.deepEqual(follow(p, 'c', 'gone').stacks, [['a', 'h', 'c'], ['b'], [], []]);
+  assert.deepEqual(follow(fromSlots([]), 'a', ''), win(['a']));
+});
+
+test('follow puts the session that replaces a gone one in its place in the strip', () => {
+  const p: Panes = { slots: ['x', 'b', null, null], stacks: [['a', 'x', 'h'], ['b'], [], []] };
+  assert.deepEqual(follow(p, 'n', 'x', new Set(['a', 'b', 'h', 'n'])), { slots: ['n', 'b', null, null], stacks: [['a', 'n', 'h'], ['b'], [], []] });
+  assert.deepEqual(follow(win(['x']), 'n', 'x', new Set(['n'])), win(['n']));
+});
+
+test('beside never covers the window you are in', () => {
+  assert.deepEqual(beside(win(['a']), 'c', 'a'), win(['a'], ['c']));
+  assert.deepEqual(beside(win(['a', 'h']), 'h', 'a'), win(['a'], ['h']));
+  assert.deepEqual(beside(win(['a'], ['b', 'h']), 'h', 'a').slots, ['a', 'h', null, null]);
+  assert.deepEqual(beside(win(['a', 'h'], ['b'], null, ['c']), 'h', 'a').stacks, [['a'], ['b'], [], ['c', 'h']]);
+  assert.deepEqual(beside(win(['a'], ['b']), 'x', 'b').stacks, [['a', 'x'], ['b'], [], []]);
+  assert.deepEqual(beside(win(['a']), 'a', 'a'), win(['a']));
+  assert.deepEqual(beside(fromSlots([]), 'a', ''), win(['a']));
+});
+
+test('pair shows two racers side by side and keeps every other tab', () => {
+  for (const p of [win(['x']), win(['x', 'a']), win(['a'], ['b']), win(['b'], ['a']), win(['x', 'b', 'a']), win(['x'], null, ['y']), win(['x'], ['y'], ['a'], ['z', 'b'])]) {
+    const next = pair(p, 'a', 'b');
+    assert.deepEqual(next.slots, ['a', 'b', null, null]);
+    assert.deepEqual(next.stacks.flat().sort(), [...new Set([...p.stacks.flat(), 'a', 'b'])].sort());
+    assert.deepEqual(normalize(next), next);
+  }
+});
+
+test('closeWindow takes its tabs away and leaves the other windows', () => {
+  assert.deepEqual(closeWindow(win(['a', 'h'], ['b'], null, ['c']), 0), win(null, ['b'], null, ['c']));
+  assert.deepEqual(closeWindow(win(['a', 'h'], ['b']), 0), win(['b']));
+});
+
+test('unfold brings the layout back without tabs closed since, and keeps ones opened since', () => {
+  const was = win(['a', 'h'], null, ['b', 'k']);
+  const folded = changeLayout(was, 1, []);
+  assert.deepEqual(unfold(was, folded, 'b'), was);
+  assert.deepEqual(unfold(was, close(add(folded, 0, 'n'), 'h'), 'b'), win(['a'], null, ['b', 'k', 'n']));
+  assert.equal(unfold(was, close(close(folded, 'b'), 'k'), 'a'), undefined);
+  assert.equal(unfold(fromSlots([]), folded, ''), undefined);
+});
+
+test('focusAfterClose: the next tab, the one before, another window, then the neighbour in the list', () => {
+  const order = ['z', 'a', 'h', 'b', 'c'];
+  const p: Panes = { slots: ['h', 'b', null, null], stacks: [['a', 'h', 'c'], ['b'], [], []] };
+  assert.equal(focusAfterClose(p, order, 'h'), 'c');
+  assert.equal(focusAfterClose(p, order, 'h', ['c']), 'a');
+  assert.equal(focusAfterClose(p, order, 'h', ['c', 'a']), 'b');
+  assert.equal(focusAfterClose(p, order, 'b'), 'h');
+  assert.equal(focusAfterClose(win(['h']), order, 'h'), 'b');
+  assert.equal(focusAfterClose(win(['c']), order, 'c'), 'b');
+  assert.equal(focusAfterClose(win(['c']), ['c'], 'c'), undefined);
 });
 
 test('fromSlots uses the old quadrant positions and makes one tab per distinct id', () => {

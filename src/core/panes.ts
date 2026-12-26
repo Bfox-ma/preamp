@@ -1,8 +1,12 @@
-const MAX_PANES = 4;
+// Deliberate: see docs/decisions/0005-two-panes-by-drag.md, amended by 0043.
+export const MAX_PANES = 4;
 
+/** By quadrant: top left, top right, bottom left, bottom right. */
 export type Slots = (string | null)[];
+/** `slots[q]` is the visible tab of `stacks[q]`; an id is in one stack at most. */
+export type Panes = { slots: Slots; stacks: string[][] };
 export type PaneArea = { r0: number; r1: number; c0: number; c1: number };
-export type PaneDrop = { slots: Slots; area: PaneArea; label: string; key: string };
+export type PaneDrop = { next: Panes; area: PaneArea; label: string; key: string; swap?: { area: PaneArea; on: boolean } };
 
 export const packSlots = (ids: string[]): Slots => {
   const [a = null, b = null, c = null, d = null] = ids.slice(0, MAX_PANES);
@@ -10,13 +14,6 @@ export const packSlots = (ids: string[]): Slots => {
 };
 
 const slotIds = (sl: Slots) => sl.filter((x): x is string => !!x);
-
-export const tidySlots = (sl: Slots, keep: (id: string) => boolean): Slots => {
-  const seen = new Set<string>();
-  const out = sl.map((id) => (id && keep(id) && !seen.has(id) ? (seen.add(id), id) : null));
-  const ids = slotIds(out);
-  return ids.length <= 1 ? [ids[0] ?? null, null, null, null] : out;
-};
 
 export const slotCells = (sl: Slots): (string | null)[] => {
   const ids = slotIds(sl);
@@ -31,41 +28,45 @@ export const quadArea = (qs: number[]): PaneArea => {
   return { r0: Math.min(...rows) * 2 + 1, r1: Math.max(...rows) * 2 + 2, c0: Math.min(...cols) * 2 + 1, c1: Math.max(...cols) * 2 + 2 };
 };
 
-const cellsOf = (cells: (string | null)[], id: string) => cells.flatMap((c, q) => (c === id ? [q] : []));
+export const cellsOf = (cells: (string | null)[], id: string) => cells.flatMap((c, q) => (c === id ? [q] : []));
 
-export function paneDrop(sl: Slots, id: string, at: number | 'here' | 'right' | 'below', nameOf: (id?: string) => string): PaneDrop | undefined {
-  const ids = slotIds(sl);
-  const cells = slotCells(sl);
+/** What dropping `id` does. `at`: a quadrant, or a third of a lone window. `low`: over the swap band. */
+export function paneDrop(p: Panes, id: string, at: number | 'here' | 'right' | 'below', low: boolean, nameOf: (id?: string) => string): PaneDrop | undefined {
+  const from = find(p, id);
   if (typeof at !== 'number') {
-    const cur = ids[0];
-    if (!cur || ids.length > 1 || cur === id) return undefined;
-    if (at === 'here') return { slots: [id, null, null, null], area: quadArea([0, 2]), label: 'Open here', key: at };
-    if (at === 'right') return { slots: [cur, id, null, null], area: quadArea([1, 3]), label: 'Split right', key: at };
-    return { slots: [cur, null, id, null], area: quadArea([2, 3]), label: 'Split below', key: at };
+    const cur = visible(p);
+    const q = p.slots.findIndex(Boolean);
+    if (cur.length !== 1) return undefined;
+    if (at === 'here') return from === q ? undefined : { next: add(p, q, id), area: quadArea([0, 1, 2, 3]), label: 'Open as a tab', key: at };
+    if (from === q && p.stacks[q].length === 1) return undefined;
+    const lone = settle(p);
+    return at === 'right'
+      ? { next: add(lone, 1, id), area: quadArea([1, 3]), label: 'Split right', key: at }
+      : { next: add(lone, 2, id), area: quadArea([2, 3]), label: 'Split below', key: at };
   }
+  const cells = slotCells(p.slots);
   const there = cells[at];
-  if (!there || there === id) return undefined;
-  const next = [...sl];
+  if (!there) return undefined;
+  const to = p.slots.indexOf(there);
   const key = `${at}`;
-  if (sl[at]) {
-    if (ids.includes(id)) {
-      next[sl.indexOf(id)] = sl[at];
-      next[at] = id;
-      return { slots: next, area: quadArea(cellsOf(cells, there)), label: `Swap with ${nameOf(there)}`, key };
-    }
-    next[at] = id;
-    return { slots: next, area: quadArea(cellsOf(cells, there)), label: `Replace ${nameOf(there)}`, key };
+  if (to === at) {
+    if (from === at) return undefined;
+    const area = quadArea(cellsOf(cells, there));
+    if (from < 0) return { next: add(p, at, id), area, label: 'Open as a tab', key };
+    const swap = { area: quadArea([at]), on: low };
+    if (!low) return { next: settle(add(p, at, id)), area, label: 'Move here as a tab', key, swap };
+    const next = copy(p);
+    [next.slots[at], next.slots[from]] = [next.slots[from], next.slots[at]];
+    [next.stacks[at], next.stacks[from]] = [next.stacks[from], next.stacks[at]];
+    return { next, area, label: `Swap places with ${nameOf(there)}`, key: `${key}s`, swap };
   }
-  if (ids.includes(id)) next[sl.indexOf(id)] = null;
-  next[at] = id;
-  const tidy = tidySlots(next, () => true);
-  if (slotIds(tidy).length < 2) return undefined;
-  const below = sl[at ^ 2] === there;
+  if (from === to && p.stacks[to].length === 1) return undefined;
+  const next = add(p, at, id);
+  if (visible(next).length < 2) return undefined;
+  const below = to === (at ^ 2);
   const word = below ? (at >> 1 ? 'below' : 'above') : at & 1 ? 'right of' : 'left of';
-  return { slots: tidy, area: quadArea([at]), label: ids.includes(id) ? `Move ${word} ${nameOf(there)}` : `Add ${word} ${nameOf(there)}`, key };
+  return { next, area: quadArea([at]), label: `${from >= 0 ? 'Move' : 'Add'} ${word} ${nameOf(next.slots[to]!)}`, key };
 }
-
-export type Panes = { slots: (string | null)[]; stacks: string[][] };
 
 export function meters(
   stack: readonly string[],
@@ -192,4 +193,77 @@ export function changeLayout(p: Panes, n: number, open: readonly string[]): Pane
   const slots = packSlots(ids);
   let window = 0;
   return { slots, stacks: slots.map((id) => id === null ? [] : kept[window++]) };
+}
+
+/** The window with `id`, else the first one. */
+const windowOf = (p: Panes, id: string) => Math.max(0, find(p, id) >= 0 ? find(p, id) : p.slots.findIndex(Boolean));
+
+/** normalize(), then a lone window moves to quadrant 0: splitting it counts from there. */
+export function settle(p: Panes, known?: ReadonlySet<string>): Panes {
+  const next = normalize(p, known);
+  const q = next.slots.findIndex((id) => id !== null);
+  if (q <= 0 || visible(next).length > 1) return next;
+  return { slots: [next.slots[q], null, null, null], stacks: [next.stacks[q], [], [], []] };
+}
+
+/**
+ * The focus rule: `id` becomes the visible tab of the window it is in; in no window, a tab of the window that had
+ * the focus (`was`). When `was` is gone (closed, or a blank session given a project), `id` takes its place in the strip.
+ */
+export function follow(p: Panes, id: string, was: string, known?: ReadonlySet<string>): Panes {
+  const at = find(p, id);
+  if (at >= 0) return settle(pick(p, at, id), known);
+  const q = windowOf(p, was);
+  if (!known || known.has(was) || !p.stacks[q].includes(was)) return settle(add(p, q, id), known);
+  const next = copy(p);
+  next.stacks[q][next.stacks[q].indexOf(was)] = id;
+  next.slots[q] = id;
+  return settle(next, known);
+}
+
+/** Show `id` in another window than `was`: where it already is, else a new one beside a lone window, else a tab in the last other one. */
+export function beside(p: Panes, id: string, was: string): Panes {
+  const from = find(p, id);
+  const mine = windowOf(p, was);
+  if (from >= 0 && from !== mine) return pick(p, from, id);
+  if (p.slots[mine] === null || p.slots[mine] === id) return follow(p, id, was);
+  if (visible(p).length === 1) return add(settle(p), 1, id);
+  return add(p, [3, 2, 1, 0].find((q) => p.slots[q] !== null && q !== mine)!, id);
+}
+
+/** Two sessions side by side, each in front of the tabs already there; more than two windows shrink to two. */
+export function pair(p: Panes, a: string, b: string): Panes {
+  const two = settle(changeLayout(p, Math.min(2, visible(p).length), []));
+  return add(add(two, 0, a), 1, b);
+}
+
+export function closeWindow(p: Panes, q: number): Panes {
+  const next = copy(p);
+  next.slots[q] = null;
+  next.stacks[q] = [];
+  return settle(next);
+}
+
+/** Undo a fold to one window: `was` as it stood, without tabs closed since; tabs opened since join `focus`'s window. */
+export function unfold(was: Panes, now: Panes, focus: string): Panes | undefined {
+  const tabs = now.stacks.flat();
+  const back = settle(was, new Set(tabs));
+  if (visible(back).length < 2) return undefined;
+  const q = windowOf(back, focus);
+  for (const id of tabs) if (find(back, id) < 0) back.stacks[q].push(id);
+  return back;
+}
+
+/**
+ * Where focus goes when a session closes: the next tab in its window, else closeLane()'s rule in src/main/index.ts
+ * (another visible session, else its neighbour in `order`). Main has no tabs, so tell it the focus before the close.
+ */
+export function focusAfterClose(p: Panes, order: readonly string[], id: string, gone: readonly string[] = []): string | undefined {
+  const live = (x: string) => x !== id && !gone.includes(x) && order.includes(x);
+  const stack = p.stacks[find(p, id)] ?? [];
+  const at = stack.indexOf(id);
+  const near = stack.slice(at + 1).find(live) ?? stack.slice(0, at).reverse().find(live) ?? visible(p).find(live);
+  if (near) return near;
+  const rest = order.filter(live);
+  return rest[Math.min(Math.max(order.indexOf(id), 0), rest.length - 1)];
 }
