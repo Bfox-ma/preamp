@@ -48,6 +48,16 @@ export const elapsed = (from?: number) => {
   return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m` : `${s}s`;
 };
 
+/** '53s', '6m 04s', '1h 4m': the header's running clock. */
+export const clock = (from?: number) => {
+  const s = Math.max(0, Math.floor((Date.now() - (from ?? Date.now())) / 1000));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+};
+/** A running session's LaneSummary.now, as the CLI writes a call: 'Update(src/x.ts)'. */
+export const stepWords = (now: string) => (/^waiting for you/.test(now) ? now : now.replace(/^(\S+) (.+)$/, '$1($2)'));
+
 export const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 1) return 'just now';

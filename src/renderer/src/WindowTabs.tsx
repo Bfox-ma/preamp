@@ -18,12 +18,20 @@ export type TabActions = {
   /** Another window beside the one that shows `id`. */
   split: (id: string) => void;
   closeWindow: (id: string) => void;
+  /** Focus mode on the window that shows `id`, or off when it is the large one. */
+  focus: (id: string) => void;
 };
-export const WindowTabsCtx = createContext<{ wins: Panes; lanes: LaneSummary[]; act: TabActions } | undefined>(undefined);
+export const focusWord = (on: boolean) => (on ? 'Back to equal windows' : 'Focus this window');
+/** wt-open and wt-shut in custom.css, and a frame to spare. */
+export const TAB_MS = 220;
+type Moves = { from: number; opened: string[]; closed: { l: LaneSummary; q: number; at: number }[] };
+export const WindowTabsCtx = createContext<{ wins: Panes; lanes: LaneSummary[]; large: string | null; moves?: Moves; act: TabActions } | undefined>(undefined);
 
-const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act, onRename }: {
+const Tab = React.memo(function Tab({ l, on, fresh, focusable, closable, renaming, act, onRename }: {
   l: LaneSummary;
   on: boolean;
+  /** When it came into the strip, while it opens. */
+  fresh?: number;
   focusable: boolean;
   closable: boolean;
   renaming: boolean;
@@ -32,6 +40,8 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
 }) {
   const box = useRef<HTMLDivElement>(null);
   const cancelled = useRef(false);
+  // The pane, and this strip, is drawn again once a session's state is here: go on from there, not from the start.
+  const [lag] = useState(() => (fresh ? { animationDelay: `${fresh - performance.now()}ms` } : undefined));
   const mark = markKind(l);
   const text = rowText(l.name, l.swatch);
   useEffect(() => {
@@ -40,8 +50,8 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
   return (
     <div
       ref={box}
-      className={`wt-tab${on ? ' on' : ''}${mark ? ` wt-is-${mark}` : ''}${renaming ? ' renaming' : ''}`}
-      style={l.color ? ({ '--tab': l.color } as React.CSSProperties) : undefined}
+      className={`wt-tab${on ? ' on' : ''}${fresh ? ' wt-new' : ''}${mark ? ` wt-is-${mark}` : ''}${renaming ? ' renaming' : ''}`}
+      style={{ ...lag, ...(l.color && { '--tab': l.color }) } as React.CSSProperties}
       role="presentation"
       draggable={!renaming}
       {...sessionDrag(l.id)}
@@ -99,7 +109,7 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
 });
 
 function AddMenu({ id, at, onClose }: { id: string; at: { x: number; y: number }; onClose: (refocus: boolean) => void }) {
-  const { wins, lanes, act } = useContext(WindowTabsCtx)!;
+  const { wins, lanes, large, act } = useContext(WindowTabsCtx)!;
   const here = wins.stacks[find(wins, id)] ?? [];
   const away = lanes.filter((l) => !here.includes(l.id) && find(wins, l.id) >= 0);
   const free = lanes.filter((l) => find(wins, l.id) < 0);
@@ -137,6 +147,11 @@ function AddMenu({ id, at, onClose }: { id: string; at: { x: number; y: number }
           <span className="rk-lb">Split</span>
           {windows === 1 && <span className="rk-key">Ctrl \</span>}
         </button>
+        <button className="rk-it" role="menuitem" disabled={windows === 1} onClick={run(() => act.focus(id))}>
+          <Ico n={large === id ? 'shrink' : 'grow'} />
+          <span className="rk-lb">{focusWord(large === id)}</span>
+          <span className="rk-key">Ctrl Shift M</span>
+        </button>
         <button className="rk-it" role="menuitem" disabled={windows === 1} onClick={run(() => act.closeWindow(id))}>
           <Ico n="close" />
           <span className="rk-lb">Close window</span>
@@ -168,16 +183,24 @@ export const WindowTabs = React.memo(function WindowTabs({ id, active, renaming 
     if (!active) setMenu(undefined);
   }, [active]);
   useEffect(() => {
-    if (INITIAL_VIEW !== 'tabs-menu' || !active || initialMenuShown || (ctx?.wins.stacks.flat().length ?? 0) < 4) return;
-    initialMenuShown = true;
-    openMenu();
-  });
+    if (INITIAL_VIEW !== 'tabs-menu' || !active) return;
+    // Once the demo has settled on its window: a menu opened before that closes with the focus.
+    const t = setTimeout(() => {
+      if (initialMenuShown) return;
+      initialMenuShown = true;
+      openMenu();
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [active]);
   if (!ctx) return null;
   const { wins, act } = ctx;
   const q = find(wins, id);
   if (q < 0 || wins.slots[q] !== id) return null;
   const stack = wins.stacks[q].filter((x) => byId.has(x));
   const closable = stack.length > 1 || wins.stacks.some((st, i) => i !== q && st.length > 0);
+  /** With the tabs on their way out, where they stood. */
+  const strip: (string | LaneSummary)[] = [...stack];
+  for (const g of ctx.moves?.closed ?? []) if (g.q === q) strip.splice(g.at, 0, g.l);
   const stop = cursor && stack.includes(cursor) ? cursor : id;
   return (
     <div className="wt">
@@ -198,8 +221,12 @@ export const WindowTabs = React.memo(function WindowTabs({ id, active, renaming 
           e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[at]?.focus();
         }}
       >
-        {stack.map((x) => (
-          <Tab key={x} l={byId.get(x)!} on={x === id} focusable={x === stop} closable={closable} renaming={renaming && x === id} act={act} onRename={x === id ? onRename : undefined} />
+        {strip.map((x) => typeof x !== 'string' ? (
+          <div key={`gone:${x.id}`} className="wt-tab wt-gone" aria-hidden="true">
+            <span className="wt-name"><Swatch l={x} /><span className="wt-text">{rowText(x.name, x.swatch)}</span></span>
+          </div>
+        ) : (
+          <Tab key={x} l={byId.get(x)!} on={x === id} fresh={ctx.moves?.opened.includes(x) ? ctx.moves.from : undefined} focusable={x === stop} closable={closable} renaming={renaming && x === id} act={act} onRename={x === id ? onRename : undefined} />
         ))}
       </div>
       <button

@@ -15,7 +15,7 @@ export { bgLive };
 
 /*
  * The preview card (docs/systems/sessions-and-panes.md) that opens on hover or keyboard focus over a sidebar row,
- * where a session that needs you can be answered in place.
+ * where a session that needs you can be answered in place. A window's summary card answers with the same askAnswers().
  */
 
 const baseName = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
@@ -245,6 +245,21 @@ function PeekInput({ placeholder, label, onSend, disabled }: { placeholder: stri
   );
 }
 
+/** What can be answered without opening the session: a plain tool permission only. Every answer names the ask it is for (waitingId), so main drops a late one. */
+export function askAnswers(l: LaneSummary) {
+  const ask = l.status === 'waiting' && l.waitingId !== undefined ? l.ask : undefined;
+  const answer = (d: Parameters<typeof window.quill.respond>[2]) => l.waitingId !== undefined && window.quill.respond(l.id, l.waitingId, d);
+  const allow = () => answer({ behavior: 'allow', user: true });
+  const options = ask
+    ? [
+        { label: 'Yes', run: allow },
+        ...(ask.editsMode ? [{ label: 'Yes, allow all edits', run: () => answer({ behavior: 'allow', always: true, mode: 'acceptEdits', user: true }) }] : []),
+        { label: 'No', run: () => answer({ behavior: 'deny', interrupt: true, user: true }) },
+      ]
+    : [];
+  return { ask, answer, allow, options };
+}
+
 /**
  * The preview card, design P2 (quick glance): name and lamp; a well saying what it is doing or waiting on
  * (sub-agents and a workflow keep a finished turn live, with the workflow's phase bar); what Claude last said;
@@ -279,15 +294,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, notes }: 
       live = false;
     };
   }, [l.id, editedKey]);
-  const ask = l.status === 'waiting' && l.waitingId !== undefined ? l.ask : undefined;
-  const answer = (d: Parameters<typeof window.quill.respond>[2]) => l.waitingId !== undefined && window.quill.respond(l.id, l.waitingId, d);
-  const options = ask
-    ? [
-        { label: 'Yes', run: () => answer({ behavior: 'allow', user: true }) },
-        ...(ask.editsMode ? [{ label: 'Yes, allow all edits', run: () => answer({ behavior: 'allow', always: true, mode: 'acceptEdits', user: true }) }] : []),
-        { label: 'No', run: () => answer({ behavior: 'deny', interrupt: true, user: true }) },
-      ]
-    : [];
+  const { ask, answer, options } = askAnswers(l);
   const readOnly = !!l.following;
   const bg = bgLive(l);
   const wf = l.workflow;

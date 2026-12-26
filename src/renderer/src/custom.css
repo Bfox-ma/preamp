@@ -842,7 +842,7 @@
 :root[data-theme="night"] .hm:hover { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
 /* 10px: its scrollbar, outside the column, or the cards end short of the prompt card. */
 :root[data-theme="night"] .transcript > .hm { --in-m: max(0px, calc((100% - 880px) / 2)); width: calc(min(880px, 100%) + 10px); }
-:root[data-theme="night"] .fpcol-chat:has(.hm) > .dock { padding-inline: max(28px, calc((100% - 880px) / 2 - 7px)) max(42px, calc((100% - 880px) / 2 + 7px)); }
+:root[data-theme="night"] .fpcol-chat:has(.hm) > .dock-fold > .dock { padding-inline: max(28px, calc((100% - 880px) / 2 - 7px)) max(42px, calc((100% - 880px) / 2 + 7px)); }
 :root[data-theme="night"] .hm-disp { margin: 12px 0 0; padding: 10px; border-radius: var(--r16, 16px); background: var(--raised); box-shadow: none; }
 :root[data-theme="night"] .hm-mtr { height: 30px; border-radius: var(--r8, 8px); font-weight: 400; font-size: 13px; color: var(--ink-1); }
 :root[data-theme="night"] :is(.hm-rst, .hm-mtr .hm-wk:not(.w, .c)) { color: var(--ink-2); }
@@ -935,6 +935,12 @@
 :root[data-theme="night"] .wt-tab.on { flex-shrink: 1; min-width: clamp(46px, calc(100% - (var(--n) - 1) * 34px), 160px); background: var(--st-float); }
 :root[data-theme="night"] .wt-tab:not(.on):hover { background: var(--st-hover); }
 :root[data-theme="night"] .pane.active .wt-tab.on { background: rgb(255 255 255 / 0.14); color: var(--ink-0); }
+/* TAB_MS in WindowTabs.tsx outlasts these. A strip is drawn anew for another tab in view, so only the ones App names move. */
+@keyframes wt-open { from { width: 0; min-width: 0; opacity: 0; } }
+@keyframes wt-shut { to { width: 0; min-width: 0; opacity: 0; } }
+:root[data-theme="night"] .wt-new { animation: wt-open 0.2s var(--ease-out); }
+:root[data-theme="night"] .wt-gone { overflow: hidden; pointer-events: none; animation: wt-shut 0.2s var(--ease-out) forwards; }
+@media (prefers-reduced-motion: reduce) { :root[data-theme="night"] .wt-gone { display: none; } }
 :root[data-theme="night"] .wt-tab.renaming { flex-shrink: 0; width: 200px; padding: 0 10px; }
 :root[data-theme="night"] .wt-tab > .head-rename { margin: 0; font: 500 13px/20px var(--ui-font); }
 :root[data-theme="night"] .wt-name { position: relative; flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 9px; border-radius: inherit; font: 500 13px/20px var(--ui-font); color: inherit; }
@@ -999,10 +1005,10 @@
 @container (max-width: 560px) {
   :root[data-theme="night"] .pnx-info { display: none; }
 }
-/* Split and Close window are at the foot of the + menu too. */
+/* Split, Focus and Close window are at the foot of the + menu too. */
 @container (max-width: 400px) {
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 6px; }
-  :root[data-theme="night"] .pnx-head :is(.pnx-act, .pnx-sep):not(:focus-visible) { display: none; }
+  :root[data-theme="night"] .pane:not(.carded) > .pnx-head :is(.pnx-act, .pnx-sep):not(:focus-visible) { display: none; }
 }
 @container (max-width: 300px) {
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 4px; }
@@ -1012,6 +1018,64 @@
 :root[data-theme="night"] .drop-zone.pnx-swap { top: auto; bottom: 8px; height: calc(28% - 8px); }
 :root[data-theme="night"] .drop-zone:is(.pnx-drop, .pnx-swap).off { background: rgb(184 173 227 / 0.06); box-shadow: inset 0 0 0 1px var(--edge); }
 :root[data-theme="night"] .pnx-drop:has(+ .pnx-swap) { grid-template-rows: 72% 28%; }
+
+/*
+ * A window without the keyboard (ADR 0047). The prompt area folds by its row, so its top edge travels and what is above it gets the
+ * room; nothing in it is resized. overflow waits for the end of the rise: a scrollbar on the way would narrow the text.
+ */
+:root[data-theme="night"] .dock-fold { flex: 0 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); transition: grid-template-rows 0.18s var(--ease-out); }
+:root[data-theme="night"] .dock-fold > .dock { min-height: 0; transition: opacity 0.18s var(--ease-out), overflow-y 0s 0.18s allow-discrete; }
+:root[data-theme="night"] .dock-fold.folded { grid-template-rows: minmax(0, 0fr); }
+:root[data-theme="night"] .dock-fold.folded > .dock { opacity: 0; overflow: hidden; transition: opacity 0.18s var(--ease-out); }
+/* As .pane.split:not(.active) in styles.css, until the press that focuses the window is let go: its options must not move under the pointer. */
+:root[data-theme="night"] .pane.still .cbox-inner { max-height: 9lh; }
+/* Over .plate, which upstream puts at 101. */
+:root[data-theme="night"] .qw-mark { position: absolute; z-index: 102; right: 12px; bottom: 12px; display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: var(--r12, 12px); background: var(--st-bg); box-shadow: 0 0 0 5px var(--st-bg); color: var(--ink-3); animation: cl-fade 0.18s var(--ease-out); }
+:root[data-theme="night"] .qw-mark:has(> .qw-n) { display: flex; align-items: center; gap: 4px; padding-left: 4px; }
+:root[data-theme="night"] .qw-mark:hover { color: var(--ink-0); }
+:root[data-theme="night"] .qw-n { font: 500 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; }
+
+/* PaneGrid.tsx: what is inside a moving window is at its final width from the first frame, so it wraps once. */
+:root[data-theme="night"] .pane[data-moving] > :is(.plate, .pcd) { width: var(--hold); }
+
+:root[data-theme="night"] .pane.carded > .plate { display: none; }
+:root[data-theme="night"] .pane.carded > .pnx-head :is(.pnx-info, .tabs, .pnx-key, .pnx-sep, .pnx-act:not(.pnx-focus, .pane-close)) { display: none; }
+:root[data-theme="night"] .pcd { flex: 1; min-height: 0; display: flex; flex-direction: column; cursor: default; }
+:root[data-theme="night"] .pcd p { margin: 0; }
+:root[data-theme="night"] .pcd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 0; overflow: hidden; }
+:root[data-theme="night"] .pnx-grid[data-live] .pcd-body { animation: cl-fade 0.12s var(--ease-out); }
+:root[data-theme="night"] .pcd-body > * { flex: none; }
+:root[data-theme="night"] .pcd-state { display: flex; gap: 0 6px; overflow: hidden; font: 400 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
+:root[data-theme="night"] .pcd-state > b { font-weight: 500; }
+:root[data-theme="night"] .pcd-state > span::before { content: '\B7'; margin-right: 6px; }
+:root[data-theme="night"] .pcd.working .pcd-state > b { color: var(--work); }
+:root[data-theme="night"] .pcd.needs .pcd-state > b { color: var(--need); }
+:root[data-theme="night"] .pcd.error .pcd-state > b { color: var(--err); }
+:root[data-theme="night"] :is(.pcd-main, .pcd-said) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+:root[data-theme="night"] .pcd-main { font: 500 15px/21px var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .pcd-said { max-width: 84ch; font: 400 15px/22px var(--ui-font); color: var(--ink-1); }
+:root[data-theme="night"] .pcd-code { padding: 6px 10px; border-radius: var(--r8, 8px); background: var(--st-win); font: 400 12.5px/18px var(--code-font); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* It scrolls, never cuts: Allow once stands under it. */
+:root[data-theme="night"] .pcd-body > .pcd-code { flex: 0 1 auto; min-height: 30px; max-height: 120px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+:root[data-theme="night"] .pcd-dim { font: 400 12px/18px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .pcd .now-bar { height: 3px; margin: 2px 0 4px; }
+:root[data-theme="night"] .pcd-agents { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+:root[data-theme="night"] .pcd-agents > li:not(.pcd-dim) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 8px; font: 400 13px/18px var(--ui-font); color: var(--ink-1); }
+:root[data-theme="night"] .pcd-agents .now-d { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .pcd-agents > .pcd-dim { padding-left: 15px; }
+:root[data-theme="night"] .pcd-acts { display: flex; gap: 8px; padding: 4px 0 2px; }
+:root[data-theme="night"] .pcd-btn { height: 30px; padding: 0 12px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.09); font: 500 13px/18px var(--ui-font); color: var(--ink-0); white-space: nowrap; transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .pcd-btn:hover { background: rgb(255 255 255 / 0.14); }
+:root[data-theme="night"] .pcd-btn.pri { background: var(--action); color: var(--accent-ink); }
+:root[data-theme="night"] .pcd-btn.pri:hover { background: var(--action-hi); }
+:root[data-theme="night"] .pcd-btn:focus-visible { outline: 1.5px solid var(--action); outline-offset: 2px; box-shadow: none; }
+:root[data-theme="night"] .pcd-foot { flex: none; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 16px 4px; font: 400 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
+:root[data-theme="night"] .pcd-ctx { flex: none; display: flex; align-items: center; gap: 8px; }
+:root[data-theme="night"] .pcd-ctx.warm { color: var(--warn); }
+:root[data-theme="night"] .pcd-ctx.hot { color: var(--err); }
+:root[data-theme="night"] .pcd-bar { width: 44px; height: 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.1); }
+:root[data-theme="night"] .pcd-bar > i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+:root[data-theme="night"] .pcd-diff { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 
 /* Details (ADR 0044): one surface, hairlines between sections, a raised card only for what needs you. */
 :root[data-theme="night"] .inspector.df { position: relative; padding-inline: 14px 10px; }
@@ -1358,6 +1422,9 @@
 :root[data-theme="night"] .cmenu-row .desc { font-size: 13px; line-height: 18px; }
 /* Upstream fades these; the rows stay readable, a settled hunk is as dim as a disabled button. */
 :root[data-theme="night"] :is(.pc-status.cli-statusline, .st-ctx-row.dim) { opacity: 1; }
+:root[data-theme="night"] .rr-btn.ghost:not(:disabled) { opacity: 1; color: var(--ink-2); }
+/* On .rr-rack 0.04 leaves --ink-hint at Lc 44.7. Doubled to beat the disabled list near the top. */
+:root[data-theme="night"] .rr-btn.acc.rr-btn.acc:disabled { background: rgb(255 255 255 / 0.03); }
 :root[data-theme="night"] :is(.chg-reverted, .chg-accepted) .chg-rows { opacity: 0.8; }
 :root[data-theme="night"] .wd-prev-tx.transcript, :root[data-theme="night"] .wd-prev-tx .spin-line { font-size: 13.5px; }
 :root[data-theme="night"] .reply.narr .md > p:last-child::after { font-size: 13px; }

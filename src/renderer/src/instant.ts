@@ -1,14 +1,21 @@
 // What a click asked for, shown before main's push agrees: focus, opening a saved conversation, and the
 // last answer of slow reads (shown at once, refreshed behind). docs/architecture.md, The renderer side of the wire.
-import { useContext, useEffect, useState, useSyncExternalStore, createContext } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, createContext } from 'react';
 
 // ---- focus: App registers its optimistic setter; every "show this session" goes through focusSession().
 let focusHook: ((id: string) => void) | undefined;
 export function setFocusHook(fn: ((id: string) => void) | undefined) {
   focusHook = fn;
 }
-/** Focus a session: the window shows it now (App's focus intent), main hears it on the same tick. */
-export function focusSession(id: string) {
+/** Whose pane may take the keyboard from a list or a button outside the panes, once. */
+let keysTo: string | undefined;
+export const takesKeys = (id: string) => keysTo === id && ((keysTo = undefined), true);
+/**
+ * Focus a session: the window shows it now (App's focus intent), main hears it on the same tick. keys: a key or a pick
+ * that means "go there", so the caret goes too, wherever it was but in a field.
+ */
+export function focusSession(id: string, keys = false) {
+  if (keys) keysTo = id;
   focusHook?.(id);
   window.quill.focusLane(id);
 }
@@ -96,4 +103,21 @@ export function useTick(on: boolean, ms = 1000) {
     if (!on || paused) return;
     return joinClock(ms, () => tick((x) => x + 1));
   }, [on, paused, ms]);
+}
+/** A value that changes at most once a second, so a quick run of tool calls does not flicker. */
+export function useSteady<T>(v: T, ms = 1000): T {
+  const [shown, setShown] = useState(v);
+  const at = useRef(0);
+  useEffect(() => {
+    if (v === shown) return;
+    const show = () => {
+      at.current = Date.now();
+      setShown(v);
+    };
+    const wait = at.current + ms - Date.now();
+    if (wait <= 0) return void show();
+    const t = setTimeout(show, wait);
+    return () => clearTimeout(t);
+  }, [v, shown]);
+  return shown;
 }

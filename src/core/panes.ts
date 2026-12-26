@@ -251,6 +251,21 @@ export function beside(p: Panes, id: string, was: string): Panes {
   return add(p, [3, 2, 1, 0].find((q) => p.slots[q] !== null && q !== mine)!, id);
 }
 
+/** Tabs that came into or left a window that is still there: what its strip animates. `at`: the place in the strip it had. Another number of windows moves whole windows instead. */
+export function tabMoves(was: Panes, now: Panes): { opened: string[]; closed: { id: string; q: number; at: number }[] } {
+  const opened: string[] = [];
+  const closed: { id: string; q: number; at: number }[] = [];
+  if (visible(was).length === visible(now).length) {
+    now.stacks.forEach((stack, q) => {
+      const old = was.stacks[q] ?? [];
+      if (!old.some((id) => stack.includes(id))) return;
+      opened.push(...stack.filter((id) => !old.includes(id)));
+      old.forEach((id, at) => stack.includes(id) || closed.push({ id, q, at }));
+    });
+  }
+  return { opened, closed };
+}
+
 /** Two sessions side by side, each in front of the tabs already there; more than two windows shrink to two. */
 export function pair(p: Panes, a: string, b: string): Panes {
   const two = settle(changeLayout(p, Math.min(2, visible(p).length), []));

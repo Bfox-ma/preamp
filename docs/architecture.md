@@ -231,6 +231,8 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/TuningDial.tsx` | Studio's working animation instead of the wave: an FM tuning dial on the prompt card's top rule whose LED pointer seeks with the turn (`TuningDial`, `Pulse`); not mounted on this fork (ADR 0039) | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/Themes.tsx` | `FIXED_LOOK`: this fork's one look, set on `<html>` by `applyStoredPalette()`. Upstream's Display, Chassis and Glow (`PALETTES`, `CHASSIS`, `GLOWS`), their pickers (`LookPickers`) and a project's own Display (`useDisplayScope()`, `PaneDisplay`), kept but not applied, the colours for canvases (`termTheme()`, `useLookKey()`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/WordsSettings.tsx` | Settings > Chat, Words: the working-line and turn-line word lists, yours / Claude Code's / both (`WordsSettings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/PaneGrid.tsx` | the windows' `<main>`: moves the windows from one layout to the next and keeps each transcript's reading place over it (ADR 0047) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/renderer/src/PaneCard.tsx` | what a window without the keyboard shows: the summary card of focus mode (`PaneCard`), the corner mark for a draft or queued prompts (`WaitingMark`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/WindowTabs.tsx` | a window's session tabs in the pane header (`WindowTabs`), the + menu; reads the windows from `App` through `WindowTabsCtx` (ADR 0043) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Welcome.tsx` | first launch (design S1 / W1 / F1): the welcome sheet with four setup checks, the spotlight tour and Help > All features (`Onboarding`); shown once per machine, never in demo runs | [demo-and-screenshots](systems/demo-and-screenshots.md) |
 | `src/renderer/src/Draft.tsx` | the draft tool's row and editable card (`DraftRow`), edits per call for the app session, the pane's session for them (`DraftLane`) | [chat-transcript](systems/chat-transcript.md) |
@@ -361,6 +363,7 @@ brackets where it differs.
 | work area | the middle: every pane together |
 | pane | one session's area; split = two, grid = up to four |
 | window tabs | the sessions a pane holds, one in view (`WindowTabs`); not the Chat / Changes / Terminal tabs |
+| focus mode | the focused window at two thirds, the others as summary cards (`PaneCard`; `focusedAt` and `large` in `App`) |
 | pane header | the bar at the top of a pane: the window's tabs, state, step, folder and branch, Chat / Changes / Terminal, split, close |
 | plate | the area inside a pane that holds the transcript and prompt area (the "inner terminal background"): frameless on its own (the glass, fine grain, edge vignette); in a split, each pane is a neutral card, the one with the keyboard brighter |
 | transcript | the conversation itself, drawn like terminal Claude Code |

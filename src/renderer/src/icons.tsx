@@ -49,6 +49,8 @@ const P: Record<string, React.ReactNode> = {
   'panel-left-expand': <><rect x="1.846" y="3.077" width="12.308" height="9.846" /><path d="M5.538 3.692V12.308M9.231 5.538L11.692 8L9.231 10.462" /></>,
   'split': <><rect x="1.846" y="3.077" width="12.308" height="9.846" /><path d="M8 3.692V12.308" /></>,
   'grid': <><rect x="1.846" y="3.077" width="12.308" height="9.846" /><path d="M8 3.692V12.308M2.462 8H13.538" /></>,
+  'grow': <><path d="M9.231 2.462H13.538V6.769M13.538 2.462L9.231 6.769M6.769 13.538H2.462V9.231M2.462 13.538L6.769 9.231" /></>,
+  'shrink': <><path d="M13.538 6.769H9.231V2.462M9.231 6.769L13.538 2.462M2.462 9.231H6.769V13.538M6.769 9.231L2.462 13.538" /></>,
   'chevron-left': <><path d="M9.231 4.308L5.538 8L9.231 11.692" /></>,
   'chevron-right': <><path d="M6.769 4.308L10.462 8L6.769 11.692" /></>,
   'chevron-down': <><path d="M4.308 6.769L8 10.462L11.692 6.769" /></>,
@@ -108,6 +110,8 @@ export type IconName =
   | 'panel-left-expand'
   | 'split'
   | 'grid'
+  | 'grow'
+  | 'shrink'
   | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'

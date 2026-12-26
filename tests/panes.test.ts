@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, beside, canDrop, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, unfold, visible } from '../src/core/panes';
+import { add, beside, canDrop, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, tabMoves, unfold, visible } from '../src/core/panes';
 import type { Panes, Slots } from '../src/core/panes';
 
 const nameOf = (id?: string) => id?.toUpperCase() ?? 'session';
@@ -390,4 +390,15 @@ test('focusTracks: a window that spans an axis leaves it even', () => {
 test('focusTracks: a lone window, or one that is not shown, changes nothing', () => {
   assert.deepEqual(focusTracks(['a', null, null, null], 'a'), { x: 0.5, y: 0.5 });
   assert.deepEqual(focusTracks(['a', 'b', null, null], 'z'), { x: 0.5, y: 0.5 });
+});
+
+test('tabMoves: only tabs of a window that stays', () => {
+  const two: Panes = { slots: ['a', 'x', null, null], stacks: [['a', 'b'], ['x'], [], []] };
+  const none = { opened: [], closed: [] };
+  assert.deepEqual(tabMoves(two, two), none);
+  assert.deepEqual(tabMoves(two, add(two, 0, 'c')), { opened: ['c'], closed: [] });
+  assert.deepEqual(tabMoves(two, close(two, 'a')), { opened: [], closed: [{ id: 'a', q: 0, at: 0 }] });
+  assert.deepEqual(tabMoves(two, add(two, 1, 'b')), { opened: ['b'], closed: [{ id: 'b', q: 0, at: 1 }] }, 'moved across');
+  assert.deepEqual(tabMoves(fromSlots(['a']), fromSlots(['z'])), none, 'a blank session replaced');
+  assert.deepEqual(tabMoves(two, closeWindow(two, 1)), none, 'fewer windows');
 });

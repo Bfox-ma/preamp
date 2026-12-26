@@ -2,10 +2,11 @@ import { leftOf, meterTone } from './common';
 import { SNIP_ASK_EVENT } from './Snip';
 import { FIXED_LOOK } from './Themes';
 import { TuningDial, type Pulse } from './TuningDial';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PromptImage } from '../../core/session';
 import { findCommand, noteCommand, pinnedCommands, recentCommands, slashRows, SlashMenu, togglePin, type Cmd } from './Commands';
+import { TickPause } from './instant';
 import { Ladder, Ro, Vfd } from './ui';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorCss, colorSolid, colorStops } from '../../core/app';
@@ -592,6 +593,13 @@ export const Composer = React.memo(function Composer({
   /** The '/' menu: matching commands and the highlighted row; slashOff is the draft it was dismissed on. */
   const [slash, setSlash] = useState<{ items: Cmd[]; at: number; pinned: number; recent: number }>();
   const slashOff = useRef<string | undefined>(undefined);
+  // The keyboard went to another window: nothing stays open over a prompt that is not drawn.
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (!paused) return;
+    setPop(undefined);
+    setSlash(undefined);
+  }, [paused]);
   const ctrlDAt = useRef(0);
   const ctrlCAt = useRef(0);
   /** Ctrl+X pressed: the next key finishes a chord (the CLI's ctrl+x ctrl+k, ctrl+x ctrl+s, ...). */
@@ -653,7 +661,8 @@ export const Composer = React.memo(function Composer({
     const t = el();
     t.focus();
     t.setSelectionRange(start, end);
-    const ok = text ? document.execCommand('insertText', false, text) : start === end || document.execCommand('delete');
+    // Not in a window without the keyboard (inert): execCommand would type into the prompt that has it.
+    const ok = document.activeElement !== t ? false : text ? document.execCommand('insertText', false, text) : start === end || document.execCommand('delete');
     if (!ok) {
       setInput(t.value.slice(0, start) + text + t.value.slice(end));
       caretAfter.current = start + text.length;
@@ -1150,7 +1159,8 @@ export const Composer = React.memo(function Composer({
     const now = Date.now();
     if (now - escAt.current > 800) {
       escAt.current = now;
-      if (input.trim()) flash('Esc again to clear', 800);
+      if (!input.trim()) return false; // armed, and App's Esc still runs (it leaves focus mode)
+      flash('Esc again to clear', 800);
       return true;
     }
     escAt.current = 0;

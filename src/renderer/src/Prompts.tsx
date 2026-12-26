@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { OPINION_EVENT } from './common';
 import type { WirePending } from '../../main/index';
 import type { Decision, Hunk, PromptImage } from '../../core/session';
@@ -7,7 +7,7 @@ import { cliTool, EDIT, mcpServerLabel, relPath } from '../../core/tools';
 import { ORCH_ASK } from '../../core/orchestration';
 import { SECRET_ASK } from '../../core/secrets';
 import { Rich } from './Rich';
-import { useTick } from './instant';
+import { TickPause, useTick } from './instant';
 import { Ro } from './ui';
 import { langForPath, tokenize, tokenStyle } from './highlight';
 import type { ThemedToken } from 'shiki';
@@ -336,6 +336,7 @@ function ImageChips({ f, focused }: { f: FieldImages; focused: boolean }) {
 /**
  * Plain keys answer the prompt, but only once it has been on screen for a moment, and only while focus
  * is inside the box (or nowhere): a stray key on some other control can't approve something unread.
+ * Returns whether a click may answer: as long on screen, in a window without the keyboard (`enabled` false) too.
  */
 function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<string, () => void>, enabled = true) {
   // Keys: lowercase letters, digits, 'arrowup' / 'arrowdown' / 'arrowleft' / 'arrowright', 'enter', ' ',
@@ -349,6 +350,14 @@ function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<strin
     const t = setTimeout(() => setArmed(true), 450);
     return () => clearTimeout(t);
   }, [enabled]);
+  const away = useContext(TickPause); // a hidden tab, or behind a summary card
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    setSeen(false);
+    if (away) return;
+    const t = setTimeout(() => setSeen(true), 450);
+    return () => clearTimeout(t);
+  }, [away]);
   useEffect(() => {
     if (!armed || !enabled) return;
     const onKey = (ev: KeyboardEvent) => {
@@ -376,7 +385,7 @@ function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<strin
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [armed, enabled]);
-  return armed;
+  return seen;
 }
 
 /**

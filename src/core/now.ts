@@ -153,7 +153,7 @@ export function resultText(entries: readonly ({ kind: string; text?: string } | 
       .replace(/```[\s\S]*?(```|$)/g, '\n')
       .replace(/^[ \t]*\|.*$/gm, '')
       // A heading or list item ends its sentence, or the pieces run together.
-      .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+[.)])[ \t]+(.*?)[:;,]?[ \t]*$/gm, (_, x: string) => (/[.?!]$/.test(x) ? x : `${x}.`))
+      .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\] )?(.*?)[:;,]?[ \t]*$/gm, (_, x: string) => (/[.?!]$/.test(x) ? x : `${x}.`))
       .replace(/^[ \t]*>[ \t]?/gm, '')
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/\*\*|__|`/g, '')
