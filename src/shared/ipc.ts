@@ -172,8 +172,6 @@ export interface Invoke {
   rewindChat: (laneId: string, entryId: number) => Promise<string | undefined>;
   forkLane: (laneId: string, entryId: number) => Promise<{ laneId: string; text: string } | undefined>;
   listSessions: (laneId?: string, scope?: ResumeScope) => Promise<SessionSummary[]>;
-  /** How many conversations this session's folder has (the folder list's length). */
-  countSessions: (laneId: string) => Promise<number>;
   archiveSession: (laneId: string, sessionId: string, archived: boolean, dir?: string) => Promise<boolean>;
   renameSession: (laneId: string, sessionId: string, title: string, dir?: string) => Promise<boolean>;
   sessionPreview: (laneId: string, sessionId: string, dir?: string) => Promise<{ rows: PreviewRow[]; count: number } | null>;

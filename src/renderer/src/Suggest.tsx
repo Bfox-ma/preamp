@@ -1,5 +1,5 @@
-// Suggestions (design S1, 2026-12-09; docs/systems/sessions-and-panes.md): one card at the top of Details, only for
-// anomalies (2026-12-21): the project pushes as the wrong GitHub account, a server this session runs crashed, this
+// Suggestions (design S1, 2026-12-09; docs/systems/sessions-and-panes.md): one card near the top of Details, only for
+// anomalies (2026-12-21): the project pushes as the wrong GitHub account, this
 // account is near its 5-hour limit while another has room, or a card the session pinned itself (pin_card). What needs
 // you (asks, questions, finished sessions) is the rail's and Ctrl+J's job, not this card's. Dots page through
 // several; x hides one until it changes.
@@ -8,7 +8,6 @@ import { meterFill, NEAR_LIMIT, repoOf } from './common';
 import React, { useState } from 'react';
 import type { LaneSummary, LanesWire, WireState } from '../../main/index';
 import { useTick } from './instant';
-import { OPEN_SERVERS } from './Servers';
 import { Dots, useChatLanes } from './Renderers';
 
 type Card = { key: string; kind: string; lamp: string; body: React.ReactNode; acts: { label: string; run: () => void }[] };
@@ -22,7 +21,7 @@ function Countdown({ to }: { to: number }) {
   return <b className="sg-big">{h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`}</b>;
 }
 
-/** The anomalies, most urgent first: wrong GitHub account, a near limit with a switch, a crashed server, a pinned card. */
+/** The anomalies, most urgent first: wrong GitHub account, a near limit with a switch, a pinned card. */
 function cardsFor(s: WireState, L: LanesWire, all: LaneSummary[]): Card[] {
   const me = L.lanes.find((l) => l.id === s.laneId) ?? all.find((l) => l.id === s.laneId);
   const out: Card[] = [];
@@ -48,20 +47,6 @@ function cardsFor(s: WireState, L: LanesWire, all: LaneSummary[]): Card[] {
       acts: [{ label: `Switch to ${other.label}`, run: () => window.quill.setLaneAccount(s.laneId, other.id) }],
     });
   }
-  // A server this session runs went down.
-  for (const c of me?.crashed ?? [])
-    out.push({
-      key: `crash:${c.server}`,
-      kind: 'Server',
-      lamp: 'var(--need)',
-      body: (
-        <>
-          <div className="sg-k">:{c.port} stopped</div>
-          <div className="sg-t">{c.name} exited{c.code !== undefined && c.code !== null ? ` (code ${c.code})` : ''}</div>
-        </>
-      ),
-      acts: [{ label: 'Servers', run: () => window.dispatchEvent(new Event(OPEN_SERVERS)) }],
-    });
   // This project's repo belongs to the other GitHub account (its origin owner): a push would go out as the wrong one.
   const ghRoot = me ? repoOf(me) : undefined;
   const mm = ghMismatch(L.github, ghRoot);

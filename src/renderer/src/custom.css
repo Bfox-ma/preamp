@@ -35,6 +35,8 @@
   --card-active: #1e1e21;
   --raised: #232326;
   --gap: 8px;
+  /* Details collapsed. */
+  --strip-r: 48px;
   --edge: rgb(255 255 255 / 0.11);
   --action: #b8ade3;
   --action-hi: #cbc2ee;
@@ -215,14 +217,13 @@
 
 :root[data-theme="night"] kbd { --mono: var(--ui-font); }
 /* line-height 1 plus overflow hidden cuts Segoe UI's descenders. :where: any real padding wins. */
-:where(:root[data-theme="night"] :is(.ellipsis, .mbar-label, .wfm-alabel, .wfm-now, .lt-first, .lt-sub, .cli-strip-arg, .peek-acct-name, .rl-uvt, .dr-v, .st-at-dir, .st-scus-name, .sc-model > .dim)) { padding-block: 0.18em; margin-block: -0.18em; }
+:where(:root[data-theme="night"] :is(.ellipsis, .mbar-label, .wfm-alabel, .wfm-now, .lt-first, .lt-sub, .cli-strip-arg, .peek-acct-name, .rl-uvt, .st-at-dir, .st-scus-name, .sc-model > .dim)) { padding-block: 0.18em; margin-block: -0.18em; }
 
 :root[data-theme="night"] .shell { grid-template-rows: minmax(0, 1fr); --cap-w: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px))); --cap-h: env(titlebar-area-height, 32px); --gap-top: 12px; } /* Windows keeps the first 6 to 8px for resizing: at --gap nothing is left to drag. */
 :root[data-theme="night"] .body { column-gap: var(--gap); padding: var(--gap-top) var(--gap) var(--gap) 0; --cap-over: 0px; }
 /* Auto-hidden Details: 0-wide track, its gap is the gutter; padding would show a sliver of it. */
 :root[data-theme="night"] .body.r-auto.inspecting { padding-right: 0; }
 :root[data-theme="night"] .inspector.df { border-radius: var(--r14, 14px); box-shadow: none; overflow: hidden; }
-:root[data-theme="night"] .details-rail { border-radius: var(--r14, 14px); }
 /* In the gutter. App.tsx renders none for an auto-hidden, strip or thin column. */
 :root[data-theme="night"] .col-grip.cg-rail { left: calc(var(--rail-w) + 1.5px); }
 :root[data-theme="night"] .col-grip.cg-details { right: calc(var(--details-w) + var(--gap) - 2px); }
@@ -267,7 +268,7 @@
 :root[data-theme="night"] :is(
   .pc-act.pk, .df-acts, .pnx-head .tabs, .seg, .rk-seg, .lt-btn, .scol-btn, .wd-shuffle, .wd-from, .toast-undo, .jump-latest, .iv-bar .ci-btn, .st-scus .scus-ok, .drop-zone span,
   .term-tab, .term-act, .term-find, .view-back, .rl-find, .rr-in, .rr-btn, .cn-btn, .cn-seg, .cn-chair-b, .acct-switch .btn, .acct-add .btn, .acct-keys .btn, .df-acts-grid > button, .sd-foot > button, .df-talk-back,
-  .hm-cmd, .hm-chip, .wl-key, .rl-unit, .dr-wake, .snip-bar button, .sw-wait, .rc-files
+  .hm-cmd, .hm-chip, .wl-key, .rl-unit, .snip-bar button, .sw-wait, .rc-files
 ) { border-radius: var(--r8, 8px); }
 :root[data-theme="night"] :is(
   .hf-key, .kbd, .pc-kbd, .df-k, .rl-kbd, .peek-key, .pnx-key, .dlg-kbd, .dlg-cap, .dlg-hint, .st-at-foot kbd, .st-rw-foot kbd, .st-ah-back kbd, .st-ed-pos kbd, .set-nav-foot kbd, .tour-body .kbd, .view-back > kbd,
@@ -350,10 +351,10 @@
 :root[data-theme="night"] :is(
   .lbl, .hf-label, .wfm-seg > span, .hv-phases, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-ph > span, .oc-tag, .oc-ch, .sc-head, .chg-cols, .dlg-tag, .pc-queue-tag, .lt-saved, .pk-g,
   .transcript .reply .codeblock-head .codeblock-lang, .cli-ihead > .cli-kind, .doc-table th, .pc-cell.pc-acct-lit .chip-select, .peek-acct-name, .cs-k, .srv-k, .rl-uvt, .rc-mile, .hm-step, .hm-key, .rl-view button,
-  .hm-hd h2, .hm-when, .hm-eng, .hm-fk button, .us-tab, .us-heads, .us-rn, .dr-h, .rk-name, .rk-grp, .smenu-grp, .rr-name, .rr-btn, .rr-lab, .cx-k, .cx-ann > span, .lc-tag, .lc-lbl, .lc-k, .lc-ann > span, .gh-tag,
+  .hm-hd h2, .hm-when, .hm-eng, .hm-fk button, .us-tab, .us-heads, .us-rn, .rk-name, .rk-grp, .smenu-grp, .rr-name, .rr-btn, .rr-lab, .cx-k, .cx-ann > span, .lc-tag, .lc-lbl, .lc-k, .lc-ann > span, .gh-tag,
   .rl-fly-head, .rl-fly-need, .wl-eyebrow, .wl-lbl, .tour-step, .feat-gname, .acct-ann span, .acct-kind, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .us-ann span, .cs-sw > span, .cs-keys > button, .th-grp, .ho-key,
   .cn-label, .cn-btn, .cn-seg > button, .cn-node, .cn-state, .cn-pill, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-round, .cn-take, .cn-menu-h, .view-back, .rl-sort, .sw-wait, .sd-k,
-  .sd-ann > span, .pc-strip .pc-cell, .mbar-title, .sc-picker .sc-title, .sc-picker .sc-effort, .st-pin-you, .st-pin-kind, .st-at-n, .st-at-g, .st-ah-tag, .st-ah-k, .st-ctx-of, .chg-sum, .chg-fold, .qtab, .qhead, .ask-notes-k,
+  .pc-strip .pc-cell, .mbar-title, .sc-picker .sc-title, .sc-picker .sc-effort, .st-pin-you, .st-pin-kind, .st-at-n, .st-at-g, .st-ah-tag, .st-ah-k, .st-ctx-of, .chg-sum, .chg-fold, .qtab, .qhead, .ask-notes-k,
   .chip-menu .mbar-item:has(.mbar-led, .mbar-acct-mark) .mbar-label, .qd-drop .qd-title, .st-result-k, .set-nav-foot, .wl-key, .wl-hint, .set-nav-label, .wd-from button, .wd-shuffle, .jump-latest, .team-ev-kind, .rl-link,
   .acm-tag, .acm-by, .st-turn-from, .goal-tag, .goal-crit-s, .goal-log li > span:first-child
 ) { text-transform: var(--label-case, none); letter-spacing: normal; font-weight: 500; }
@@ -361,8 +362,8 @@
   .lbl, .hf-label, .hf-key, .kbd, .pc-kbd, .df-k, .rl-kbd, .peek-key, .pnx-key, .dlg-kbd, .dlg-cap, .badge, .limit, .lg-name, .lg-nums, .lg-pct, .lg-initial, .lane-time, .lane-num, .lane-act, .rail-files-name, .rail-files-toggle,
   .tabs .count, .you-meta, .you-meta .chip, .codeblock-lang, .codeblock-copy, .pick .meta, .ft-tag, .tree-unsaved-in, .change-row .tag, .changes-total, .change-row .num, .preview-head .meta, .ed-dirty, .ed-notes, .ed-compare-key,
   .mini-row .meta, .set-nav-sub, .wd-card-foot, .hint-small, .mcp-word, .wt-nav .chip, .wfm-state, .wfm-meta, .wfm-seg > span, .wfm-segc, .wfm-pc, .wfm-sub, .wfm-now, .wfm-num, .wfm-step, .hv-key, .hv-ask, .hv-mono, .hv-k, .hv-v,
-  .hv-item, .hv-phases, .hv-foot, .toast-float, .df-acts .df-rack, .df-where, .df-warn, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-t, .wfd-ph > span, .wfd-foot, .ci-btn, .df-lbl-v,
-  .df-talk-l, .df-talk-back, .dg-hash, .dg-note, .dq-pct, .dq-left, .dfl-none, .dol-n, .dol-files, .dn-label, :is(.df-acts-grid, .sd-foot) > button, .df-mark, .df-v, .df-x, .df-foot, .wl-act, .rl-follow, .rl-ex, .rl-wf-n,
+  .hv-item, .hv-phases, .hv-foot, .toast-float, .df-where, .df-warn, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-t, .wfd-ph > span, .wfd-foot, .ci-btn, .df-lbl-v,
+  .df-talk-l, .df-talk-back, .dg-hash, .dg-note, .dq-pct, .dq-left, .dfl-none, .dol-n, .dol-files, .dn-label, :is(.df-acts-grid, .sd-foot) > button, .df-mark, .df-v, .df-x, .wl-act, .rl-follow, .rl-ex, .rl-wf-n,
   .peek-term, .peek-tl.text, .peek-btn, .peek-n, .peek-input input, .oc-n, .oc-dir, .oc-meta, .oc-tag, .oc-why, .oc-dpath, .oc-btn, .oc-code, .oc-ch, .p2-when, .p2-nums, .p2-warn, .p2-meta, .p2-open, .sc-src, .sc-kbd, .sc-foot,
   .qd-count, .chg-sum, .chg-layout button, .chg-fold, .chg-head .chip, .chg-fn, .chg-ok, .chg-cm-at, .chg-cm .chip, .chg-cmbar .chip, .chg-cm-n, .chg-note, .fe-trail, .fe-legend, .pnx-head .tabs .count, .race-side .chip,
   .pane.split .pnx-time, .pane.split .pnx-step, .qc-more, .mbar-keys, .mbar-more, .dlg-tag, .dlg-hint, .dlg-keys, .dlg-btn-sm, .dlg-link, .dlg-check, .dlg-outline-h, .pc-queue-tag, .pc-queue-btn, .lt-sub, .lt-grip, .lt-age,
@@ -371,14 +372,14 @@
   .transcript .turn-sum .hf-ro, .transcript .turn-sum .turn-done, .dlg-hint-key, .doc-table th, .pc-cell.pc-acct-lit .chip-select, .pc-acct-left, .pc-acct-pct, .peek-acct-name, .pc-acct-caret, .acct-custom, .acct-grad-sep,
   .cs-desc, .cs-key, .cs-prev.dense .cs-prev-b, .cs-ro, .cs-tool, .cs-k, .cs-diff, .cs-code, .cs-vim, .cs-follow, .srv-k, .srv-sub, .srv-ann > span, .srv-rh span, .srv-log, .rl-uvt, .rl-unote, .rl-uempty, .rl-rkey, .rl-newproj,
   .rc-disp i, .rc-now-h, .rc-k, .rc-mile, .rc-tm, .rc-sub, .rc-q, .sw-code, .hm-mtr, .hm-step, .hm-key, .hm-chip, .hm-ctx, .hm-note, .hm-hd h2, .hm-hv, .hm-cmd, .hm-when,
-  .hm-eng, .hm-cp, .hm-cb, .hm-ca, .hm-go, .hm-fk button, .hm-all, .hm-more, .hm-foot, .us-tab, .us-note, .us-disp i, .us-disp em, .us-ax, .us-run, .us-heads, .us-m, .us-v, .us-rn, .us-rd, .us-foot, .rl-cron, .dr-r i, .dr-wake,
-  .dr-wake b, .dr-h, .dr-row, .dr-v, .rk-name, .rk-grp, .smenu-grp, .rk-key, .rk-fold, .rk-fold-k, .rk-fold-x, .rk-seg button, .rk-note, .rr-name, .rr-n, .rr-btn, .rr-dim, .rr-lab, .rr-stat, .ba-lab, .rr-chip, .vr-quiet, .vr-url,
+  .hm-eng, .hm-cp, .hm-cb, .hm-ca, .hm-go, .hm-fk button, .hm-all, .hm-more, .hm-foot, .us-tab, .us-note, .us-disp i, .us-disp em, .us-ax, .us-run, .us-heads, .us-m, .us-v, .us-rn, .us-rd, .us-foot, .rl-cron,
+  .rk-name, .rk-grp, .smenu-grp, .rk-key, .rk-fold, .rk-fold-k, .rk-fold-x, .rk-seg button, .rk-note, .rr-name, .rr-n, .rr-btn, .rr-dim, .rr-lab, .rr-stat, .ba-lab, .rr-chip, .vr-quiet, .vr-url,
   .vr-note, .vr-method, .sg-k, .sg-s, .ctx-k, .ctx-arg, .cx-k, .cx-sub, .cx-ann > span, .cx-r, .cx-scale > span, .cx-step, .cx-step .cx-t, .cx-yax, .lc-tag, .lc-sess, .lc-lbl, .lc-k, .lc-t, .lc-ann > span, .gh-tag,
   .gh-val .mono, .gh-who small, .term-n, .rl-fly-head, .rl-fly-need, .wl-eyebrow, .wl-lbl, .wl-sub, .wl-hint, .tour-step, .feat-gname, .feat-where, .acct-rd-sub, .acct-ann span, .acct-sh-dim, .acct-id .who, .acct-kind,
   .acct-meter, .acct-n, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .us-ann span, .us-gh span, .cs-sw > span, .cs-keys > button, .wd-rh span, .wd-sub, .wd-src, .th-ch, .set-page .th-glow-note, .th-grp, .th-card-note,
   .th-tune-sw code, .th-tune-note, .th-disp-top b, .ghl-wait, .ghl-ok, .ghl-err, .pnx-where, .ho-key, .cn-label, .cn-acct, .cn-btn, .cn-link, .cn-mi-m, .cn-seg > button, .cn-seg.compact > button,
   .cn-motion-meta, .cn-node, .cn-state, .cn-pill, .cn-to, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-strip-chip, .cn-round, .cn-take, .cn-menu-h, .cn-dt-points .cn-point code, .cn-chair-m, .cn-dt-guide code,
-  .view-back, .view-back > kbd, .team-role, .team-note-n, .pal-group, .pal-keys, .rl-sort, .rl-pill, .rl-pill b, .rl-eng, .sw-wait, .sd-k, .sd-sub, .sd-ann > span, .sd-r, .pc-strip .pc-cell, .mbar-title,
+  .view-back, .view-back > kbd, .team-role, .team-note-n, .pal-group, .pal-keys, .rl-sort, .rl-pill, .rl-pill b, .rl-eng, .sw-wait, .sd-k, .sd-r, .pc-strip .pc-cell, .mbar-title,
   .wd-count, .rl-key-n, .sc-picker .sc-title, .sc-picker .sc-num, .sc-picker .sc-model > .dim, .sc-picker .sc-effort, .sc-picker .sc-key, .st-pin-you, .st-pin-kind, .st-pin-arg, .st-pin-time, .st-pin-n, .st-pin-index, .st-pin-hh,
   .st-pin-hf, .st-pin-hh > .chip, .st-turn-n, .st-turn-f, .tx-find-n, .tx-quote, .reply-acts > .chip, .tx-thought-h, .transcript .you.you-turn .you-head .you-time, .sc-head, .sc-sheet .sc-arg, .st-at-n, .st-at-g, .st-at-dir,
   .st-at-foot, .st-at-foot kbd, .dlg-tab, .dlg-box .dlg-foot, .st-rw-n, .st-rw-t, .st-rw-foot, .st-rw-foot kbd, .st-ah-tag, .st-ah-st, .st-ah-k, .st-ah-v, .st-ah-back kbd, .st-ctx-model, .st-ctx-of, .st-ctx-tok, .st-ctx-share,
@@ -394,11 +395,11 @@
 :where(:root[data-theme="night"] :is(.hf-label, .lbl, .rl-follow, .dlg-tag, .st-pin-kind, .st-result-k, .st-ah-k, .acct-kind, .goal-tag, .goal-badge, .goal-crit-s, .team-ev-kind, .acm-tag, .acm-by, .oc-tag, .hm-when, .hm-eng, .ask-notes-k, .st-ctx-of, .st-at-n, .chg-sum, .cs-k, .rr-lab, .lc-tag, .tour-step, .wl-hint, .wl-lbl, .df-pass, .df-fail, .us-title, .ba-lab)) { display: inline-block; }
 :root[data-theme="night"] :is(
   .lbl, .hf-label, .wfm-seg > span, .hv-phases, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-ph > span, .oc-tag, .oc-ch, .sc-head, .chg-cols, .dlg-tag, .pc-queue-tag, .lt-saved, .pk-g,
-  .doc-table th, .cs-k, .srv-k, .rc-mile, .hm-step, .hm-key, .hm-hd h2, .hm-when, .hm-eng, .hm-fk button, .us-heads, .dr-h, .smenu-grp, .rr-lab, .cx-ann > span, .lc-tag, .lc-lbl, .lc-k, .rl-fly-need, .wl-eyebrow,
-  .wl-lbl, .tour-step, .feat-gname, .acct-kind, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .cs-sw > span, .cs-keys > button, .th-grp, .ho-key, .view-back, .rl-sort, .sw-wait, .sd-k, .sd-ann > span, .sc-picker .sc-title,
+  .doc-table th, .cs-k, .srv-k, .rc-mile, .hm-step, .hm-key, .hm-hd h2, .hm-when, .hm-eng, .hm-fk button, .us-heads, .smenu-grp, .rr-lab, .cx-ann > span, .lc-tag, .lc-lbl, .lc-k, .rl-fly-need, .wl-eyebrow,
+  .wl-lbl, .tour-step, .feat-gname, .acct-kind, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .cs-sw > span, .cs-keys > button, .th-grp, .ho-key, .view-back, .rl-sort, .sw-wait, .sd-k, .sc-picker .sc-title,
   .sc-picker .sc-effort, .st-pin-kind, .st-at-n, .st-at-g, .st-ah-k, .st-ctx-of, .chg-sum, .chg-fold, .ask-notes-k, .qd-drop .qd-title, .st-result-k, .set-nav-foot, .wl-key, .wl-hint, .set-nav-label, .wd-from button, .wd-shuffle,
   .jump-latest, .team-ev-kind, .rl-link, .acm-tag, .acm-by, .goal-tag, .goal-crit-s, .goal-log li > span:first-child,
-  .mbar-title, .goal-badge, .us-disp i, .us-note, .cx-reads .cx-k, .cx-blk > .cx-k, .cx-mtr:not(.sub) > .cx-k, .lc-lbl > span, .dr-k
+  .mbar-title, .goal-badge, .us-disp i, .us-note, .cx-reads .cx-k, .cx-blk > .cx-k, .cx-mtr:not(.sub) > .cx-k, .lc-lbl > span
 )::first-letter { text-transform: uppercase; }
 /* All capitals in the source. MCP (.acr) stays. */
 :root[data-theme="night"] :is(
@@ -409,7 +410,7 @@
   .dlg-badge .hf-label:not(.acr), .dlg-tag, .dlg-outline-h, .rc-disp i, .rc-now-h > span:not(.sw-wave), .rc-k, .ba-lab, .goal-badges > .goal-badge, .df-pass, .df-fail, .orc-head > .us-title,
   :is(.rr-choices, .rr-cmd, .rr-server, .rr-check, .rr-commits, .rr-live) :is(.rr-row, .rr-acts) > .rr-btn
 )::first-letter { text-transform: uppercase; }
-:root[data-theme="night"] :is(.srv-ann > span, .rl-unit.folded .rl-unote, .rc-now-h, .rc-k, .rc-mile .rc-ct, .dr-r i, .dr-wake, .cx-yax, .us-disp i, .us-note, .dlg-outline-h, .rr-sort, .ba-lab, .vr-method, .hm-go, .hm-all, .hm-key > span, .sg-k, .rl-keys .pk-g, .team-eng, .goal-badge, .rk-key, .sw-code, .view-back > kbd, .df-lbl .hf-label, .df-lbl > .lbl, .pc-strip .pc-cell .hf-label, .you-head .hf-label) { letter-spacing: normal; }
+:root[data-theme="night"] :is(.srv-ann > span, .rl-unit.folded .rl-unote, .rc-now-h, .rc-k, .rc-mile .rc-ct, .cx-yax, .us-disp i, .us-note, .dlg-outline-h, .rr-sort, .ba-lab, .vr-method, .hm-go, .hm-all, .hm-key > span, .sg-k, .rl-keys .pk-g, .team-eng, .goal-badge, .rk-key, .sw-code, .view-back > kbd, .df-lbl .hf-label, .df-lbl > .lbl, .pc-strip .pc-cell .hf-label, .you-head .hf-label) { letter-spacing: normal; }
 :root[data-theme="night"] :is(.trustc .trustc-dir, .ask-preview, .iv-dim, .dlg .cmenu-rule)::before { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; }
 
 :root[data-theme="night"] .cs-sw > span { display: inline-block; line-height: 24px; } /* ::first-letter does nothing in a flex box */
@@ -419,7 +420,7 @@
 :root[data-theme="night"] .vfd { display: inline-block; height: auto; font: 600 1em/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
 :root[data-theme="night"] .vfd > * { display: none; }
 :root[data-theme="night"] .vfd::before { content: attr(aria-label); }
-:root[data-theme="night"] :is(.sd-read, .cx-reads, .acct-rd, .srv-rd, .us-fig, .us-cost, .lc-big) { font-size: 20px; }
+:root[data-theme="night"] :is(.cx-reads, .acct-rd, .srv-rd, .us-fig, .us-cost, .lc-big) { font-size: 20px; }
 :root[data-theme="night"] .pc-strip .vfd { font-size: 12px; }
 
 /* Rows of cells upstream: no gap inside one rounded clip makes the bar. */
@@ -434,15 +435,13 @@
 :root[data-theme="night"] .acct-tr i { background: var(--ink-2); border-radius: 2px; }
 :root[data-theme="night"] .acct-meter.warm .acct-tr i { background: var(--warn); }
 :root[data-theme="night"] .acct-meter.hot .acct-tr i { background: var(--err); }
-:root[data-theme="night"] :is(.acct-meter, .acct-rd, .us-fig, .dr-r b, .p2-meta > span, .pc-acct-pct, .sd-read, .cx-reads > div, .lc-big).warm, :root[data-theme="night"] :is(.acct-ann, .us-ann) span.warm, :root[data-theme="night"] :is(.pc-ctx, .pc-five).warm .pc-num, :root[data-theme="night"] .hm-mtr :is(b, .hm-wk).w { color: var(--warn); }
-:root[data-theme="night"] :is(.pc-acct-pct, .sd-read, .cx-reads > div, .lc-big).hot, :root[data-theme="night"] :is(.pc-ctx, .pc-five).hot .pc-num { color: var(--err); }
+:root[data-theme="night"] :is(.acct-meter, .acct-rd, .us-fig, .p2-meta > span, .pc-acct-pct, .cx-reads > div, .lc-big).warm, :root[data-theme="night"] :is(.acct-ann, .us-ann) span.warm, :root[data-theme="night"] :is(.pc-ctx, .pc-five).warm .pc-num, :root[data-theme="night"] .hm-mtr :is(b, .hm-wk).w { color: var(--warn); }
+:root[data-theme="night"] :is(.pc-acct-pct, .cx-reads > div, .lc-big).hot, :root[data-theme="night"] :is(.pc-ctx, .pc-five).hot .pc-num { color: var(--err); }
 :root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder > i.on { background: var(--ink-2) !important; } /* upstream paints these in the account colour, with !important */
 :root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder.warm > i.on { background: var(--warn) !important; }
 :root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder.hot > i.on { background: var(--err) !important; }
-:root[data-theme="night"] :is(.dr-meter, .rr-dots) { height: 4px; border-radius: 2px; overflow: hidden; }
-:root[data-theme="night"] :is(.dr-meter, .rr-dots) rect { y: 0; width: 5px; height: 4px; }
-:root[data-theme="night"] .dr-meter.warm { color: var(--warn); }
-:root[data-theme="night"] .dr-meter.hot { color: var(--err); }
+:root[data-theme="night"] .rr-dots { height: 4px; border-radius: 2px; overflow: hidden; }
+:root[data-theme="night"] .rr-dots rect { y: 0; width: 5px; height: 4px; }
 :root[data-theme="night"] .us-graph rect[width="3"][height="2"] { height: 3px; }
 :root[data-theme="night"] .us-row rect { y: 1px; width: 5px; height: 4px; }
 :root[data-theme="night"] .cx-col { gap: 0; border-radius: 2px 2px 0 0; overflow: hidden; }
@@ -450,18 +449,16 @@
 :root[data-theme="night"] .cx-col > i:not([class]) { background: none; }
 :root[data-theme="night"] :is(.wfm-seg, .wfd-ph) > i, :root[data-theme="night"] :is(.rl-wf-seg, .wf-card-bar, .st-qstep-seg, .tour-pips) > i { height: 4px; border-radius: 2px; }
 :root[data-theme="night"] .st-pin-seg { display: none; }
-:root[data-theme="night"] :is(.sd-scale, .cx-scale) { display: none; }
+:root[data-theme="night"] .cx-scale { display: none; }
 :root[data-theme="night"] .sd-meter { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 8px; }
 :root[data-theme="night"] .sd-r { min-width: 62px; font-weight: 500; }
-:root[data-theme="night"] .sd-reads { column-gap: 10px; }
-:root[data-theme="night"] .sd::after { content: none; }
 /* Unlit lamps go; the row keeps its height so a turn does not move the column. */
-:root[data-theme="night"] :is(.sd-ann, .cx-ann) { justify-content: flex-start; gap: 4px 12px; min-height: 16px; padding: 0; box-shadow: none; }
-:root[data-theme="night"] :is(.sd-ann, .cx-ann, .srv-ann) > span:not(.on, .err) { display: none; }
-:root[data-theme="night"] :is(.sd-ann, .cx-ann, .srv-ann, .lc-ann, .acct-ann, .us-ann) > span { color: var(--ink-4); line-height: 16px; text-shadow: none; }
-:root[data-theme="night"] :is(.sd-ann, .cx-ann, .srv-ann, .lc-ann, .acct-ann, .us-ann) > span.on { color: var(--ink-2); }
-:root[data-theme="night"] :is(.sd-ann, .cx-ann) > span.v { color: var(--work-text); }
-:root[data-theme="night"] :is(.sd-ann, .cx-ann, .srv-ann, .acct-ann, .us-ann) > span:is(.err, .hot) { color: var(--err); }
+:root[data-theme="night"] .cx-ann { justify-content: flex-start; gap: 4px 12px; min-height: 16px; padding: 0; box-shadow: none; }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann) > span:not(.on, .err) { display: none; }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann, .lc-ann, .acct-ann, .us-ann) > span { color: var(--ink-4); line-height: 16px; text-shadow: none; }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann, .lc-ann, .acct-ann, .us-ann) > span.on { color: var(--ink-2); }
+:root[data-theme="night"] .cx-ann > span.v { color: var(--work-text); }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann, .acct-ann, .us-ann) > span:is(.err, .hot) { color: var(--err); }
 :root[data-theme="night"] :is(.lc-ann > span, .lc-lbl > span).warn { color: var(--warn); text-shadow: none; }
 
 
@@ -590,11 +587,10 @@
 :root[data-theme="night"] .dlg-wait > .hf-label:empty { display: none; }
 
 /* Uncommitted work and a chosen mode are facts, not states that need you. */
-:root[data-theme="night"] :is(.df-warn-t, .dr-row.amber .dr-v) { color: var(--ink-2); }
-:root[data-theme="night"] :is(.df-sec-git, .df-sec-work) > .df-lbl > .hf-lamp.warn { color: var(--ink-3); }
+:root[data-theme="night"] .df-warn-t { color: var(--ink-2); }
+:root[data-theme="night"] .df-sec-git > .df-lbl > .hf-lamp.warn { color: var(--ink-3); }
 :root[data-theme="night"] .hm-mode:not(.mode-bypassPermissions) b { color: var(--ink-0); }
 
-:root[data-theme="night"] .dr-r b { font-size: 13px; }
 :root[data-theme="night"] .cx-k { line-height: 16px; }
 :root[data-theme="night"] .srv-rack.outside { opacity: 1; }
 :root[data-theme="night"] .rk-it:has(.gh-who) { height: auto; min-height: 40px; }
@@ -913,10 +909,13 @@
 /* The empty band beside min / max / close, over Details. */
 :root[data-theme="night"] .win-drag > i { position: absolute; right: 0; top: 0; width: 0; height: var(--cap-h); -webkit-app-region: drag; }
 :root[data-theme="night"] .body.inspecting:not(.r-auto) > .win-drag > i { width: calc(var(--details-w) + var(--gap)); }
-:root[data-theme="night"] .body.inspecting.thin:not(.r-auto) > .win-drag > i { width: calc(84px + var(--gap)); }
+:root[data-theme="night"] .body.inspecting.thin:not(.r-auto) > .win-drag > i { width: calc(var(--strip-r) + var(--gap)); }
 :root[data-theme="night"] .body > .df-tab > * { padding-top: calc(var(--cap-h) - var(--gap-top)); }
-:root[data-theme="night"] .body.inspecting.thin { --cap-over: calc(var(--cap-w) + 4px - 84px - 2 * var(--gap)); }
+:root[data-theme="night"] .body.inspecting.thin { --cap-over: calc(var(--cap-w) + 4px - var(--strip-r) - 2 * var(--gap)); }
 :root[data-theme="night"] .body.r-auto { --cap-over: calc(var(--cap-w) + 4px - var(--gap)); }
+:root[data-theme="night"] .body.inspecting.thin { grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--strip-r); }
+:root[data-theme="night"] .body.strip.inspecting.thin { grid-template-columns: 84px minmax(0, 1fr) var(--strip-r); }
+:root[data-theme="night"] .body.l-auto.inspecting.thin { grid-template-columns: 0 minmax(0, 1fr) var(--strip-r); }
 /* A border: the header's padding differs between one pane and several. */
 :root[data-theme="night"] .pane > .lane-head.pnx-head { border-right: var(--corner, 0px) solid transparent; }
 :root[data-theme="night"] .body:is(.thin, .r-auto) > .center:not(.panes) { padding-top: calc(var(--cap-h) - var(--gap-top)); }
@@ -1026,6 +1025,128 @@
 :root[data-theme="night"] .drop-zone.pnx-swap { top: auto; bottom: 8px; height: calc(28% - 8px); }
 :root[data-theme="night"] .drop-zone:is(.pnx-drop, .pnx-swap).off { background: rgb(184 173 227 / 0.06); box-shadow: inset 0 0 0 1px var(--edge); }
 :root[data-theme="night"] .pnx-drop:has(+ .pnx-swap) { grid-template-rows: 72% 28%; }
+
+/* Details (ADR 0044): one surface, hairlines between sections, a raised card only for what needs you. */
+:root[data-theme="night"] .inspector.df { position: relative; padding-inline: 14px 10px; }
+:root[data-theme="night"] .inspector.df > .df-head { padding: 2px 0 10px; gap: 2px; }
+/* The toggle's centre is 32px from the window's edge in both forms: a second click undoes the first. */
+:root[data-theme="night"] .dt-toggle { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r7, 7px); color: var(--ink-4); }
+:root[data-theme="night"] .dt-toggle:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .inspector.df > .dt-toggle { position: absolute; z-index: 1; right: 10px; top: calc(var(--cap-h) - var(--gap-top)); }
+:root[data-theme="night"] .inspector.df:has(> .dt-toggle) > .df-head > :first-child { padding-right: 34px; }
+:root[data-theme="night"] .inspector.df .df-name { display: flex; align-items: center; min-width: 0; height: 28px; font: 600 15px/28px var(--ui-font); letter-spacing: normal; }
+:root[data-theme="night"] .df-name > .rl-swatch { margin-right: 6px; }
+:root[data-theme="night"] .inspector.df .df-sub { align-items: center; min-height: 26px; }
+:root[data-theme="night"] .df-sub > .df-where { flex: 1; min-width: 0; color: var(--ink-3); }
+:root[data-theme="night"] .inspector.df .df-acts { box-shadow: none; gap: 2px; }
+:root[data-theme="night"] .inspector.df .df-acts .df-btn { width: 26px; height: 26px; border: 0; border-radius: var(--r7, 7px); background: none; box-shadow: none; color: var(--ink-4); }
+:root[data-theme="night"] .inspector.df .df-acts .df-btn:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .inspector.df .df-list { margin: 0 -10px 0 -14px; padding: 0 0 10px; scrollbar-gutter: stable; }
+:root[data-theme="night"] .inspector.df:not(.cn-details) .df-list > :is(.now, .df-sec) { margin: 0; padding-inline: 14px 6px; }
+
+:root[data-theme="night"] .now-sec { padding: 10px 0 11px; border-top: 1px solid var(--st-line); }
+:root[data-theme="night"] .now-l { margin: 0 0 3px; font: 500 12px/16px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .now-big { font: 600 16px/22px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-0); white-space: nowrap; }
+:root[data-theme="night"] .now-big.now-diff { font-size: 18px; line-height: 24px; }
+:root[data-theme="night"] :is(.now-big, .now-n).bad { color: var(--err); }
+:root[data-theme="night"] :is(.now-a, .now-n) { flex: none; font: 400 12px/18px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-4); white-space: nowrap; }
+:root[data-theme="night"] .now-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .now-row { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* Rows reach 6px past the text on both sides, so a hover has room and the text keeps its edge. The list's own padding must be 6px or more: past it a scrollIntoView shifts the column sideways. */
+:root[data-theme="night"] .now-b { box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; margin-inline: -6px; padding: 3px 6px; border-radius: var(--r7, 7px); font: 400 13px/18px var(--ui-font); text-align: left; color: var(--ink-1); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .now-b:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] :is(.now-b, .dt-toggle, .dr-b, .now-x, .inspector.df .df-btn, .inspector.df .df-lbl):focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
+:root[data-theme="night"] .now-fold { flex: 1; width: calc(100% + 12px); padding-block: 0; }
+:root[data-theme="night"] .now-fold > .now-chev { flex: none; margin-left: auto; color: var(--ink-4); transition: transform 0.2s var(--ease-out); }
+:root[data-theme="night"] .now-fold[aria-expanded="true"] > .now-chev { transform: rotate(90deg); }
+:root[data-theme="night"] .now-more { padding-block: 2px; font-size: 12px; color: var(--ink-4); }
+:root[data-theme="night"] .now-x { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r6, 6px); color: var(--ink-4); }
+:root[data-theme="night"] .now-x:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .now-hov { opacity: 0; transition: opacity 0.18s var(--ease-out); }
+:root[data-theme="night"] :is(.now-row:hover, .now-row:focus-within) > .now-hov { opacity: 1; }
+
+:root[data-theme="night"] .now-needs { margin: 2px 0 10px; padding: 9px 10px 8px; border-radius: var(--r12, 12px); background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-theme="night"] .now-needs .df-row { gap: 8px; padding: 5px 6px; margin-left: -6px; border-radius: var(--r7, 7px); }
+:root[data-theme="night"] .now-needs .df-row .df-main { font: 400 13px/18px var(--ui-font); }
+:root[data-theme="night"] .now-needs .df-row.need { background: none; color: var(--need); }
+:root[data-theme="night"] .now-needs .df-row:hover:not(:disabled) { background: var(--st-hover); }
+:root[data-theme="night"] .now-needs .df-row.bad :is(.df-ic, .df-main) { color: var(--err); }
+:root[data-theme="night"] .now > .sg-card { margin: 0 0 10px; }
+
+:root[data-theme="night"] .now-step { margin: 1px 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 400 13px/18px var(--ui-font); color: var(--ink-2); overflow-wrap: anywhere; }
+:root[data-theme="night"] .now-bar { display: flex; gap: 3px; height: 4px; margin-top: 8px; }
+:root[data-theme="night"] .now-bar.many { gap: 1px; }
+:root[data-theme="night"] .now-bar > i { flex: 1; min-width: 0; border-radius: 2px; background: rgb(255 255 255 / 0.1); }
+:root[data-theme="night"] .now-bar > i.done { background: var(--done); }
+:root[data-theme="night"] .now-bar > i.current { background: none; box-shadow: inset 0 0 0 1px var(--work); }
+:root[data-theme="night"] .now-steps { max-height: 246px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+:root[data-theme="night"] .now-steps > li { display: flex; align-items: center; gap: 8px; height: 24px; font: 400 13px/18px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .now-steps > li.current { color: var(--ink-0); }
+:root[data-theme="night"] .now-steps > li.done { color: var(--ink-4); }
+:root[data-theme="night"] .now-mark { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 11px; height: 11px; }
+:root[data-theme="night"] li:not(.done) > .now-mark { border: 1.5px solid var(--hf-unlit); border-radius: 50%; }
+:root[data-theme="night"] li.current > .now-mark { border-color: var(--work); }
+
+:root[data-theme="night"] .now-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--done); }
+:root[data-theme="night"] .now-dot:is(.working, .starting) { background: var(--work); }
+:root[data-theme="night"] .now-dot.crashed { background: var(--err); }
+:root[data-theme="night"] .now-agent { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; margin-right: 0; padding-right: 0; }
+/* Stop takes the time's place, so times line up. */
+:root[data-theme="night"] .now-agent + .now-hov { position: absolute; right: 0; top: 2px; background: var(--card); }
+:root[data-theme="night"] .now-row:is(:hover, :focus-within):has(> .now-agent + .now-hov) > .now-agent > .now-n { visibility: hidden; }
+:root[data-theme="night"] .now-agent > .now-d { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .now-file { width: calc(100% + 12px); padding-block: 2px; }
+:root[data-theme="night"] .now-file > .now-t { flex: 1; }
+:root[data-theme="night"] .now-dir { color: var(--ink-4); }
+:root[data-theme="night"] .now-srv { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding-block: 0; font: 400 13px/24px var(--ui-font); color: var(--ink-1); }
+:root[data-theme="night"] .now-port { flex: none; margin-inline: 0 -6px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+:root[data-theme="night"] .now-port:hover { text-decoration: underline; text-underline-offset: 2px; }
+:root[data-theme="night"] .now .srv-open.in-df { padding: 4px 0 6px; }
+
+:root[data-theme="night"] .now-usage .sd-meter { display: grid; width: calc(100% + 12px); min-height: 22px; padding: 2px 6px; }
+:root[data-theme="night"] .now-usage .sd-foot { margin-top: 8px; }
+
+/* What has little room slides its new parts in; the rows below move at once. */
+@keyframes now-in { from { opacity: 0; transform: translateY(-4px); } }
+:root[data-theme="night"] .now-in { animation: now-in 0.2s var(--ease-out); }
+@keyframes now-lit { from { background-color: rgb(184 173 227 / 0.18); } }
+:root[data-theme="night"] .now-lit { animation: now-lit 0.9s var(--ease-out); }
+
+:root[data-theme="night"] .inspector.df .df-lbl { height: 32px; padding: 0 6px 0 0; font-size: 12px; }
+:root[data-theme="night"] .inspector.df .df-lbl > .hf-label { font: 500 12px/16px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .inspector.df button.df-lbl:hover { background: none; }
+:root[data-theme="night"] .inspector.df button.df-lbl:hover > :is(.hf-label, svg) { color: var(--ink-0); }
+:root[data-theme="night"] .inspector.df .df-lbl > svg { flex: none; color: var(--ink-4); }
+:root[data-theme="night"] .inspector.df .df-lbl-v { font: 400 12px/16px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .inspector.df:not(.cn-details) :is(.df-sec > .df-well, .df-own) { padding: 0 0 8px; }
+:root[data-theme="night"] .df-sec-git > .df-well .df-row { padding-inline: 0 2px; }
+:root[data-theme="night"] .cn-details .df-list > .df-sec { padding-inline: 4px; }
+:root[data-theme="night"] .inspector.cn-details .df-lbl { padding: 0 10px; }
+
+/* The slim strip. Over .plate (z-index 101 in a pane), or a pane's text shows through the closing edge. */
+:root[data-theme="night"] .details-rail { position: relative; z-index: 102; align-items: center; padding: calc(var(--cap-h) - var(--gap-top)) 0 6px; overflow: visible; background: none; box-shadow: none; }
+:root[data-theme="night"] .details-rail::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 auto; width: var(--details-w); border-radius: var(--r14, 14px); background: var(--card); clip-path: inset(0 0 0 calc(100% - var(--strip-r)) round 14px); pointer-events: none; }
+:root[data-theme="night"] .dr-list { flex: 0 1 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; margin-top: 6px; padding: 6px 0; overflow: hidden auto; scrollbar-width: none; }
+:root[data-theme="night"] .dr-b { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 42px; min-height: 44px; padding: 5px 0; border-radius: var(--r8, 8px); color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .dr-b:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .dr-n { font: 500 12px/14px var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-1); }
+:root[data-theme="night"] .dr-n:is(.df-add, :has(> .df-del)) { font-size: 11.5px; letter-spacing: -0.01em; }
+:root[data-theme="night"] .dr-n.df-add { color: var(--success); }
+:root[data-theme="night"] .dr-b.need, :root[data-theme="night"] .dr-b.need > .dr-n { color: var(--need); }
+:root[data-theme="night"] .dr-b.need { background: rgb(var(--need-rgb) / 0.12); }
+:root[data-theme="night"] .dr-b.bad > svg { color: var(--err); }
+:root[data-theme="night"] .dr-b.warm > .dr-n { color: var(--warn); }
+:root[data-theme="night"] .dr-b.hot > .dr-n { color: var(--err); }
+:root[data-theme="night"] .dr-ring > circle { stroke: rgb(255 255 255 / 0.12); }
+:root[data-theme="night"] .dr-ring > circle + circle { stroke: var(--ink-2); }
+:root[data-theme="night"] .dr-ring.warm > circle + circle { stroke: var(--warn); }
+:root[data-theme="night"] .dr-ring.hot > circle + circle { stroke: var(--err); }
+
+/* The windows take the room in one layout; only the card's edge moves, by clip-path. A transition on the grid columns would lay out every transcript on each frame. */
+@keyframes dt-open { from { clip-path: inset(0 0 0 calc(100% - var(--strip-r)) round 14px); } to { clip-path: inset(0 round 14px); } }
+@keyframes dt-shut { from { clip-path: inset(0 round 14px); } }
+:root[data-theme="night"] .body.dt-moved:not(.r-auto) .inspector.df { animation: dt-open 0.22s var(--ease-out); }
+:root[data-theme="night"] .body.dt-moved .details-rail::before { animation: dt-shut 0.22s var(--ease-out); }
 
 /* The rail lies on the canvas, not on a card. */
 :root[data-theme="night"] .body > .rail { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; margin-top: calc(-1 * var(--gap-top)); }

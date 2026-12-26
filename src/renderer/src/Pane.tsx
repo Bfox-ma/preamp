@@ -41,7 +41,8 @@ import { withStarter } from '../../core/home';
 import { SEND_EVENT } from './ChatImages';
 import { engineLabel } from '../../core/tools';
 import { clearComments, commentsOf, formatComments, subscribeComments, whereOf } from './diffComments';
-import { followWhere, FollowLine, AutoContinue, MEMORY_EVENT, askWords } from './Details';
+import { followWhere, FollowLine, AutoContinue, MEMORY_EVENT } from './Details';
+import { askWords } from './DetailsNow';
 
 /** An unsent prompt on its way to the session that replaces this blank one (another folder or agent); stale after a minute. */
 export type Carry = { text: string; at: number };

@@ -24,7 +24,7 @@ import { focusSession, setFocusHook } from './instant';
 import { MenuBar, type MenuApp } from './MenuBar';
 import type { EntriesPatch, LaneSummary, LanesWire, WireState } from '../../main/index';
 import type { Entry } from '../../core/session';
-import { toggleDense, useRailAutoHide, useDetailsAutoHide, showDetailsUnit, getColumnWidth, resetColumnWidth, setColumnWidth, useRailSort } from './viewPrefs';
+import { toggleDense, useRailAutoHide, useDetailsAutoHide, getColumnWidth, resetColumnWidth, setColumnWidth, useRailSort } from './viewPrefs';
 import type { Column } from '../../core/viewprefs';
 import { rowText } from '../../core/rowname';
 import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, SWAP_FROM, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
@@ -38,7 +38,9 @@ import { Onboarding } from './Welcome';
 import { OPEN_PALETTE } from './Palette';
 import { ImageViewerHost } from './ChatImages';
 import { GhLoginHost } from './GhLogin';
-import { FOLLOW_NOTE, detailsNext, DetailsThin, Details } from './Details';
+import { FOLLOW_NOTE, Details } from './Details';
+import { detailsNext, revealPlan } from './DetailsNow';
+import { DetailsRail } from './Rails';
 import { initialAgentShown, type LaneView, TAB_ORDER, type Toast, type PaneApi, PaneShell, Pane, type Carry } from './Pane';
 
 // ---------------------------------------------------------------- small helpers
@@ -340,11 +342,11 @@ const areaFor = (a: PaneArea) => {
 };
 const DEFAULT_VIEW: LaneView = { tab: 'chat' };
 /**
- * The state fields Details and its thin rail (DetailsRail, DetailsWorkflow) read. They get a state object that
+ * The state fields Details and its strip (DetailsRail) read. They get a state object that
  * is replaced only when one of these changes, so the per-delta fields of a streaming turn (turnTokens,
  * streamDir, thinkingAt, statusLine...) do not re-render them. Add a field here when Details starts reading it.
  */
-const DETAILS_KEYS = ['accountId', 'agents', 'branch', 'busy', 'canBypass', 'cli', 'ctxMax', 'ctxTokens', 'cwd', 'dirty', 'effort', 'settingsEffort', 'fast', 'follow', 'home', 'laneId', 'mcp', 'mode', 'model', 'modelChoice', 'models', 'pending', 'root', 'retry', 'sessionId', 'startedAt', 'streamDir', 'thinkingAt', 'taskList', 'tasks', 'thinking', 'todos', 'touched', 'trust', 'version', 'waiting', 'warnings', 'workflows'] as const satisfies readonly (keyof WireState)[];
+const DETAILS_KEYS = ['accountId', 'agents', 'branch', 'busy', 'canBypass', 'cli', 'ctxMax', 'ctxTokens', 'cwd', 'dirty', 'effort', 'settingsEffort', 'fast', 'follow', 'home', 'laneId', 'mcp', 'mode', 'model', 'modelChoice', 'models', 'pending', 'root', 'sessionId', 'startedAt', 'taskList', 'tasks', 'thinking', 'todos', 'touched', 'trust', 'version', 'waiting', 'warnings', 'workflows'] as const satisfies readonly (keyof WireState)[];
 
 export function App() {
   useTerminalClipboard();
@@ -440,7 +442,7 @@ export function App() {
     window.addEventListener(NEW_PROJECT_EVENT, fresh);
     return () => window.removeEventListener(NEW_PROJECT_EVENT, fresh);
   }, []);
-  // Details is always shown, full or as the thin rail (its mini form; the user dropped the hide button 2026-11-15).
+  // Details is always shown, full or as the slim strip (its mini form; the user dropped the hide button 2026-11-15).
   // An old stored 'off' now means thin.
   // Compact rails (like Zen's compact mode, per rail from its right-click menu): no width; the pointer at the screen
   // edge slides the rail out over the work area, and it slides back a moment after the pointer leaves it (not while
@@ -480,12 +482,15 @@ export function App() {
     [railAuto, detailsAuto, peekSide],
   );
   const [inspecting, setInspecting] = useState(true);
-  /** Details as the thin glyph rail instead of the 240px column (Ctrl Shift I), remembered per machine. */
+  /** Details as the slim strip instead of the column (Ctrl I), remembered per machine. */
   const [detailsThin, setDetailsThin] = useState(initial.endsWith('thin') || initial.endsWith('hover') || store.get(DETAILS_THIN_KEY, '0') === '1' || (initial !== 'inspector' && store.get(DETAILS_KEY, '1') === '0'));
+  /** Toggled since the window opened: neither form slides in on launch. */
+  const detailsMoved = useRef(false);
   const toggleDetailsThin = useCallback(
     (to?: boolean) =>
       setDetailsThin((v) => {
         const next = to ?? !v;
+        if (next !== v) detailsMoved.current = true;
         store.set(DETAILS_THIN_KEY, next ? '1' : '0');
         return next;
       }),
@@ -587,7 +592,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Ctrl+I (and View > Details): full Details <-> the thin rail. Details never hides completely.
+  // Ctrl+I (and View > Thin Details): full Details <-> the slim strip. Details never hides completely.
   const toggleInspector = () => {
     store.set(DETAILS_KEY, '1');
     setInspecting(true);
@@ -1173,12 +1178,12 @@ export function App() {
         ev.preventDefault();
         return;
       }
-      // Ctrl T: the task list. Details owns it (2026-11-24), so the key opens the full Details column on it.
+      // Ctrl T: the task list. Details owns it (2026-11-24), so the key opens the full column on the plan's steps.
       if (ctrl && !ev.shiftKey && ev.key.toLowerCase() === 't' && onLanes) {
         store.set(DETAILS_KEY, '1');
         setInspecting(true);
         toggleDetailsThin(false);
-        showDetailsUnit('tasks');
+        revealPlan(here);
         ev.preventDefault();
         return;
       }
@@ -1217,7 +1222,7 @@ export function App() {
         ev.preventDefault();
         return;
       }
-      // Ctrl Shift I: Details as the full column or the thin rail (and shows it if hidden).
+      // Ctrl Shift I: the same as Ctrl I (and shows Details if hidden).
       if (ctrl && ev.shiftKey && ev.key.toLowerCase() === 'i') {
         detailsThinRef.current();
         ev.preventDefault();
@@ -1602,7 +1607,7 @@ export function App() {
       <MenuBar app={menuApp} />
 
       <div
-        className={`body${inspecting ? (detailsThin && !detailsAuto ? ' inspecting thin' : ' inspecting') : ''}${strip && !railAuto ? ' strip' : ''}${railAuto ? ' l-auto' : ''}${detailsAuto ? ' r-auto' : ''}`}
+        className={`body${inspecting ? (detailsThin && !detailsAuto ? ' inspecting thin' : ' inspecting') : ''}${detailsMoved.current ? ' dt-moved' : ''}${strip && !railAuto ? ' strip' : ''}${railAuto ? ' l-auto' : ''}${detailsAuto ? ' r-auto' : ''}`}
         ref={bodyRef}
         onMouseOver={autoHover}
         onMouseLeave={leaveBody}
@@ -1764,13 +1769,13 @@ export function App() {
         <div className={`df-tab${meF?.color ? ' tabbed' : ''}`} data-palette={detailsDisplay} style={detailsTab}>
           <PaneDisplay.Provider value={detailsDisplay}>
           {inspecting && detailsThin && !detailsAuto && (
-            <DetailsThin s={stD ?? s} L={detailsL} onExpand={expandDetails} />
+            <DetailsRail s={stD ?? s} L={detailsL} onExpand={expandDetails} />
           )}
           {inspecting && (!detailsThin || detailsAuto) && appView === 'council' ? (
-            <CouncilDetails accounts={limitAccounts(L)} onLeave={() => setAppView('lanes')} />
+            <CouncilDetails accounts={limitAccounts(L)} onCollapse={detailsAuto ? undefined : collapseDetails} onLeave={() => setAppView('lanes')} />
           ) : (
             inspecting &&
-            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
+            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={detailsAuto ? undefined : collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
           )}
           </PaneDisplay.Provider>
         </div>
