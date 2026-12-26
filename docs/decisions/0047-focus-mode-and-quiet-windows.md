@@ -11,7 +11,7 @@ show less detail and more of what is happening.
 ## Decision
 
 **Windows without the keyboard have no prompt area.** With two or more windows only the focused one shows it: the working line, the prompt card, its strip, the
-hints and the agents panel. It rises from the bottom edge when the window gets the focus and folds away when it loses it (180 ms). With one window it is always there.
+hints and the agents panel. It rises from the bottom edge when the window gets the focus and folds away when it loses it (150 ms). With one window it is always there.
 
 - The caret is in the prompt before anything moves, so the first key is never lost.
 - The click that focuses a window still does what it was aimed at. Nothing in that window moves until the button is let go.
@@ -26,21 +26,27 @@ the + menu or Ctrl+Shift+M turn it on and off; Esc ends it when nothing else wan
 - Your dividers' ratios are left alone, and are back when it ends.
 - A card shows the state, then one thing by state: the plan's step and two agents, the exact request with Allow once and Review, the result, or the
   error; context and changed lines at its foot. No transcript, no steps already done, no model controls.
-- Allow once is there only for a request the sidebar's preview card would answer too. Everything else is Review, which goes to the window.
+- Allow once is there only for a request the sidebar's preview card would answer too, and only when the card shows all of it (`showsAll()`): a command, URL or
+  new file in full, an edit with every changed line, a read or a search. A longer command or edit is drawn as far as it goes, with "Review to see all of it"; an MCP tool, a notebook edit
+  and anything else has only Review, which goes to the window.
+- A finished card has the first two sentences of the reply, about 200 characters. A new session's card says only "Ready".
 - The session's pane stays mounted behind its card, so its draft and reading position are kept.
 
+**Answers are for what was on screen when you pressed.** The boxes and the cards share one guard (`useAnswerGuard()`): an answer counts once its request, and the windows, have stood
+still for 450 ms, from a press that began after that, on that very request (every request of a batch, that page of a question). The second click of a double-click and a held key answer nothing.
+Plan mode is never answered outside its box, whose yes also sets the mode. The sidebar's preview card used to offer Yes for entering it: that was a mistake, and is gone there too.
+
 **Motion.** A layout change moves windows by their real width and height in the window spring (262 ms). What is inside is at its final width from the first frame and wraps once.
-Tabs open and close in 200 ms, a card fades in 120 ms. Nothing moves on first paint, while typing or under reduced motion.
+Tabs open and close in 200 ms. A card, and a session that comes back from behind one, is there at once: a fade would start from an empty window. Nothing moves on first paint, while typing or under reduced motion.
 
 ## Consequences
 
 - Given up: a prompt always in view in every window, and Stop, the mode, the model, the account and the agents panel of a window you are not in. All are one click or key away; Esc and Stop reach a working session after that click.
-- Given up: a first click on a box's option that only focused the window. It is an answer now, once the box has been on screen for 450 ms.
+- Given up: a first click on a box's option that only focused the window. It is an answer now (above).
 - A key or a pick that goes to a session takes the keyboard out of the sidebar too, so typing goes on in its prompt. It used to stay in the list.
 - A followed session's line (and Continue here), a `/btw` answer and the offer to continue on another account are in the prompt area, so they wait there too.
 - Ctrl+Shift+M is a key the CLI does not have. It cannot: most terminals send it as Enter.
 - An empty, idle prompt lets its first Esc through to the app. Esc Esc still opens the rewind menu.
 - What is drawn in the prompt area must bear being `inert`: it cannot take the keyboard, and `execCommand` there would type into the window that has it.
 - Do not add figures to the cards; the large window and Details have the room.
-- A command on a card is shown whole (it scrolls); one longer than main sends (600 characters) has no Allow once.
 - Implementation: `focusTracks()` and `tabMoves()` in `src/core/panes.ts`, `PaneGrid.tsx`, `PaneCard.tsx`; [sessions-and-panes](../systems/sessions-and-panes.md).

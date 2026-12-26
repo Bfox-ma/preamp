@@ -108,16 +108,18 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   keyboard has the brighter inner line), a coral ring on one that needs you without it. The inactive pane stays live; only its prompt card and hint row dim, its placeholder
   reads `click or Ctrl+N to type here`, and a waiting box there is dimmed and capped in height with `❯ click or
   Ctrl+N to answer here` under it (a click focuses the pane and the box takes keys).
-  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a lavender ring (ADR 0043), and a waiting box keeps the capped height and the hint. A click on one of its options answers it (`useCardKeys()`: once it has been on screen for 450 ms), a click elsewhere on it gives it the keys. The other panes have no prompt card (next entry).
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a lavender ring (ADR 0043), and a waiting box keeps the capped height and the hint. A click on one of its options answers it (`useAnswerGuard()`, [permissions](permissions.md)), a click elsewhere on it gives it the keys. The other panes have no prompt card (next entry).
 - **A window without the keyboard** ([ADR 0047](../decisions/0047-focus-mode-and-quiet-windows.md)): with two windows or more its prompt area (`.dock-fold` around `.dock` in `Pane`) is folded to nothing and `inert`, its clocks and menus stopped by `TickPause`. The `Composer` stays mounted: text, caret, images and queue are as
   you left them. A trust card there keeps the area open. `held` in `Pane` is a press not yet let go: the window has the focus, the caret is in its prompt, but the fold, the hint under a box and the box's height cap (`.still`) wait, or the click would miss what it was aimed at. After the click the caret goes
-  to the prompt unless the click left it in a field, a box, a terminal or a menu (`afterClick`). `WaitingMark` (`PaneCard.tsx`) is the pencil at the bottom right: a draft, or the number of queued prompts.
+  to the prompt unless the click left it in a field, a box, a terminal or a menu (`afterClick`). `WaitingMark` (`PaneCard.tsx`) is the pencil at the bottom right: a draft, or the number of queued prompts. Tab onto it leaves the focus where it was (Enter would else send the draft); Enter, Space or a click goes to that prompt.
 - **Focus mode**: `focusedAt` in `App` holds the number of windows it began with, so any other number ends it. `large` is the session in view of the window that has the focus; `focusTracks()` gives the shares (66% across, 68% down, an axis it spans stays even), the dividers are not drawn and `paneSplit` is not touched. On and off:
   double-click on free header, the Focus key, the + menu, Ctrl+Shift+M (`toggleFocusMode()`); Esc ends it when neither a box, a menu, a draft nor a running turn takes it.
-  The other windows are `card`: their plate is hidden (not unmounted) and `PaneCard` draws `useNow()` and `askAnswers()` of the tab in view. A card takes the focus on the click, not the press, because the layout starts moving with the focus. Its buttons do not switch, except Review; its tabs, + and close work as in any header.
+  The other windows are `card`: their plate is hidden (not unmounted) and `PaneCard` draws `useNow()` and `askAnswers()` of the tab in view, Allow once only if `showsAll()` (`src/core/now.ts`). A card takes the focus on the click, not the press, because the layout starts moving with the focus. Its buttons do not switch, except Review; its tabs, + and close work as in any header.
   Dropping a session on a card adds it there as a tab, which gives that window the focus, so it becomes the large one; a drop that makes another window ends the mode. The second click of a double-click on a card is swallowed: something else stands under it by then.
-- **Motion**: `PaneGrid` (`PaneGrid.tsx`) is the windows' `<main>`. When `wins` or `large` changes it reads where the windows stand before React moves them and animates each from there (width, height, translate; `--spring`), with `--hold` keeping what is inside at its final width. A change in mid-flight starts from where they are. It also keeps the top line of a transcript that
+- **Motion**: `PaneGrid` (`PaneGrid.tsx`) is the windows' `<main>`. When `wins` or `large` changes it reads where the windows stand before React moves them and animates each from there (width, height, translate; `--spring`), with `--hold` keeping what is inside at its final width. A change in mid-flight starts from where they are. Each move is stamped (`stampMove()`), which disarms every answer for 450 ms. It also keeps the top line of a transcript that
   is scrolled up, over the rewrap and behind a card (`keepLine()`, `backToLine()`). A drag of a divider does not go through it. Tabs that come or go in a window that stays are named by `tabMoves()` for `TAB_MS` (`.wt-new`, `.wt-gone`); a strip is drawn anew for each tab in view, so CSS alone would animate them all.
+- The keyboard in the views: Changes takes it to its file list and a terminal to itself when you switch to them, by key or by mouse; coming back to a window that shows one, it is on the view's own tab, as a terminal would keep the keys that lead on.
+- A file dropped on another window, or on a card, goes to that session's prompt and takes the focus there; with a box up, or in a followed session, a toast says why not.
 - Small panes (container `pnx` under 760px): the step goes from the header, the status line keeps
   its first line and the prompt card sheds hints (composer-and-keys, Prompt card); under 680px the Ctrl key goes, under 600px the clock, under 560px the state word.
 - Ctrl+1-9 and Ctrl+Tab follow the sidebar's order (`openOrder()`); Ctrl+J walks every blocker in that order (in
@@ -323,13 +325,13 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/renderer/src/PaneCard.tsx`: `PaneCard`, `WaitingMark`
 - `src/renderer/src/App.tsx`: `App`, `STRIP_BELOW`, `PANE_SPLIT_KEY`, `RAIL_KEY`
 - `src/renderer/src/Pane.tsx`: `Pane`, `PaneLamp`, `PaneNow`, `TabLamp`
-- `src/renderer/src/instant.ts`: `focusSession()`, `takesKeys()`, `useSteady()`, `TickPause`
+- `src/renderer/src/instant.ts`: `focusSession()`, `takesKeys()`, `useAnswerGuard()`, `stampMove()`, `useSteady()`, `TickPause`
 - `src/renderer/src/common.ts`: `clock()`, `stepWords()`
 - `src/renderer/src/DetailsUnits.tsx`: `useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`
 - `src/main/ipc-git.ts`: laneGitInfo, laneGitAction, laneScripts
 - `src/renderer/src/Details.tsx`: `Details`, `UnitHead`, `DfRow`, `DetailsWorkflow`
 - `src/renderer/src/DetailsNow.tsx`: `NowBlock`, `useNow()`, `DetailsToggle`, `detailsNext`, `revealInDetails()`, `askWords()`
-- `src/core/now.ts`: `nowSummary()`, `planLine()`, `diffLine()`, `resultText()`
+- `src/core/now.ts`: `nowSummary()`, `planLine()`, `diffLine()`, `resultText()`, `showsAll()`
 - `src/renderer/src/Start.tsx`: `Start`
 - `src/core/recents.ts`: `sidebarModel()`, `reopenMoves()`, `openOrder()`, `asOpened()`, `laneOrderOf()`, `closedRoom()`, `lastHad()`, `closedWhen()`, `historyWhen()`, `monogram()`
 - `src/core/pastlist.ts`: `PastList`

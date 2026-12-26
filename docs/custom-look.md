@@ -99,9 +99,9 @@ tool rows use `--cli`, which is `--code-font`.
 - `.dock-fold` folds by `grid-template-rows`, `.dock` keeps its content's height inside it: the prompt slides, its text never wraps anew. `.dock` scrolls only once it is up (`overflow-y` with a delay), or a scrollbar would narrow it on the way.
 - `.plate` lies at `z-index: 101` (upstream): what goes over it in a pane needs more (`.qw-mark`).
 - `.still` is a window without the keyboard, and one being pressed until the button is let go; `.carded` is one that shows a card. Rules for "not focused" that move something use `.still`, not `:not(.active)`.
-- `[data-moving]` and `--hold` are set by `PaneGrid` for the time of a move; `[data-live]` on the grid from the first move on, so a card does not fade in on the first paint.
-- A card: 15px for the one thing it says, 13px for an agent, 12px for the state line and the foot; colour on the state's word only. Its bar is Details' `.now-bar` at 3px.
-- Durations are the tokens': windows `--spring` / `--spring-t`, prompt 180ms, tabs 200ms (`TAB_MS` must be longer), card 120ms, the last three with `--ease-out`.
+- `[data-moving]` and `--hold` are set by `PaneGrid` for the time of a move.
+- A card: 15px for the one thing it says, 13px for an agent and what it does, the well at the size of code (13px / 1.6, at most 40% of the card, it scrolls), 12px for the state line and the foot; colour on the state's word only. Its bar is Details' `.now-bar` at 3px.
+- Durations are the tokens': windows `--spring` / `--spring-t`, prompt 150ms and tabs 200ms (`TAB_MS` must be longer) with `--ease-out`. Cards do not fade: the first frame would be an empty window.
 
 ## Details
 
