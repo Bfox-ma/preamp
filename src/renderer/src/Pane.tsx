@@ -629,7 +629,9 @@ export const Pane = React.memo(function Pane({
   /** Files dropped anywhere on this session go to its prompt. */
   const dropRef = useRef<((dt: DataTransfer) => void) | undefined>(undefined);
   const attachRef = useRef<((blob: Blob) => void) | undefined>(undefined);
-  const browseRef = useRef<(() => void) | undefined>(undefined);
+  const browseRef = useRef<{ toggle: () => void; close: () => void } | undefined>(undefined);
+  // The windows moved: a sheet placed by this one, or its session's place among them, no longer fits.
+  useLayoutEffect(() => browseRef.current?.close(), [area, large, card, split, view.tab]);
   const jumpToRef = useRef<(eid: string) => boolean>(() => false);
   const termBusyRef = useRef(false);
   termBusyRef.current = !!me?.termBusy;
@@ -1416,7 +1418,7 @@ export const Pane = React.memo(function Pane({
     browse: () => {
       if (transcriptMode) setExpanded(false); // it hides the prompt
       if (!browseRef.current || !active || card || view.tab !== 'chat') return false;
-      browseRef.current();
+      browseRef.current.toggle();
       return true;
     },
     toggleFollowEdits,
@@ -1572,7 +1574,7 @@ export const Pane = React.memo(function Pane({
   }, [users, cliHistory]);
   const shellRunning = useMemo(() => s.entries.some((e) => e?.kind === 'shell' && e.running), [s.entries]);
   // ---- slash commands: the '/' menu's list, and the pickers some commands open
-  const cmdKey = (s.commands ?? []).map((c) => c.name).join('|');
+  const cmdKey = useMemo(() => JSON.stringify(s.commands ?? []), [s.commands]);
   const commands = useMemo(() => mergeCommands(s.commands ?? [], s.engine), [cmdKey, s.engine]);
   /** The model picker replaces the prompt (as the CLI's); 'command' when /model opened it (it prints a line). */
   // Screenshots: view 'model' opens the picker on the focused session.

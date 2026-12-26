@@ -879,7 +879,7 @@ function Foot({ L, windows, onWindows, strip }: FootProps & { strip?: boolean })
         className="sb-key rl-menu"
         aria-label={`More${servers ? `, ${servers}` : ''}`}
         aria-haspopup="menu"
-        title={`More: files, servers, team, skills, commands, settings and every menu (tap Alt)${servers ? `\n${servers}` : ''}`}
+        title={`More: files, servers, team, commands, settings and every menu (tap Alt)${servers ? `\n${servers}` : ''}`}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => window.dispatchEvent(new Event(OPEN_MENUS))}
       >

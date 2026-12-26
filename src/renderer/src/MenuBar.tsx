@@ -148,7 +148,6 @@ function buildMenus(app: MenuApp, before: Before, win: WinInfo | undefined, abou
     { label: 'Files', access: 'F', keys: 'Ctrl+Shift+E', run: app.toggleFiles, checked: app.filesOn, title: "The session's project files" },
     { label: 'Servers', access: 'R', run: () => window.dispatchEvent(new Event(OPEN_SERVERS)), checked: serversShown(), note: app.crashed ? `${app.crashed} crashed` : app.servers ? String(app.servers) : undefined, bad: app.crashed > 0, title: "Every session's dev servers" },
     { label: 'Team', access: 'M', run: () => window.dispatchEvent(new Event(OPEN_TEAM)), checked: teamShown(), note: app.linked ? String(app.linked) : undefined, title: 'Which sessions work together, what they said to each other, and a prompt for any of them' },
-    { label: 'Skills', access: 'K', run: () => browseCommands(), title: app.following ? FOLLOW_NOTE : "The focused session's skills and commands" },
     { label: 'Commands', access: 'C', keys: 'Ctrl+K', run: () => window.dispatchEvent(new Event(OPEN_PALETTE)), title: 'Find and run any menu command, or go to a session' },
     settings,
     {

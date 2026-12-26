@@ -1,18 +1,15 @@
 import { APP_NAME } from '../../core/app';
 
-/**
- * The '/' sheet's groups: heading, then the sources (`sourceOf()`, Commands.tsx) under it. Skills come first, what every
- * session has comes last.
- */
+/** Heading, then the sources (`sourceOf()`, core/commandsource.ts) under it. */
 const GROUPS: [string, string[]][] = [
   ['Your skills', ['user']],
   ['Project skills', ['project']],
   ['Plugins', ['plugin']],
-  ['Skills', ['skill', 'cli flag']],
-  ['Shared from Claude Code', ['shared']],
-  ['From your organization', ['managed']],
+  ['Claude Code', ['shared']],
+  ['Your organization', ['managed']],
   ['Workflows', ['workflow']],
   ['MCP', ['MCP']],
+  ['Skills', ['skill', 'cli flag']],
   [APP_NAME, [APP_NAME]],
   ['Antigravity', ['Antigravity']],
   ['Built-in', ['built-in']],
@@ -24,17 +21,23 @@ const at = (source?: string) => {
 
 type From = { source?: string };
 
-/** In group order; the order inside a group is the one given. */
 export const byGroup = <T extends From>(list: T[]): T[] => [...list].sort((a, b) => at(a.source) - at(b.source));
 
 /** Beside each row of a `byGroup()` list, the heading that opens there. */
 export function groupHeads(list: From[]): (string | undefined)[] {
-  // 'Skills' under 'Your skills' would read as all of them.
-  const named = list.some((c) => ['user', 'project', 'plugin'].includes(c.source ?? ''));
+  // 'Skills' beside 'Your skills' would read as all of them.
+  const named = list.some((c) => ['user', 'project', 'plugin', 'shared'].includes(c.source ?? ''));
   return list.map((c, i) => {
     const g = at(c.source);
     if (i && at(list[i - 1].source) === g) return undefined;
     const head = GROUPS[g]?.[0] ?? 'Other';
     return head === 'Skills' && named ? 'Other skills' : head;
   });
+}
+
+/** `/name ` before a draft, in place of a command already there. A path or an unknown slash word is the user's text, and stays. */
+export function withCommand(draft: string, name: string, known: (word: string) => boolean): string {
+  if (draft === '/') return `/${name} `;
+  const m = /^\/(\S+)(\s?)/.exec(draft);
+  return `/${name} ${m && known(m[1]) ? draft.slice(m[0].length) : draft}`;
 }

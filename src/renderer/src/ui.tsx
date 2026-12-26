@@ -419,7 +419,8 @@ export function Modal({ label, onClose, children, wide, busy, className }: { lab
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
-      before?.focus?.();
+      // Gone when it was in what closed for this dialog (the '/' sheet's search field).
+      (before?.isConnected ? before : document.querySelector<HTMLElement>('.pane.active .composer textarea'))?.focus?.();
     };
   }, []);
   return (
