@@ -334,6 +334,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
   const openAt = (i: number, firstRow: boolean) => {
     const n = menus.length;
     const at = ((i % n) + n) % n;
+    overRow.current = ''; // a menu that closes under the pointer sends no pointerleave
     setOpen(at);
     setBar(at);
     setActive(true);
@@ -382,16 +383,9 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
 
   useLayoutEffect(() => {
     if (!active) return;
-    const place = () => {
-      const k = document.querySelector('.rl-menu')?.getBoundingClientRect();
-      // A compact rail is off screen: the window's corner then.
-      setAnchor(k && k.right > 0 ? { left: k.left, bottom: window.innerHeight - k.top + 6 } : { left: 8, bottom: 8 });
-      setChain([]);
-      setSubHl([]);
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    const k = document.querySelector('.rl-menu')?.getBoundingClientRect();
+    // A compact rail is off screen: the window's corner then.
+    setAnchor(k && k.right > 0 ? { left: k.left, bottom: window.innerHeight - k.top + 6 } : { left: 8, bottom: 8 });
   }, [active]);
   useEffect(() => navRef.current?.querySelectorAll('.mbar-item.hl').forEach((x) => x.scrollIntoView({ block: 'nearest' })), [hl, subHl]);
   // Not measured in openAt: the titles have no box until the list shows.
@@ -414,11 +408,18 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       if (!navRef.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.rl-menu')) closeAll(false);
     };
     const blur = () => closeAll(false);
+    // The rail may swap for its other form next: RailNav passes the focus on.
+    const resize = () => {
+      closeAll(false);
+      document.querySelector<HTMLElement>('.rl-menu')?.focus({ preventScroll: true });
+    };
     document.addEventListener('pointerdown', down, true);
     window.addEventListener('blur', blur);
+    window.addEventListener('resize', resize);
     return () => {
       document.removeEventListener('pointerdown', down, true);
       window.removeEventListener('blur', blur);
+      window.removeEventListener('resize', resize);
     };
   }, [active]);
   // A bare Alt tap (pressed and released with nothing else) focuses the bar, as in Windows apps. Alt with

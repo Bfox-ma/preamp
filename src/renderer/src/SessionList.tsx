@@ -1094,8 +1094,8 @@ const LayoutMark = ({ n }: { n: number }) => (
   </svg>
 );
 
-/** Picking a layout can swap the open rail for the strip: the unmounting Layout key hands its focus to the new one. */
-let layoutHadFocus = false;
+/** A layout or a resize can swap the open rail and the strip: the key that had focus, by its place, for the new RailNav. */
+let navFocus = -1;
 
 /** The rail foot's list (ADR 0042). Menu keeps focus where it was, so the Edit menu acts on that field. */
 function RailNav({ onAccounts, windows, onWindows, sessions }: RailKeys & { sessions: number }) {
@@ -1104,11 +1104,12 @@ function RailNav({ onAccounts, windows, onWindows, sessions }: RailKeys & { sess
   const closedAt = useRef(0);
   const wasOpen = useRef(false);
   const key = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = key.current;
-    if (layoutHadFocus) el?.focus({ preventScroll: true });
-    layoutHadFocus = false;
-    return () => void (layoutHadFocus = document.activeElement === el);
+    const keys = [...(nav.current?.children ?? [])] as HTMLElement[];
+    keys[navFocus]?.focus({ preventScroll: true });
+    navFocus = -1;
+    return () => void (navFocus = keys.indexOf(document.activeElement as HTMLElement));
   }, []);
   const close = () => {
     closedAt.current = performance.now();
@@ -1116,7 +1117,7 @@ function RailNav({ onAccounts, windows, onWindows, sessions }: RailKeys & { sess
     key.current?.focus({ preventScroll: true });
   };
   return (
-    <div className="rl-nav">
+    <div className="rl-nav" ref={nav}>
       <button
         ref={key}
         aria-label="Layout"

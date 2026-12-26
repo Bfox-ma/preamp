@@ -410,7 +410,7 @@ There is no title row ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)); 
     ADR 0033).
   - Window: Minimize, Maximize / Restore; in dev also Reload (F5) and Toggle devtools (F12).
   - Help: Keyboard shortcuts (`/help`), About (`APP_NAME`, app, Electron and Claude Code versions).
-- Mouse: a click on a title or 120 ms of moving over it opens its menu, the Menu key, a click outside or the window losing
+- Mouse: a click on a title or 120 ms of moving over it opens its menu, the Menu key, a click outside, a resize or the window losing
   focus closes. A click on a drag region does not reach the page, so it does not close an open menu.
 - Keys: see [composer-and-keys](composer-and-keys.md). While the list holds the keyboard it carries
   `aria-modal`, so the app's other key layers stand down (deliberate, commented in `MenuBar`).
