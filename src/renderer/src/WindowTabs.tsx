@@ -5,7 +5,6 @@ import type { LaneSummary } from '../../main/index';
 import { find, MAX_PANES, visible, type Panes } from '../../core/panes';
 import { rowText, stripLabel } from '../../core/rowname';
 import { Ico } from './icons';
-import { TickPause } from './instant';
 import { MenuGroup, RackMenu } from './RackMenu';
 import { markKind, sessionDrag, STATE_WORD, StripWave, Swatch } from './SessionList';
 import { INITIAL_VIEW } from './common';
@@ -163,11 +162,10 @@ export const WindowTabs = React.memo(function WindowTabs({ id, active, renaming 
     const r = plus.current?.getBoundingClientRect();
     if (r) setMenu({ x: r.left, y: r.bottom + 6 });
   };
-  // Back in view later, the strip must not come back with its menu open.
-  const paused = useContext(TickPause);
+  // Not through onClose: that gives the keyboard, and with it the focus, back to this window.
   useEffect(() => {
-    if (paused) setMenu(undefined);
-  }, [paused]);
+    if (!active) setMenu(undefined);
+  }, [active]);
   useEffect(() => {
     if (INITIAL_VIEW !== 'tabs-menu' || !active || initialMenuShown || (ctx?.wins.stacks.flat().length ?? 0) < 4) return;
     initialMenuShown = true;

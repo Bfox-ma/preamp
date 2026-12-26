@@ -229,7 +229,7 @@ export function ChipSelect({
     else if (e.key === 'End') setHl(n - 1);
     else if (e.key === 'Enter' || e.key === ' ') pick(hl);
     else if (e.key === 'Escape' || e.key === 'Tab') close(e.key === 'Escape');
-    else if (e.key.length === 1 && /\S/.test(e.key)) {
+    else if (e.key.length === 1 && /\S/.test(e.key) && !e.ctrlKey && !e.altKey) {
       const k = e.key.toLowerCase();
       const at = options.findIndex(([, t], i) => i > hl && t.toLowerCase().startsWith(k));
       const wrap = options.findIndex(([, t]) => t.toLowerCase().startsWith(k));
@@ -273,6 +273,8 @@ export function ChipSelect({
             tabIndex={-1}
             style={{ left: pos.left, top: pos.top, bottom: pos.bottom, minWidth: pos.minWidth }}
             onKeyDown={onListKey}
+            // Ctrl+1-9 to another window: the keyboard is in its pane now.
+            onBlur={(e) => e.relatedTarget?.closest('[data-pane]') && close(false)}
           >
             {options.map(([v, t, hint, color, kind], i) => (
               <React.Fragment key={v}>

@@ -439,6 +439,7 @@ export const PaneShell = React.memo(function PaneShell({ me, active, area, split
   return (
     <section
       className={`pane${active ? ' active' : ''}${split ? ' split' : ''}${me.color ? ' tabbed' : ''}`}
+      data-pane={me.id}
       data-palette={display}
       style={{ ...scope, ...area, ...(me.color && { '--tab': me.color }) } as React.CSSProperties}
       aria-label={me.name}

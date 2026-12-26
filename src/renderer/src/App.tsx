@@ -140,6 +140,9 @@ const snapSplit = (v: number) => {
   for (const s of [0.5, 0.4, 0.6]) if (Math.abs(v - s) < 0.015) return s;
   return clampSplit(v);
 };
+/** Menus drawn over the app: RackMenu, ChipSelect. */
+const MENU = '.rk-menu, .chip-menu';
+
 /** Where the user types or edits: these keep the normal selection and context menu. */
 const EDITABLE = 'input, textarea, select, [contenteditable="true"], .cm-editor';
 
@@ -616,6 +619,8 @@ export function App() {
       return sameJson(w, next) ? w : next;
     });
     prevFocused.current = f;
+    // A pane's open menu is a portal, so Pane's own autofocus takes it for typing outside the panes and leaves it.
+    if (f !== was && document.activeElement?.closest(MENU)) focusTab(f);
   }, [L.focused, known]);
   useEffect(() => {
     if (panes.length) window.quill.setPanes(panes, appView === 'lanes');
@@ -725,12 +730,12 @@ export function App() {
    */
   const focusTab = (id: string, tries = 20) =>
     requestAnimationFrame(() => {
-      const pane = document.querySelector<HTMLElement>(`[data-pane="${id}"]:not([inert])`);
+      const pane = document.querySelector<HTMLElement>(`[data-pane="${id}"]:not([inert], [aria-busy])`);
       const to = pane && (apis.current[id]?.input() ?? pane.querySelector<HTMLElement>('.pcard') ?? pane.querySelector<HTMLElement>('.wt-tab.on > [role="tab"]'));
       if (!to) return void (tries && setTimeout(() => focusTab(id, tries - 1), 30));
       // Only once the pane is in: until then the one it replaces still has the keyboard and is not inert.
       const a = document.activeElement;
-      if (!a || a === document.body || a.closest('.wt, [inert]')) to.focus();
+      if (!a || a === document.body || a.closest(`.wt, [inert], ${MENU}`)) to.focus();
     });
   const applyDrop = (d: PaneDrop, id: string) => {
     setAppView('lanes');

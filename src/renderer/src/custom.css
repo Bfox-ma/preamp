@@ -1016,7 +1016,7 @@
 /* Split and Close window are at the foot of the + menu too. */
 @container (max-width: 400px) {
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 6px; }
-  :root[data-theme="night"] .pnx-head :is(.pnx-act, .pnx-sep) { display: none; }
+  :root[data-theme="night"] .pnx-head :is(.pnx-act, .pnx-sep):not(:focus-visible) { display: none; }
 }
 @container (max-width: 300px) {
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 4px; }
