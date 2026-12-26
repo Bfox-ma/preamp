@@ -70,7 +70,7 @@ export function Sigil({ seed, size = 14, color = 'var(--ink-2)', title }: { seed
 
 /**
  * A usage limit's meter (ADR 0039: custom.css closes the segments into one bar). Lengths: 16
- * title bar / preview card, 12 Details tiles, 10 prompt-card context, 8 hint row.
+ * preview card, 12 Details tiles, 10 prompt-card context, 8 hint row.
  */
 export const Ladder = React.memo(function Ladder({ pct, n }: { pct?: number; n: number }) {
   const p = Math.max(0, Math.min(100, pct ?? 0));
@@ -145,7 +145,7 @@ export function Vfd({ text, className }: { text: string; className?: string }) {
 
 /** A native select dressed as a chip (keeps keyboard + screen-reader behaviour). */
 /**
- * A chip that opens a list, drawn like the title bar's menus (no native select, so it matches the app): the
+ * A chip that opens a list, drawn like the app's menus (no native select, so it matches the app): the
  * current choice ticked, a divider before action items (values starting '__', e.g. 'Manage accounts...'), an
  * optional dim hint per row. Opens upward when there is no room below. Keys: Enter / Space / Down open; Up / Down /
  * Home / End move; Enter picks; Esc closes; typing a letter jumps to the next row starting with it.

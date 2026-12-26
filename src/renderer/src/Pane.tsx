@@ -249,7 +249,7 @@ export type PaneApi = {
   toggleFollowEdits: () => void;
   /** Alt+[ / Alt+]: the walkthrough's previous / next step. False when no walkthrough is open. */
   walk: (dir: 1 | -1) => boolean;
-  /** The title bar's menus: run a command the app handles itself (/resume, /rewind, /help); false when it isn't one. */
+  /** The menus: run a command the app handles itself (/resume, /rewind, /help); false when it isn't one. */
   command: (text: string) => boolean;
   /** Find in transcript (Ctrl+F): the find bar over the chat, or transcript mode's own '/' search while that is on. */
   find: () => void;
@@ -1416,7 +1416,7 @@ export const Pane = React.memo(function Pane({
     if (!active || view.tab !== 'chat' || modalOpen()) return;
     const a = document.activeElement as HTMLElement | null;
     const mine = !!a && !!a.closest(`[data-pane="${id}"]`);
-    // Anything focused outside the panes (the session list, Details, a title-bar button, a rename) keeps
+    // Anything focused outside the panes (the session list, Details, a rename) keeps
     // focus; the other pane's prompt doesn't, since becoming the active pane (Alt arrows, Ctrl J, a toast)
     // means you moved here.
     if (a && a !== document.body && !a.closest('[data-pane]')) return;

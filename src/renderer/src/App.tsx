@@ -19,18 +19,19 @@ import { CouncilDetails, CouncilView, useCouncilSwitch } from './Council';
 import { setChatLanes } from './Renderers';
 import { CLOSE_SESSION_EVENT } from './SessionMenu';
 import { FIXED_LOOK, PaneDisplay, useDisplayScope } from './Themes';
-import { Kbd, Modal, ModalClose, TO_SESSIONS, getWrap, setWrap } from './ui';
+import { Modal, ModalClose, TO_SESSIONS, getWrap, setWrap } from './ui';
 import { focusSession, setFocusHook } from './instant';
 import { MenuBar, type MenuApp } from './MenuBar';
 import type { EntriesPatch, LaneSummary, LanesWire, WireState } from '../../main/index';
 import type { Entry } from '../../core/session';
 import { toggleDense, useRailAutoHide, useDetailsAutoHide, showDetailsUnit, getColumnWidth, resetColumnWidth, setColumnWidth, useRailSort } from './viewPrefs';
 import type { Column } from '../../core/viewprefs';
+import { rowText } from '../../core/rowname';
 import { railOrder } from './SessionRail';
 import { base, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT } from './common';
 import { RENAME_EVENT, draggedId, RAIL_FILTER_EVENT, Rail, RailStrip, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
 import { NEW_PROJECT_EVENT } from './common';
-import { limitAccounts, LimitsReadout, Settings, type SettingsTab } from './Accounts';
+import { limitAccounts, Settings, type SettingsTab } from './Accounts';
 import { Onboarding } from './Welcome';
 import { OPEN_PALETTE } from './Palette';
 import { ImageViewerHost } from './ChatImages';
@@ -156,7 +157,8 @@ const quadArea = (qs: number[]): PaneArea => {
   return { r0: Math.min(...rows) * 2 + 1, r1: Math.max(...rows) * 2 + 2, c0: Math.min(...cols) * 2 + 1, c1: Math.max(...cols) * 2 + 2 };
 };
 const cellsOf = (cells: (string | null)[], id: string) => cells.flatMap((c, q) => (c === id ? [q] : []));
-const areaStyle = (a: PaneArea): React.CSSProperties => ({ gridRow: `${a.r0} / ${a.r1}`, gridColumn: `${a.c0} / ${a.c1}` });
+/** --corner: how far Windows' min / max / close reach into a pane's header; only the top-right area is under them. */
+const areaStyle = (a: PaneArea) => ({ gridRow: `${a.r0} / ${a.r1}`, gridColumn: `${a.c0} / ${a.c1}`, '--corner': a.r0 === 1 && a.c1 === 4 ? 'var(--cap-over)' : '0px' }) as React.CSSProperties;
 /** The divider ratios between the columns (x) and the rows (y), per machine. */
 const PANE_SPLIT_KEY = 'quill.paneSplit';
 type PaneSplit = { x: number; y: number };
@@ -538,7 +540,7 @@ export function App() {
     }
     if (!el?.classList.contains(cls) || peekTimers.current[side]) return;
     const hide = () => {
-      if (document.querySelector('.rf-menu, .pmenu, [role="menu"]')) return void (peekTimers.current[side] = setTimeout(hide, 400));
+      if (document.querySelector('.rf-menu, .pmenu, [role="menu"], .mbar.active')) return void (peekTimers.current[side] = setTimeout(hide, 400));
       peekTimers.current[side] = undefined;
       bodyRef.current?.classList.remove(cls);
     };
@@ -790,7 +792,7 @@ export function App() {
     window.addEventListener(BESIDE_EVENT, on);
     return () => window.removeEventListener(BESIDE_EVENT, on);
   }, [openBeside]);
-  /** Ctrl J, the title-bar button and toast clicks: while split, the session opens in ANOTHER pane
+  /** Ctrl J, the rail's needs-you button and toast clicks: while split, the session opens in ANOTHER pane
    *  and takes focus; the pane you were in stays put, also on the next Ctrl J (it reuses the same slot
    *  until you move between panes yourself). */
   const openOther = useCallback((id: string) => {
@@ -932,6 +934,29 @@ export function App() {
     else say('Open another session to split the view');
   };
 
+  /** The rail's Layout key. Shrinking never drops the focused session. */
+  const setWindows = (n: number) => {
+    setAppView('lanes');
+    const on = slotIds(slots);
+    if (n === on.length) return;
+    if (n === 1) return toggleSplit();
+    if (n < on.length) {
+      const drop = on.filter((id) => id !== L.focused).slice(n - on.length);
+      return setSlots(tidySlots(slots.map((x) => (x && drop.includes(x) ? null : x)), () => true));
+    }
+    const add: string[] = [];
+    while (on.length + add.length < n) {
+      const pick = nextToShow([...on, ...add]);
+      if (!pick) break;
+      add.push(pick.id);
+    }
+    if (on.length + add.length < n) say('Open another session to add it here');
+    const next = [...slots];
+    // The order packSlots fills in.
+    for (const q of n === 3 ? [1, 3, 2] : [1, 2, 3]) if (!next[q]) next[q] = add.shift() ?? null;
+    setSlots(next);
+  };
+
   // Screenshots can open a specific screen.
   useEffect(() => {
     if (!L.lanes.length) return;
@@ -1040,7 +1065,7 @@ export function App() {
   const openSettings = useCallback(() => setSettingsOpen('accounts'), []);
   const liveLane = useCallback((sid: string, not: string) => live.current.L.lanes.find((l) => l.sessionId === sid && l.id !== not)?.id, []);
   const laneById = useMemo(() => new Map(L.lanes.map((l) => [l.id, l])), [L.lanes]);
-  /** Each session's project's own Display, for its pane and Details; the rail and the title bar keep the app's. */
+  /** Each session's project's own Display, for its pane and Details; the rail keeps the app's. */
   const displayOf = useMemo(() => {
     const by = new Map(L.userProjects?.map((p) => [p.id, p.display]));
     return new Map(L.lanes.map((l) => [l.id, l.projectId && !FIXED_LOOK ? by.get(l.projectId) : undefined]));
@@ -1482,7 +1507,7 @@ export function App() {
     toggleDetailsThin(false);
   }, []);
 
-  // The title bar's menus (MenuBar.tsx): each item calls the function its shortcut runs. Built with useMemo so the
+  // The menus (MenuBar.tsx): each item calls the function its shortcut runs. Built with useMemo so the
   // memoised bar re-renders only when a value it shows changes; its functions call the latest handlers (menuAct).
   const focusedEntries = entries[L.focused];
   const lastAsk = useMemo(() => {
@@ -1493,8 +1518,9 @@ export function App() {
     }
     return undefined;
   }, [focusedEntries]);
-  const menuAct = useRef({ toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, appView, lastAsk });
-  menuAct.current = { toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, appView, lastAsk };
+  const menuAct = useRef({ toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, setWindows, appView, lastAsk });
+  menuAct.current = { toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, setWindows, appView, lastAsk };
+  const windowsStable = useCallback((n: number) => menuAct.current.setWindows(n), []);
   const nextStable = useCallback(() => menuAct.current.nextNeedsYou(), []);
   const busyF = !!stF?.busy;
   const followingF = !!meF?.following;
@@ -1612,20 +1638,7 @@ export function App() {
 
   return (
     <div className="shell" data-pending={focusIntent || closing.length ? '' : undefined}>
-      {/* ------------------------------------------------ title bar */}
-      <header className="titlebar">
-        <MenuBar app={menuApp} />
-        {others.length > 0 && (
-          <button className="needs-btn" onClick={() => openOther(others[0].id)} title={`Go to the next session that needs you (Ctrl J)${others.length > 1 ? `: ${others.length} are waiting` : ''}`}>
-            <span className="hf-lamp waiting" />
-            <span className="ellipsis">{others[0].name}</span>
-            <Kbd>Ctrl J</Kbd>
-            {others.length > 1 && <span className="mbar-more">+{others.length - 1}</span>}
-          </button>
-        )}
-        <span className="grow" />
-        <LimitsReadout L={L} onOpen={openSettings} />
-      </header>
+      <MenuBar app={menuApp} />
 
       <div
         className={`body${inspecting ? (detailsThin && !detailsAuto ? ' inspecting thin' : ' inspecting') : ''}${strip && !railAuto ? ' strip' : ''}${railAuto ? ' l-auto' : ''}${detailsAuto ? ' r-auto' : ''}`}
@@ -1633,12 +1646,13 @@ export function App() {
         onMouseOver={autoHover}
         onMouseLeave={leaveBody}
       >
-        {railAuto && <div className="edge-hot l" onMouseEnter={() => peekSide('l', true)} onContextMenu={(e) => (e.preventDefault(), peekSide('l', true))} />}
+        <div className="win-drag" aria-hidden="true"><i /></div>
+        {railAuto && <div className={`edge-hot l${others.length ? ' needs' : ''}`} onMouseEnter={() => peekSide('l', true)} onContextMenu={(e) => (e.preventDefault(), peekSide('l', true))} />}
         {detailsAuto && <div className="edge-hot r" onMouseEnter={() => peekSide('r', true)} onContextMenu={(e) => (e.preventDefault(), peekSide('r', true))} />}
         {!strip && !railAuto && <ColumnGrip side="rail" />}
         {inspecting && !detailsThin && !detailsAuto && <ColumnGrip side="details" />}
         {strip && !railAuto ? (
-          <RailStrip L={L} home={s.home} open={openLane} beside={openBeside} onNext={nextStable} close={requestClose} filesOpen={filesOverlay} onFiles={toggleOverlay} onToggle={toggleRailStable} />
+          <RailStrip L={L} home={s.home} open={openLane} beside={openBeside} onNext={nextStable} close={requestClose} filesOpen={filesOverlay} onFiles={toggleOverlay} onToggle={toggleRailStable} onAccounts={openSettings} windows={shownPanes.length} onWindows={windowsStable} />
         ) : (
           <Rail
             L={L}
@@ -1650,6 +1664,13 @@ export function App() {
             files={railFiles ? railFilesNode : undefined}
             filesRow={filesRow}
             onToggle={toggleRailStable}
+            needsId={others[0]?.id}
+            needsName={others[0] && rowText(others[0].name, others[0].swatch)}
+            needsMore={Math.max(0, others.length - 1)}
+            onNeeds={openOther}
+            onAccounts={openSettings}
+            windows={shownPanes.length}
+            onWindows={windowsStable}
           />
         )}
         {strip && filesOverlay && <FilesOverlay onClose={closeFilesOverlay}>{overlayFilesNode}</FilesOverlay>}

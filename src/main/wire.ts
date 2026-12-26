@@ -107,7 +107,7 @@ export type { ResumeScope, SessionSummary } from './conversations';
 export type LaneStatus = 'working' | 'waiting' | 'done' | 'error' | 'idle';
 /** A card a session pinned to the suggestions widget (pin_card): a countdown (until), progress (percent) or a note. */
 export type LanePin = { title: string; detail?: string; until?: number; percent?: number; at: number; expires: number };
-/** The title bar menus' window and edit actions (`winAction` channel). */
+/** The menus' window and edit actions (`winAction` channel). */
 export type WinAction = 'info' | 'minimize' | 'maximize' | 'reload' | 'devtools' | 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll';
 export type WinInfo = { maximized: boolean; version: string; electron: string; dev: boolean };
 /** A prompt saved for later in one session (Later, Alt+L): its text and when it was saved. */

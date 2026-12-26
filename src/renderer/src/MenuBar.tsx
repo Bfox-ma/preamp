@@ -1,5 +1,5 @@
 import { raceDefaults } from '../../core/orchestration';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { openNewProject } from './common';
 import { CHASSIS, chassisNow, FIXED_LOOK, GLOWS, glowNow, PALETTES, paletteNow, setChassis, setGlow, setPalette } from './Themes';
 import { APP_NAME } from '../../core/app';
@@ -14,15 +14,16 @@ import { OPEN_PALETTE, Palette, type PaletteEntry } from './Palette';
 import type { LaneStatus, WinAction, WinInfo } from '../../main/index';
 
 /**
- * The title bar's text menus (top bar design G, 2026-11-15): Session, Edit, View, Go, Window, Settings, Help on the left
- * of the 32px bar, like a Mac's menu bar but with Windows' own controls on the right. Every item calls the same
- * function as its shortcut (`App` passes them in `MenuApp`); the menus only list and dispatch.
+ * The app's menus (ADR 0042): a list of titles over the rail's Menu key, each opening its menu beside it. Every item
+ * calls the same function as its shortcut (`App` passes them in `MenuApp`). Always mounted: it owns the command
+ * palette, About and the Alt tap.
  *
- * Mouse: click opens, hovering another title while one is open switches to it, a click outside or leaving the
- * window closes. Keys: a bare Alt tap focuses the bar and underlines the access keys (S E V G W T H); Left / Right
- * move between menus, Down / Enter / Space open, Up / Down / Home / End move in a menu (disabled rows are
- * skipped), Enter / Space run, Esc closes and gives focus back to where it was.
+ * Keys: Up / Down move between titles, Right / Enter / Space or the access letter (S E V G W T H) open; in a menu
+ * Left goes back to the titles, disabled rows are skipped, Esc closes and gives focus back to where it was.
  */
+
+/** The rail's Menu key opens and closes the list; `.rl-menu` on that key is also where the list is placed. */
+export const OPEN_MENUS = 'quill:menus';
 
 /** What the focused pane offers the menus (a subset of `PaneApi` in `App.tsx`). */
 export type MenuPane = {
@@ -304,6 +305,9 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
   const btns = useRef<(HTMLButtonElement | null)[]>([]);
   const dd = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: 0, top: 0 });
+  const [anchor, setAnchor] = useState({ left: 8, bottom: 8 });
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hovered = useRef(-1);
   /** Open submenus: the item index at each level, and the highlighted row in each (Right opens, Left closes). */
   const [chain, setChain] = useState<number[]>([]);
   const [subHl, setSubHl] = useState<number[]>([]);
@@ -341,12 +345,12 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
     setHl(firstRow ? list.findIndex(usable) : -1);
     setChain([]);
     setSubHl([]);
-    const r = btns.current[at]?.getBoundingClientRect();
-    if (r) setPos({ left: r.left, top: r.bottom + 4 });
     void window.quill.winAction('info').then(setWin, () => {});
   };
   /** Close everything; focus goes back to where it was unless the click went somewhere else. */
   const closeAll = (restore = true) => {
+    clearTimeout(hoverTimer.current);
+    hovered.current = -1;
     setOpen(-1);
     setActive(false);
     setCues(false);
@@ -380,13 +384,19 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
   const hlAt = (d: number) => (d === 0 ? hl : subHl[d - 1] ?? -1);
   const setHlAt = (d: number, i: number) => (d === 0 ? setHl(i) : setSubHl((h) => [...h.slice(0, d - 1), i]));
 
-  // Keep the dropdown inside the window.
+  useLayoutEffect(() => {
+    if (!active) return;
+    const k = document.querySelector('.rl-menu')?.getBoundingClientRect();
+    // A compact rail is off screen: the window's corner then.
+    setAnchor(k && k.right > 0 ? { left: k.left, bottom: window.innerHeight - k.top + 6 } : { left: 8, bottom: 8 });
+  }, [active]);
+  // Not measured in openAt: the titles have no box until the list shows.
   useLayoutEffect(() => {
     const el = dd.current;
-    if (!el) return;
-    const max = window.innerWidth - el.offsetWidth - 8;
-    if (pos.left > max) setPos((p) => ({ ...p, left: Math.max(8, max) }));
-  }, [open, pos.left]);
+    const r = btns.current[open]?.getBoundingClientRect();
+    if (!el || !r) return;
+    setPos({ left: Math.max(8, Math.min(r.right + 8, window.innerWidth - el.offsetWidth - 8)), top: Math.max(8, Math.min(r.top - 6, window.innerHeight - el.offsetHeight - 8)) });
+  }, [open, anchor]);
   // The keyboard goes to the open menu, or to the bar's focused title in Alt mode.
   useEffect(() => {
     if (open >= 0) dd.current?.focus({ preventScroll: true });
@@ -396,7 +406,8 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
   useEffect(() => {
     if (!active) return;
     const down = (e: PointerEvent) => {
-      if (!navRef.current?.contains(e.target as Node)) closeAll(false);
+      // The Menu key toggles: closed here too, its click would open it again.
+      if (!navRef.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.rl-menu')) closeAll(false);
     };
     const blur = () => closeAll(false);
     document.addEventListener('pointerdown', down, true);
@@ -418,18 +429,24 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       armed = false;
       if (document.querySelector('.modal[aria-modal="true"]')) return; // a dialog owns the keyboard
       e.preventDefault();
+      toggle(true);
+    };
+    const toggle = (alt: boolean) => {
       if (activeRef.current) return closeAll(true);
       before.current = readBefore();
       setBar(0);
       setActive(true);
-      setCues(true);
+      setCues(alt);
     };
+    const key = () => toggle(false);
+    window.addEventListener(OPEN_MENUS, key);
     const reset = () => (armed = false);
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
     window.addEventListener('pointerdown', reset, true);
     window.addEventListener('blur', reset);
     return () => {
+      window.removeEventListener(OPEN_MENUS, key);
       window.removeEventListener('keydown', down, true);
       window.removeEventListener('keyup', up, true);
       window.removeEventListener('pointerdown', reset, true);
@@ -474,10 +491,9 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       else if (k === 'End') setHlAt(d, step(list.length, -1, list));
       else if (k === 'ArrowRight') {
         if (cur && cur !== 'sep' && cur.sub) openSub(d, h, true);
-        else openAt(open + 1, true);
       } else if (k === 'ArrowLeft') {
         if (d > 0) (setChain(chain.slice(0, d - 1)), setSubHl(subHl.slice(0, d - 1)));
-        else openAt(open - 1, true);
+        else (setOpen(-1), setHl(-1));
       } else if (k === 'Enter' || k === ' ') {
         if (cur && cur !== 'sep' && cur.sub && !cur.run) openSub(d, h, true);
         else if (cur) run(cur);
@@ -486,9 +502,10 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       else used = false;
     } else if (active) {
       const access = menus.findIndex((m) => m.access.toLowerCase() === k.toLowerCase());
-      if (k === 'ArrowRight') setBar((b) => (b + 1) % menus.length);
-      else if (k === 'ArrowLeft') setBar((b) => (b + menus.length - 1) % menus.length);
-      else if (k === 'ArrowDown' || k === 'Enter' || k === ' ') openAt(bar, true);
+      if (k === 'ArrowDown') setBar((b) => (b + 1) % menus.length);
+      else if (k === 'ArrowUp') setBar((b) => (b + menus.length - 1) % menus.length);
+      else if (k === 'ArrowRight' || k === 'Enter' || k === ' ') openAt(bar, true);
+      else if (k === 'ArrowLeft') used = true;
       else if (access >= 0 && !e.ctrlKey && !e.altKey) openAt(access, true);
       else if (k === 'Escape' || k === 'Tab') closeAll(true);
       else used = false;
@@ -498,6 +515,12 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       e.stopPropagation();
     }
   };
+
+  /** A submenu near the window's foot moves up by what would hang below it. */
+  const keepInside = useCallback((el: HTMLDivElement | null) => {
+    const over = el ? el.getBoundingClientRect().bottom - (window.innerHeight - 8) : 0;
+    if (over > 0) el!.style.top = `${-6 - over}px`;
+  }, []);
 
   /** A level's rows; a row with a submenu carries its open submenu beside it (positioned by CSS, .mbar-sub). */
   const renderRows = (list: Item[], d: number): React.ReactNode =>
@@ -531,7 +554,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
             <span className="mbar-keys">{it.sub ? <span className="mbar-more-ico" aria-hidden="true">›</span> : it.keys && <kbd className="hf-key">{it.keys}</kbd>}</span>
           </button>
           {it.sub && chain[d] === i && (
-            <div className="mbar-menu mbar-sub" role="menu" aria-label={it.label}>
+            <div ref={keepInside} className="mbar-menu mbar-sub" role="menu" aria-label={it.label}>
               {renderRows(it.sub(), d + 1)}
             </div>
           )}
@@ -544,7 +567,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       {/* Deliberate: aria-modal while the bar holds the keyboard. The app's other key layers (the global handler,
           the transcript pager, waiting boxes) stand down while anything aria-modal is on screen, so arrows and
           Esc go to the menu and never scroll, leave transcript mode or interrupt a session behind it. */}
-      <nav ref={navRef} className={`mbar${active ? ' active' : ''}`} aria-label="Menu bar" aria-modal={active ? true : undefined} onKeyDown={onKey}>
+      <nav ref={navRef} className={`mbar${active ? ' active' : ''}`} aria-label="Menu" aria-modal={active ? true : undefined} style={anchor} onKeyDown={onKey}>
         {menus.map((m, i) => (
           <button
             key={m.label}
@@ -556,17 +579,26 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.preventDefault(); // focus moves to the menu itself, not the title
-              if (open === i) return closeAll(true);
+              clearTimeout(hoverTimer.current);
               remember();
               setCues(false);
-              openAt(i, false);
+              if (open !== i) openAt(i, false);
             }}
             onClick={(e) => {
               // Keyboard activation of a focused title (pointer clicks are handled on pointerdown).
               if (e.detail === 0 && open !== i) openAt(i, true);
             }}
-            onPointerEnter={() => {
-              if (open >= 0 && open !== i) openAt(i, false);
+            // Delayed: the way from a title to its menu crosses other titles. Not onPointerEnter: that fires when the
+            // list appears under a pointer at rest, and an Alt tap would open whatever lies there.
+            onPointerMove={(e) => {
+              if (hovered.current === i || (!e.movementX && !e.movementY)) return;
+              hovered.current = i;
+              clearTimeout(hoverTimer.current);
+              if (open !== i) hoverTimer.current = setTimeout(() => openAt(i, false), 120);
+            }}
+            onPointerLeave={() => {
+              hovered.current = -1;
+              clearTimeout(hoverTimer.current);
             }}
           >
             {cues ? (

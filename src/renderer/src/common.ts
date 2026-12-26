@@ -89,8 +89,8 @@ export const INITIAL_VIEW = new URLSearchParams(location.search).get('view') ?? 
 export const COPIED_EVENT = 'quill:copied';
 
 /**
- * Limits live in the title bar (and its hover card), Usage and Settings > Accounts. Elsewhere (the prompt strip,
- * the rail, a session's hover card) a 5-hour reading shows only from this percent up: near the limit.
+ * Limits live in the rail head (and its hover card), Usage and Settings > Accounts. Elsewhere (the prompt strip,
+ * a session's hover card) a 5-hour reading shows only from this percent up: near the limit.
  */
 export const NEAR_LIMIT = 80;
 export const nearLimit = (pct?: number) => pct !== undefined && pct >= NEAR_LIMIT;

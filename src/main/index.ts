@@ -1089,7 +1089,7 @@ function askText(p: State['pending']): string {
   return `Wants to use ${mcpName(p.tool)}`;
 }
 
-/** Toasts only while the app isn't focused (inside it, the title-bar button does the job). Sound and
+/** Toasts only while the app isn't focused (inside it, the rail's button does the job). Sound and
  *  taskbar flash only for what blocks you: needs you and errors; finished is silent. */
 function alert(l: Lane, status: LaneStatus) {
   if (!win || win.isFocused()) return;
@@ -1796,7 +1796,7 @@ app.whenReady().then(() => {
   win.on('closed', () => {
     win = undefined;
   });
-  // The title bar's menus (src/renderer/src/MenuBar.tsx): window and edit actions, done the way a native
+  // The app's menus (src/renderer/src/MenuBar.tsx): window and edit actions, done the way a native
   // menu's roles do them (on the focused element). Reload and devtools only in dev, as their keys above.
   handle('winAction', (a: WinAction): WinInfo | undefined => {
     const w = win;

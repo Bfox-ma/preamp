@@ -154,7 +154,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
           ))}
         </div>
         <div className="wl-foot">
-          <span className="wl-hint">Help &gt; Welcome brings this back</span>
+          <span className="wl-hint">Menu &gt; Help &gt; Welcome brings this back</span>
           <span className="grow" />
           <button className="wl-key" onClick={() => go('features')}>
             All features
@@ -181,7 +181,7 @@ const STOPS: Stop[] = [
     title: 'Sessions',
     body: (
       <>
-        Every session, grouped by project. The lamp says what each is doing: working, needs you, or done. <Kbd>Ctrl 1</Kbd>-<Kbd>9</Kbd> jumps to one; hover a row for a preview,
+        Every session, grouped by project. The mark at the end of a row says it is working or needs you; a time says how long ago it finished. <Kbd>Ctrl 1</Kbd>-<Kbd>9</Kbd> jumps to one; hover a row for a preview,
         right-click for its menu.
       </>
     ),
@@ -216,16 +216,16 @@ const STOPS: Stop[] = [
     ),
   },
   {
-    sel: '.limits',
+    sel: '.ru',
     title: 'Limits',
     body: <>Your 5-hour and weekly use for each account. Hover for the pace; click to manage accounts. When one runs out, sessions can move to another.</>,
   },
   {
-    sel: '.mbar',
+    sel: '.rl-menu',
     title: 'The menus',
     body: (
       <>
-        Every action is in the menus, with its shortcut beside it. Tap <Kbd>Alt</Kbd> to drive them from the keyboard.
+        Every action is in here, with its shortcut beside it. Tap <Kbd>Alt</Kbd> to drive the menus from the keyboard.
       </>
     ),
   },
@@ -240,7 +240,7 @@ const STOPS: Stop[] = [
   },
   {
     title: "That's the tour",
-    body: <>Help &gt; All features lists everything the app does, with its keys. Help &gt; Take the tour runs this again.</>,
+    body: <>Menu &gt; Help &gt; All features lists everything the app does, with its keys. Take the tour, beside it, runs this again.</>,
   },
 ];
 
@@ -420,7 +420,7 @@ const GROUPS: { name: string; items: Feature[] }[] = [
     items: [
       ['Sessions on Claude, Codex or Antigravity', undefined, 'Session > New session on'],
       ['Several Claude accounts, plus the Codex and Antigravity logins', undefined, 'Settings > Accounts'],
-      ['5-hour and weekly meters', undefined, 'title bar'],
+      ['5-hour and weekly meters', undefined, 'top of the session list'],
       ['Move to another account when one runs out', undefined, 'Settings > Accounts'],
       ['Usage by session and account', undefined, 'Go > Usage'],
     ],
@@ -449,7 +449,7 @@ function Features({ onClose }: { onClose: () => void }) {
       <div className="feat-head">
         <h2 className="wl-h1">What {APP_NAME} can do</h2>
         <span className="wl-eyebrow">
-          Help &gt; All features · {COUNT} features
+          Menu &gt; Help &gt; All features · {COUNT} features
         </span>
         <span className="grow" />
         <input className="feat-q" placeholder="Filter features…" value={q} onChange={(e) => setQ(e.target.value)} data-autofocus aria-label="Filter features" />
@@ -471,7 +471,7 @@ function Features({ onClose }: { onClose: () => void }) {
         {!groups.length && <div className="feat-none">Nothing matches "{q}".</div>}
       </div>
       <div className="feat-foot">
-        <span className="wl-hint">Help &gt; Take the tour shows the main parts of the window</span>
+        <span className="wl-hint">Menu &gt; Help &gt; Take the tour shows the main parts of the window</span>
         <span className="grow" />
         <button className="wl-key" onClick={() => (onClose(), window.dispatchEvent(new Event(OPEN_TOUR)))}>
           Take the tour

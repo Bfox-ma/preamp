@@ -303,7 +303,7 @@ export function peekAcct(L: Pick<LanesWire, 'accounts' | 'codexAccount' | 'agyAc
   if (!a) return undefined;
   const f = L.limitsByAccount[accountId]?.five_hour;
   const live = f && !(f.resetsAt && f.resetsAt * 1000 <= Date.now());
-  // The 5-hour reading only near the limit (NEAR_LIMIT): the title bar carries it otherwise.
+  // The 5-hour reading only near the limit (NEAR_LIMIT): the rail head carries it otherwise.
   return { name: shortAccount(a.label), color: a.color, kind: a.kind ?? 'claude', pct: live && nearLimit(f.pct) ? f.pct : undefined };
 }
 

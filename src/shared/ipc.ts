@@ -50,7 +50,7 @@ export interface Invoke {
   sessionRecord: (laneId: string) => Promise<RecordWire | null>;
   /** Build the record from the whole conversation (sessions that started before the record existed). */
   readRecord: (laneId: string) => Promise<{ ok: boolean; error?: string }>;
-  /** The title bar menus: minimize / maximize, dev reload / devtools, and edit actions on the focused element; 'info' only reads. */
+  /** The menus: minimize / maximize, dev reload / devtools, and edit actions on the focused element; 'info' only reads. */
   winAction: (a: WinAction) => Promise<WinInfo | undefined>;
   /** /add-dir: check only validates the path; remember also saves it in the local settings. */
   addDir: (laneId: string, dir: string, how?: 'check' | 'remember') => Promise<{ ok: boolean; dir?: string; error?: string }>;
@@ -332,7 +332,7 @@ export interface Push {
   state: [s: unknown];
   /** Transcript changes for the focused session (only entries that changed). */
   entries: [p: EntriesPatch];
-  /** Every session's summary, for the rail and the title bar. */
+  /** Every session's summary, for the rail. */
   lanes: [l: LanesWire];
   /** A short status-bar line (e.g. a server started). */
   notice: [text: string];

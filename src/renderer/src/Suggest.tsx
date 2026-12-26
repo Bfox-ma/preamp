@@ -1,7 +1,7 @@
 // Suggestions (design S1, 2026-12-09; docs/systems/sessions-and-panes.md): one card at the top of Details, only for
 // anomalies (2026-12-21): the project pushes as the wrong GitHub account, a server this session runs crashed, this
 // account is near its 5-hour limit while another has room, or a card the session pinned itself (pin_card). What needs
-// you (asks, questions, finished sessions) is the title bar's and Ctrl+J's job, not this card's. Dots page through
+// you (asks, questions, finished sessions) is the rail's and Ctrl+J's job, not this card's. Dots page through
 // several; x hides one until it changes.
 import { ghMismatch } from './GitHub';
 import { meterFill, NEAR_LIMIT, repoOf } from './common';
