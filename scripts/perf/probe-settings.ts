@@ -6,7 +6,7 @@ void (async () => {
   const app = await launch();
   try {
     await sleep(4500);
-    await app.page.send('Runtime.evaluate', { expression: `document.querySelector('.lsc')?.click()` });
+    await app.page.send('Runtime.evaluate', { expression: `document.querySelector('.ru-row')?.click()` });
     await sleep(1200);
     await app.page.send('Runtime.evaluate', { expression: `(() => { const b = document.querySelector('.set-page-body'); if (b) b.scrollTop = 99999; })()` });
     await sleep(500);
