@@ -16,6 +16,7 @@ import type { AgentWire, LaneStatus, WireState, WorkflowRunWire } from '../../ma
 import type { Entry, RetryState, ToolCall } from '../../core/session';
 import { agentLabel, COUNCIL_TOOL, BASH_DIFF_SHARED, BASH_DIFF_TREE_MOVED, cliDuration, doneAt, fmtDuration, turnVerb, type BashDiff } from '../../core/tools';
 import { thoughtLine } from '../../core/turns';
+import { HANDOFF } from '../../core/wrapup';
 import { groupEntries, segText, type Group } from '../../core/groups';
 import { langForPath, tokenize, tokenizeCached, tokenStyle, type ThemedToken } from './highlight';
 import { doneWord, spinnerWord, useWords } from './verbs';
@@ -753,7 +754,7 @@ const EntryView = React.memo(function EntryView({
           </div>
           <div className="you-line">
             <span className="gt" aria-hidden="true">❯</span>
-            <span className="you-text"><LongPrompt text={e.text} /></span>
+            {e.text === HANDOFF ? <span className="you-text you-app" title={e.text}>{e.text}</span> : <span className="you-text"><LongPrompt text={e.text} /></span>}
           </div>
           {e.images && e.images.length > 0 && (
             <div className="qc-you-imgs">

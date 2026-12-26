@@ -181,7 +181,7 @@
 :root[data-theme="night"] .pane.active { --st-bg: var(--card-active); --st-col: #262629; }
 
 /* Upstream sets most small text in --ink-4: under Lc 60. --ink-hint is the dim step. */
-:root[data-theme="night"] body { --ink-4: var(--ink-3); --ink-5: var(--ink-3); font-optical-sizing: auto; }
+:root[data-theme="night"] body { --ink-4: var(--ink-3); --ink-5: var(--ink-3); --ink-run: var(--ink-3); font-optical-sizing: auto; }
 :root[data-theme="night"] :is(input, textarea)::placeholder { color: var(--ink-hint); }
 /* Colour, not upstream's 0.4 to 0.6 opacity: that leaves a label at Lc 18. An icon alone keeps the opacity. */
 :root[data-theme="night"] :is(button, .chip, .mbar-item):is(:disabled, [aria-disabled='true']):not(.static, .icon-btn, .df-x, .rk-mv, .sg-x) {
@@ -660,6 +660,7 @@
 :root[data-theme="night"] .transcript .reply .md > :first-child { margin-top: 0; }
 :root[data-theme="night"] .transcript .reply .md > :last-child { margin-bottom: 0; }
 :root[data-theme="night"] .cli-dense .transcript .reply .md { font-size: 14px; line-height: 1.5; }
+:root[data-theme="night"] .transcript .you-app { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 :root[data-theme="night"] .cli-dense .transcript .you.you-turn .you-text { font-size: 14px; line-height: 1.5; }
 /* Ink, not upstream's 0.55 opacity: that takes the reply's code under 4.5:1 too. */
 :root[data-theme="night"] .reply.reply-mid { opacity: 1; }
@@ -726,7 +727,7 @@
 /* Upstream's pnx is the whole pane: beside an open file the chat is narrower and .pc-strip's cells overlap. size: for cqh below. */
 :root[data-theme="night"] .fpcol-chat { container: pnx / size; }
 /* 52px: .st-pin and its margins. The caps below keep .pc-strip and Send in the part of the dock that shows. */
-:root[data-theme="night"] .transcript-wrap { min-height: 52px; }
+:root[data-theme="night"] .transcript-wrap { min-height: 52px; overflow-y: clip; } /* .st-pin and one row are higher: without the clip they run under .dock */
 :root[data-theme="night"] .dock { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
 /* .sc-sheet opens upwards, out of the dock. */
 :root[data-theme="night"] .dock:has(.sc-sheet) { overflow: visible; }
@@ -750,6 +751,10 @@
 }
 @container pnx (max-height: 320px) {
   :root[data-theme="night"] .spin-sub:has(.spin-tip) { display: none; }
+}
+/* A queued prompt's row takes the height that the transcript has left under .st-pin. */
+@container pnx (max-height: 340px) {
+  :root[data-theme="night"] .fpcol-chat:has(.pc-queue) .sticky-prompt.st-pin { display: none; }
 }
 @container pnx (max-height: 270px) {
   :root[data-theme="night"] .sticky-prompt.st-pin { display: none; }
@@ -1048,6 +1053,8 @@
 :root[data-theme="night"] .mt-pill { flex: none; height: 22px; padding: 0 9px; border-radius: 11px; background: rgb(var(--err-rgb) / 0.13); font: 500 12px/16px var(--ui-font); color: var(--err); white-space: nowrap; transition: background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] .mt-pill:not([aria-disabled='true']):hover { background: rgb(var(--err-rgb) / 0.22); }
 :root[data-theme="night"] .mt-pill[aria-disabled='true'] { background: rgb(255 255 255 / 0.05); }
+/* A step to read, not only a key that is off. */
+:root[data-theme="night"] :is(.mt-pill, .mtp-key, .rr-btn)[aria-busy='true'] { color: var(--ink-run); }
 :root[data-theme="night"] :is(.mts > .mt, .mt-pill, .mtp-key, .mtp-txt):focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
 /*
  * With tabs behind, a bar shows only in a header with room for every name: --mt-need, from the tabs (--n) and AIs (--a), over what else stands

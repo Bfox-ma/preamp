@@ -573,10 +573,16 @@ function portsOf(l: Lane): LaneSummary['ports'] {
   const own = laneServers(l.id).map((s) => ({ port: s.port, name: s.name, server: s.id, ...(s.status === 'starting' && { starting: true }) }));
   return own.length ? [...own, ...l.ports.filter((p) => !own.some((o) => o.port === p.port))] : l.ports;
 }
+/**
+ * Its turn ends are reported somewhere as its task done: a team's worker, a racer, one that is watched or verified. A
+ * note's turn would count as one, so there Compact is the bare /compact, between turns (ADR 0049).
+ */
+const completionWatched = (l: Lane) => !!(l.orchestratorId || l.race || l.verify || lanes.some((x) => x.watches?.has(l.id) || x.waitingOn?.has(l.id)));
 export function summary(l: Lane): LaneSummary {
   const s = l.session.state;
   const status = statusOf(l);
   const ctxPct = Math.round((s.ctxTokens / s.ctxMax) * 100);
+  const wrapup = l.wrapup.wire;
   return {
     id: l.id,
     name: laneName(l),
@@ -595,8 +601,10 @@ export function summary(l: Lane): LaneSummary {
     home: l.meta.root ? projectHome(l.meta.root) : undefined,
     branch: l.meta.branch,
     status,
-    wrapup: l.wrapup.line,
-    now: l.wrapup.line && !s.pending ? l.wrapup.line : s.follow?.waiting ? `waiting for you in ${followWhere(s.follow.source)}` : s.busy && !s.pending ? (() => { const t = s.trace.at(-1); return t ? `${mcpName(t.name)} ${t.summary}`.slice(0, 90) : undefined; })() : undefined,
+    wrapup,
+    compactBare: completionWatched(l) || undefined,
+    loading: s.loading ? true : undefined,
+    now: wrapup && wrapup.row === undefined && !s.pending ? wrapup.line : s.follow?.waiting ? `waiting for you in ${followWhere(s.follow.source)}` : s.busy && !s.pending ? (() => { const t = s.trace.at(-1); return t ? `${mcpName(t.name)} ${t.summary}`.slice(0, 90) : undefined; })() : undefined,
     model: s.model,
     gist: !s.busy ? (() => {
       const e = findLast(s.entries, (x) => x.kind === 'assistant');
@@ -1038,7 +1046,6 @@ function onLaneChange(l: Lane) {
   l.heldOwn = !s.follow;
   if (l.session.resets !== l.resets) {
     l.resets = l.session.resets;
-    l.wrapup.reset();
     save(); // a /clear, typed or from a menu: a restart must not bring the old conversation or its title back
   }
   if (s.pending?.id !== l.pendingId) {
@@ -1273,7 +1280,7 @@ export function addLane(
   const l: Lane = {
     id,
     session,
-    wrapup: new Wrapup(session, engineLabel(session.kind), pushNow),
+    wrapup: new Wrapup(session, pushNow),
     projectId: 'projectId' in opts ? opts.projectId : projectForFolder(cwd),
     meta: { laneId: '', cwd, root: cwd, home: app.getPath('home'), dirty: false, hasMemory: false, accountId, accountLabel: accountLabel(accountId), seed: opts.seed ?? Math.random().toString(36).slice(2, 10) },
     name: opts.name,
@@ -1515,12 +1522,15 @@ on('send', (laneId: string, text: string, queue?: boolean, images?: PromptImage[
 /** Compact, from any of its keys: a handoff note, then the compaction around it (ADR 0049). */
 on('wrapup', (laneId: string) => {
   const l = byId(laneId);
-  if (!l?.wrapup.allowed) return;
+  const bare = !!l && completionWatched(l);
+  if (!l?.wrapup.allowed || (bare && (l.session.state.busy || l.session.state.pending))) return;
   // A prompt of yours, as in 'send', but no answer to a goal's question.
   if (l.verify) l.verify.tries = 0;
   humanPrompt(l);
-  l.wrapup.press();
+  if (bare) void l.session.send('/compact');
+  else l.wrapup.press();
 });
+on('wrapupCancel', (laneId: string) => byId(laneId)?.wrapup.cancel());
 on('setVerify', (laneId: string, on: boolean) => {
   const l = byId(laneId);
   if (!l) return;

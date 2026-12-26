@@ -175,8 +175,11 @@ export type LaneSummary = {
   pin?: LanePin;
   /** Jobs the session scheduled with Claude Code (CronCreate, ScheduleWakeup, /loop), soonest first. */
   crons?: { id: string; schedule: string; recurring: boolean; prompt: string; next?: number }[];
-  /** The wrap-up's step while one runs (ADR 0049): also `now`, and why Compact is off. */
-  wrapup?: string;
+  /** The wrap-up while one is on (ADR 0049). Its line is also `now`, unless it still waits. */
+  wrapup?: import('../core/wrapup').WrapupWire;
+  /** Compact is the bare /compact here: this session's turn ends count as its task done. */
+  compactBare?: boolean;
+  loading?: boolean;
   /** Compacting the conversation (the rail's pressed wave); on Codex also while it is not working, for a typed /compact. */
   compacting?: boolean;
   /** Stopped at a usage limit, waiting to continue by itself (the rail's walking dot). */

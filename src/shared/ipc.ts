@@ -243,6 +243,7 @@ export interface Send {
   resumeWatches: (laneId: string) => void;
   /** Verify before done on or off for a session (ADR 0032). */
   wrapup: (laneId: string) => void;
+  wrapupCancel: (laneId: string) => void;
   setVerify: (laneId: string, on: boolean) => void;
   /** Run the project's check in this session's folder (Details' Check row); LaneSummary.checking says while it runs. */
   runLaneCheck: (laneId: string) => void;

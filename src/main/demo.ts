@@ -661,7 +661,7 @@ export function seedDemo() {
       push(notes.session, { kind: 'user', at: at(0), text: HANDOFF, uuid: 'w-handoff' });
       push(notes.session, { kind: 'assistant', at: at(0), text: '**Goal.** Release notes for 2.4 from the merged work.\n\n**Finished.** `docs/releases/2.4.md`: six features, nine fixes and the breaking change, with how to move to the new export format.', streaming: true });
       Object.assign(notes.session.state, { busy: true, startedAt: Date.now() - 12_000 });
-      Object.defineProperty(notes.wrapup, 'line', { value: statusLine({ phase: 'handoff', turn: 'demo' }, 'Claude') });
+      Object.defineProperty(notes.wrapup, 'wire', { value: { queued: false, line: statusLine({ phase: 'handoff', turn: 'demo' }) } });
       Object.defineProperty(notes.wrapup, 'allowed', { value: false });
     }
     harbor.session.state.trace.push({ at: at(0), name: 'Update', summary: 'src/app/reports/story_card.tsx' });

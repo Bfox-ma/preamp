@@ -69,7 +69,8 @@ export const PaneCard = React.memo(function PaneCard({ s, me, onReview }: { s: W
   const bg = bgLive(me);
   const kind: Kind = me.status === 'waiting' ? 'needs' : me.status === 'working' || bg ? 'working' : me.status;
   const step = useSteady(me.status === 'working' ? nowWords(me) : '');
-  const doing = me.wrapup ? me.wrapup
+  const wrapping = !!me.wrapup && me.wrapup.row === undefined;
+  const doing = wrapping ? me.wrapup!.line
     : me.compacting ? 'Compacting the conversation'
     : plan?.current ?? (bg ? (me.agents ? `Waiting on ${me.agents} ${me.agents === 1 ? 'agent' : 'agents'}` : me.workflow ? `Workflow: ${me.workflow.phase}` : `Waiting on ${me.shells} background ${me.shells === 1 ? 'command' : 'commands'}`)
     : step || me.peek.prompt || 'Starting');
@@ -80,10 +81,11 @@ export const PaneCard = React.memo(function PaneCard({ s, me, onReview }: { s: W
       <div key={kind === 'needs' ? `ask:${me.waitingId}` : kind} className="pcd-body">
         {(kind !== 'idle' || said) && (
           <p className="pcd-state">
-            <b>{WORD[kind]}</b>
+            <b>{wrapping && kind === 'working' ? 'Wrapping up' : WORD[kind]}</b>
             {kind === 'working' && plan && <span>{planLine(plan)}</span>}
             {me.limited && <span>at the usage limit, continues by itself</span>}
             <Since kind={kind} me={me} />
+            {me.wrapup && !wrapping && <span>Compact queued</span>}
           </p>
         )}
         {kind === 'needs' ? (

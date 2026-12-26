@@ -456,6 +456,8 @@ export const Composer = React.memo(function Composer({
   queue,
   onQueueEdit,
   onQueueRemove,
+  wrapupAt,
+  onWrapupCancel,
   mode = 'default',
   engine,
   noSteer,
@@ -478,6 +480,9 @@ export const Composer = React.memo(function Composer({
   queue?: string[];
   onQueueEdit?: (i: number) => void;
   onQueueRemove?: (i: number) => void;
+  /** The row that is the wrap-up's prompt, not yours: it cannot be edited (ADR 0049). */
+  wrapupAt?: number;
+  onWrapupCancel?: () => void;
   /** The tool row: permission mode (click cycles, as Shift+Tab), model and effort (click opens the picker), context. */
   mode?: string;
   /** A Codex or Antigravity session: the mode cell uses that agent's words (engineModes()). */
@@ -1837,7 +1842,13 @@ export const Composer = React.memo(function Composer({
         }}
       >
         {!FIXED_LOOK && <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />}
-        {!!queue?.length && <div className="pc-queues">{queue.map((q, i) => (
+        {!!queue?.length && <div className="pc-queues">{queue.map((q, i) => i === wrapupAt ? (
+          <div key={i} ref={i === queue.length - 1 ? intoView : undefined} className="pc-queue" title="First a handoff note, then the compaction">
+            <Ico n="return" />
+            <span className="pc-queue-text">Compact after this turn</span>
+            <button className="pc-queue-btn" tabIndex={-1} title="Takes back the compaction only: the work goes on" onMouseDown={keep} onClick={onWrapupCancel}>Cancel</button>
+          </div>
+        ) : (
           <div key={i} ref={i === queue.length - 1 ? intoView : undefined} className="pc-queue" title="Up in an empty prompt takes every queued message back">
             <Ico n="return" />
             <span className="pc-queue-tag">Queued · after turn</span>

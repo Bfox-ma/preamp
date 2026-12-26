@@ -18,7 +18,7 @@ import { DetailsMenu, UNIT_NAME, useLaneCheck } from './Rails';
 import { Suggest } from './Suggest';
 import { toggleDetailsFold, useDetailsRack } from './viewPrefs';
 import { DETAILS_UNITS, IN_NOW, type DetailsUnit } from '../../core/viewprefs';
-import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, tilde, modelLabel, ago, leftOf, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT, compactRule, compactSession, FOLLOW_NOTE } from './common';
+import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, tilde, modelLabel, ago, leftOf, noProject, resetsPhrase, repoOf, runInTerm, COMMIT_PROMPT, compactRuleOf, compactSession, FOLLOW_NOTE } from './common';
 import { RENAME_EVENT, Swatch } from './SessionList';
 import { rowText } from '../../core/rowname';
 import { limitAccounts, type Limits } from './Accounts';
@@ -302,7 +302,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   };
   const noEffort = !!curModel && !curModel.effort && !s.effortLevels;
   const lim = L.limitsByAccount[s.accountId];
-  const compact = compactRule({ following: follow, busy: s.busy || !!s.pending, used: s.ctxTokens, engine: s.engine, wrapup: me?.wrapup, compacting: s.compacting });
+  const compact = compactRuleOf(me);
   const compactGuard = useAnswerGuard(s.laneId, !compact.off);
   const multi = L.accounts.length > 1;
   const runs = detailsRuns(s.workflows, follow, s.startedAt);

@@ -48,7 +48,7 @@ export function CardMeters({ id }: { id: string }) {
   return useMeters(id).map((m, i) => (
     <React.Fragment key={m.l.id}>
       <span className={`mt${i ? ' mt-o' : ''}${tone(m.pct)}`} role="img" aria-label={`${engineLabel(m.kind)}: ${words(m, id).replace('\n', ', ')}`} title={words(m, id)}><Figure m={m} /></span>
-      {m.l.id === id && tone(m.pct) === ' hot' && <CompactKey l={m.l} className="mt-pill" />}
+      {m.l.id === id && tone(m.pct) === ' hot' && !m.l.wrapup && <CompactKey l={m.l} className="mt-pill" />}
     </React.Fragment>
   ));
 }

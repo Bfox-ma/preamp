@@ -2,7 +2,7 @@
  * Small helpers the app's parts share (moved out of App.tsx): number and time formats, path helpers,
  * the per-machine store, the screenshot view (INITIAL_VIEW) and window event names.
  */
-import type { EngineKind } from '../../core/engine';
+import type { LaneSummary } from '../../main/index';
 
 /** Opens a session's task output view from outside its pane (Details): detail = { laneId, taskId }. */
 export const TASK_EVENT = 'quill:task';
@@ -119,19 +119,27 @@ export const meterFill = (pct: number | undefined, base: string) => ({ '': base,
 export const FOLLOW_NOTE = 'Read-only while it runs in the terminal · Continue here to take it over';
 /** The one call behind every Compact key: a handoff note, then the compaction (ADR 0049). */
 export const compactSession = (laneId: string) => window.quill.wrapup(laneId);
+type CompactAt = Pick<LaneSummary, 'following' | 'ctxTokens' | 'engine' | 'wrapup' | 'compacting' | 'compactBare' | 'loading'> & { busy: boolean };
 /** When a Compact key may run, its word and its tooltip. Main looks again when the press arrives. */
-export const compactRule = (x: { following: boolean; busy: boolean; used: number; engine?: EngineKind; wrapup?: string; compacting?: boolean }) => ({
-  off: x.following || !!x.wrapup || !!x.compacting || !x.used,
-  running: !!x.wrapup,
-  label: x.wrapup ? 'Wrapping up' : 'Compact',
-  title: x.following ? FOLLOW_NOTE
-    : x.wrapup ? `Wrapping up: ${x.wrapup.charAt(0).toLowerCase()}${x.wrapup.slice(1)}. Stop cancels it`
+export function compactRule(x: CompactAt): { off: boolean; running: boolean; label: 'Compact' | 'Queued' | 'Wrapping up'; title: string } {
+  const w = x.wrapup;
+  const wait = x.compactBare && x.busy;
+  const title = x.following ? FOLLOW_NOTE
+    : w ? (w.row === undefined ? `${w.line}. Stop cancels it` : `${w.line}. Cancel it in the prompt's queue`)
+    : x.loading ? 'Loading the conversation'
     : x.compacting ? 'Compacting now'
-    : !x.used ? 'Nothing to compact yet'
-    : `Asks for a stopping point and a handoff note, then compacts${x.engine === 'codex' ? ' (Codex decides what it keeps)' : ' around it'}${x.busy ? '\nStarts after this step' : ''}`,
-});
-/** What a session at work is doing, from its LaneSummary. */
-export const nowWords = (l: { now?: string; wrapup?: string }) => l.wrapup ?? stepWords(l.now ?? '');
+    : !x.ctxTokens ? 'Nothing to compact yet'
+    : wait ? 'Wait for the turn to finish'
+    : x.compactBare ? '/compact: summarise the conversation to free context'
+    : `Finish the current step, write a handoff note, then compact around it.${x.engine === 'codex' ? ' Codex decides what it keeps.' : ''}${x.busy ? '\nStarts after this turn' : ''}`;
+  return { off: !!(x.following || w || x.loading || x.compacting || !x.ctxTokens || wait), running: !!w, label: !w ? 'Compact' : w.queued ? 'Queued' : 'Wrapping up', title };
+}
+/** compactRule() of a session as main last described it; none: no session. */
+export const compactRuleOf = (l?: LaneSummary) => compactRule(l ? { ...l, busy: l.status === 'working' || l.status === 'waiting' } : { ctxTokens: 0, busy: false });
+/** What a session at work is doing. A wrap-up that still waits is not it. */
+export const nowWords = (l: Pick<LaneSummary, 'now' | 'wrapup'>) => (l.wrapup && l.wrapup.row === undefined ? l.wrapup.line : stepWords(l.now ?? ''));
+/** Your queued prompts, with their places: all of State.queue but the wrap-up's. */
+export const yourQueue = (queue: string[], w?: LaneSummary['wrapup']) => queue.flatMap((text, i) => (i === w?.row ? [] : [{ text, i }]));
 
 /** New project (docs/systems/projects.md): App makes one of your projects and opens its menu on the rail. */
 export const NEW_PROJECT_EVENT = 'quill:project-new';

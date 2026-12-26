@@ -28,7 +28,7 @@ import { Ansi } from './Ansi';
 import { useNowHeader } from './viewPrefs';
 import type { OpinionBy, OpinionWhat } from '../../main/opinions';
 import { REVISE_ROUNDS, verdictOf } from '../../core/orchestration';
-import { CHANGE_EVENT, OPINION_EVENT, TASK_EVENT, MCP_EVENT, k, base, splitTouched, tilde, modelLabel, noProject, shortAccount, elapsed, ago, clock, nowWords, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, COMMIT_PROMPT, JUMP_TURN_EVENT, RUN_IN_TERM_EVENT } from './common';
+import { CHANGE_EVENT, OPINION_EVENT, TASK_EVENT, MCP_EVENT, k, base, splitTouched, tilde, modelLabel, noProject, shortAccount, elapsed, ago, clock, nowWords, yourQueue, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, COMMIT_PROMPT, JUMP_TURN_EVENT, RUN_IN_TERM_EVENT } from './common';
 import { RENAME_EVENT } from './SessionList';
 import { WindowMeters } from './Meters';
 import { focusWord, WindowTabs } from './WindowTabs';
@@ -1881,11 +1881,11 @@ export const Pane = React.memo(function Pane({
     row.focus();
     return true;
   };
+  const mine = yourQueue(s.queue, me?.wrapup);
   /** Up in an empty prompt with messages queued: all of them come back into the prompt to edit (the CLI's way). */
   const pullBackAll = () => {
-    const qs = [...s.queue];
-    for (let i = qs.length - 1; i >= 0; i--) window.quill.unqueue(id, i);
-    setInput(qs.join('\n'));
+    for (const q of [...mine].reverse()) window.quill.unqueue(id, q.i);
+    setInput(mine.map((q) => q.text).join('\n'));
     setTimeout(() => inputRef.current?.focus(), 0);
   };
   const pullBack = (i: number) => {
@@ -1895,7 +1895,7 @@ export const Pane = React.memo(function Pane({
     setTimeout(() => inputRef.current?.focus(), 0);
   };
   /** The CLI's resting placeholders: queued messages, else 'Try "…"' on a fresh session. */
-  const placeholder = s.queue.length
+  const placeholder = mine.length
     ? 'Press up to edit queued messages'
     : s.suggestion ?? (!s.busy ? `Message ${me?.name ?? 'Claude'}` : undefined);
   /** The start screen is about to replace this blank session: what is typed goes along. */
@@ -1957,6 +1957,7 @@ export const Pane = React.memo(function Pane({
     pullBackAll,
     pullBack,
     unqueue: (i: number) => window.quill.unqueue(id, i),
+    cancelWrapup: () => window.quill.wrapupCancel(id),
     cycleMode: () => window.quill.cycleMode(id),
     showContext: (el: HTMLElement) => openContext(id, el),
     interrupt: () => window.quill.interrupt(id),
@@ -2125,7 +2126,7 @@ export const Pane = React.memo(function Pane({
       </div>
 
       {card && me && <PaneCard s={s} me={me} onReview={cb.review} />}
-      {still && !trusting && <WaitingMark draft={draft} queued={s.queue.length} onGo={() => focusSession(id, true)} />}
+      {still && !trusting && <WaitingMark draft={draft} queued={mine.length} onGo={() => focusSession(id, true)} />}
       <TickPause.Provider value={away}>
       <div className="plate" inert={card}>
         {view.tab === 'chat' && (
@@ -2346,7 +2347,7 @@ export const Pane = React.memo(function Pane({
                     thinkingPreview={s.thinkingPreview}
                     where={s.follow ? followWhere(s.follow.source) : undefined}
                     verb={nowTask ? taskVerb(nowTask) : undefined}
-                    wrapup={me?.wrapup}
+                    wrapup={me?.wrapup?.row === undefined ? me?.wrapup?.line : undefined}
                     effort={effectiveEffort(s)}
                     dir={s.streamDir}
                     retry={s.retry}
@@ -2501,8 +2502,8 @@ export const Pane = React.memo(function Pane({
                     inputRef={inputRef}
                     busy={s.busy || shellRunning}
                     pulse={pulse}
-                    suggestion={s.queue.length ? 'Press up to edit queued messages' : s.suggestion}
-                    queued={s.queue.length}
+                    suggestion={mine.length ? 'Press up to edit queued messages' : s.suggestion}
+                    queued={mine.length}
                     onEditQueued={cb.pullBackAll}
                     history={history}
                     agentOpen={!!agent || !!task || !!runShown}
@@ -2528,6 +2529,8 @@ export const Pane = React.memo(function Pane({
                     onNewerModel={cb.takeSuccessor}
                     agentTarget={talkTo ? (talkTo.given ?? talkTo.name) : undefined}
                     queue={s.queue}
+                    wrapupAt={me?.wrapup?.row}
+                    onWrapupCancel={cb.cancelWrapup}
                     onQueueEdit={cb.pullBack}
                     onQueueRemove={cb.unqueue}
                     mode={s.mode}

@@ -34,7 +34,7 @@ import { linkInfo } from '../../core/orchestration';
 import { openOrder } from '../../core/recents';
 import { TideDefs } from './ActivityMark';
 import { Rail, RailStrip, StripPeek, type RailProps } from './Sidebar';
-import { compactRule, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, FOLLOW_NOTE } from './common';
+import { compactRuleOf, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, FOLLOW_NOTE } from './common';
 import { RENAME_EVENT, draggedId, endSessionDrag, RAIL_FILTER_EVENT, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
 import { NEW_PROJECT_EVENT } from './common';
 import { limitAccounts, Settings, type SettingsTab } from './Accounts';
@@ -1574,7 +1574,7 @@ export function App() {
   const windowsStable = useCallback((n: number) => menuAct.current.setWindows(n), []);
   const busyF = !!stF?.busy;
   const followingF = !!meF?.following;
-  const compactF = compactRule({ following: followingF, busy: busyF || !!stF?.pending, used: meF?.ctxTokens ?? 0, engine: meF?.engine, wrapup: meF?.wrapup, compacting: meF?.compacting });
+  const compactF = compactRuleOf(meF);
   const filesOn = strip ? filesOverlay : railFiles;
   const canWorktree = !!meF && !noProject(meF.root);
   const menuApp = useMemo<MenuApp>(
@@ -1587,6 +1587,7 @@ export function App() {
       following: followingF,
       compactOff: compactF.off,
       compactTitle: compactF.title,
+      compactLabel: compactF.label,
       canFork: !busyF && !!lastAsk,
       verifyOn: !!meF?.verify,
       toggleVerify: () => window.quill.setVerify(live.current.L.focused, !live.current.L.lanes.find((x) => x.id === live.current.L.focused)?.verify),
@@ -1634,7 +1635,7 @@ export function App() {
       openSession: openLane,
       openSettings: (tab) => setSettingsOpen(tab),
     }),
-    [L.userProjects, displayOrder, L.focused, busyF, followingF, compactF.off, compactF.title, lastAsk, !!meF?.verify, canWorktree, split, appView, strip, inspecting, detailsThin, filesOn, waiting.length, stF?.version, L.accounts.length, !!L.codexAccount, !!L.agyAccount],
+    [L.userProjects, displayOrder, L.focused, busyF, followingF, compactF.off, compactF.title, compactF.label, lastAsk, !!meF?.verify, canWorktree, split, appView, strip, inspecting, detailsThin, filesOn, waiting.length, stF?.version, L.accounts.length, !!L.codexAccount, !!L.agyAccount],
   );
 
   if (!s) return null;

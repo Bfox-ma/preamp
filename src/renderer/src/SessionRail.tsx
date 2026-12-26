@@ -331,6 +331,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, notes }: 
   const when = [
     wf ? `workflow ${wf.phase} ${wf.index}/${wf.phases}${wf.failed ? ` · ${wf.failed} failed` : ''}` : '',
     since,
+    l.wrapup?.row !== undefined ? 'compact after this turn' : '',
     l.status === 'waiting' && !ask ? 'open the session to answer' : '',
     readOnly ? 'following the terminal' : '',
   ]
