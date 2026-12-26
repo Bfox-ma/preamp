@@ -39,7 +39,7 @@ export type LaunchOpts = {
   log?: (s: string) => void;
   /** Seed a second (fake, token-less) account into the throwaway profile so the account chip shows. Default true. */
   seedAccounts?: boolean;
-  /** Open the repo folder as one more session, focused over the one QUILL_VIEW picks. Default true. */
+  /** Open the repo folder as one more session, focused over the one QUILL_VIEW picks. Default true. False also drops an inherited QUILL_CWD (argDir), so no real folder opens. */
   openRepo?: boolean;
   /** Extra code run in the main process before the app's first line (after PRE_RUN), e.g. startup timing hooks. */
   preRun?: string;
@@ -66,6 +66,7 @@ export async function launch(opts: LaunchOpts = {}): Promise<App> {
   const env = { ...process.env, QUILL_DEMO: '1', ...opts.env } as NodeJS.ProcessEnv;
   delete env.ELECTRON_RENDERER_URL;
   delete env.ELECTRON_RUN_AS_NODE;
+  if (opts.openRepo === false) delete env.QUILL_CWD;
   const proc = spawn(ELECTRON, args, { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false });
   const pid = proc.pid!;
   log(`spawned electron pid ${pid} (rdp ${rdpPort}, inspect ${inspectPort})`);

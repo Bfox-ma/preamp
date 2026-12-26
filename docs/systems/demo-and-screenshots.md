@@ -54,7 +54,7 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | `scripts/shots.sh` | screenshots, above |
 | `scripts/readme-shots.sh` | every image in `docs/readme/` for the README: demo screenshots, then `make-readme-art.py` (Git Bash, after a build; `PYTHON` with Pillow) |
 | `scripts/make-readme-art.py` | draws `docs/readme/banner.svg` (the animated faceplate) and, from a shots folder, `palettes.png` |
-| `scripts/audit-text.ts` | text contrast and size (ADR 0045): every visible text node of the given views over CDP, then what is over Lc 90, under its floor or under 12px. `--app <dir>` runs a side build, `--size <W>x<H>` sets the window, `--lines` counts the transcript lines each window shows. It cannot see canvas text (the terminals), gradients, or anything positioned behind text that is not its ancestor |
+| `scripts/audit-text.ts` | text contrast and size (ADR 0045), over CDP; exits 1 on a violation: [The text audit](#the-text-audit) |
 | `scripts/check-files.ts` | editor save path, no Claude ([files-and-editor](files-and-editor.md)) |
 | `scripts/smoke-core.ts` | resume the latest conversation in a folder, stream a reply, steer mid-turn (real SDK) |
 | `scripts/check-rewind.ts` | file checkpoints, rewind files, rewind chat, steering (real SDK; pass an empty temp folder) |
@@ -74,6 +74,19 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | `scripts/perf/bundle.ts` | what the renderer's startup chunk is made of, from source maps |
 
 Real-SDK scripts spend tokens; run them on Haiku or low effort in an empty temp folder.
+
+## The text audit
+
+`npx tsx scripts/audit-text.ts [--report-only] [--app <dir>] [--size <W>x<H>] [--lines] [view...]`, after a build. Without views: main, split, grid,
+tabs-grid, inspector, details-busy, details-quiet, blank, changes, plan. `--report-only` exits 0 whatever it finds; `--app` runs a side build; `--lines` counts the transcript
+lines each window shows. It opens no real folder (`openRepo: false` in `scripts/perf/launch.ts` leaves out the repo and drops an inherited `QUILL_CWD`).
+
+- **Fails on**: light text over Lc 90, anything under 12px, and text under its floor: 75 from 14px up, 60 below, 45 when disabled, `aria-hidden` or a placeholder.
+- **Listed, never a failure**: the state tokens, the highlighter's colours and the user's own (account, tab, project) under Lc 55. The lists are by name in the script; a new state token joins them.
+- **Listed as unmeasured**: text on a gradient or an image, inside a mask's fade, under another layer, or over one that is not its ancestor.
+- **Counted**: text at least partly inside the window and every scroller around it, `::before` and `::after` text, list markers, field values, placeholders that show.
+- **Not seen**: canvas text (the terminals), states no view shows (hover, focus), a fill drawn by a pseudo-element behind text, `counter()` in generated content,
+  `::first-letter` and `::selection` colours. Generated text and markers have no box of their own: their place is the element's box, or the gutter beside the item. An endless pulse is judged at rest.
 
 ## Key symbols
 - `src/main/demo.ts`: `seedDemo()`, `demoAgentTicker()`
