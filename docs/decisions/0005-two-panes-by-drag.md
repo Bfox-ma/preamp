@@ -12,7 +12,7 @@ most two panes, and both are full sessions.
 
 ## Consequences
 - Rules out split buttons, Ctrl+click, grids of 3-4 panes and compact side panes.
-- `MAX_PANES` in `src/renderer/src/App.tsx` is 2 on purpose.
+- `MAX_PANES` in `src/core/panes.ts` is 2 on purpose.
 
 ## Amendment (2026-11-15): up to four panes in a 2x2 grid
 The user approved the pane designs B, D and E on 2026-11-15 and asked for all three to be built ("I like a

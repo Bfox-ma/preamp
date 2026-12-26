@@ -18,30 +18,36 @@ import { UsageView, useUsageSwitch } from './Usage';
 import { CouncilDetails, CouncilView, useCouncilSwitch } from './Council';
 import { setChatLanes } from './Renderers';
 import { CLOSE_SESSION_EVENT } from './SessionMenu';
-import { PaneDisplay, useDisplayScope } from './Themes';
-import { Kbd, Modal, ModalClose, TO_SESSIONS, getWrap, setWrap } from './ui';
-import { focusSession, setFocusHook } from './instant';
+import { FIXED_LOOK, PaneDisplay, useDisplayScope } from './Themes';
+import { Modal, ModalClose, TO_SESSIONS, getWrap, setWrap } from './ui';
+import { focusSession, setFocusHook, stampMove } from './instant';
 import { MenuBar, type MenuApp } from './MenuBar';
 import type { EntriesPatch, LaneSummary, LanesWire, WireState } from '../../main/index';
 import type { Entry } from '../../core/session';
-import { toggleDense, useRailAutoHide, useDetailsAutoHide, showDetailsUnit, getColumnWidth, resetColumnWidth, setColumnWidth, useRailSort } from './viewPrefs';
+import { toggleDense, useRailAutoHide, useDetailsAutoHide, getColumnWidth, resetColumnWidth, setColumnWidth } from './viewPrefs';
 import type { Column } from '../../core/viewprefs';
-import { railOrder } from './SessionRail';
-import { base, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT } from './common';
-import { RENAME_EVENT, draggedId, RAIL_FILTER_EVENT, Rail, RailStrip, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
+import { rowText } from '../../core/rowname';
+import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, SWAP_FROM, tabMoves, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
+import { PaneGrid } from './PaneGrid';
+import { TAB_MS, WindowTabsCtx, type TabActions } from './WindowTabs';
+import { linkInfo } from '../../core/orchestration';
+import { openOrder } from '../../core/recents';
+import { TideDefs } from './ActivityMark';
+import { Rail, RailStrip, StripPeek, type RailProps } from './Sidebar';
+import { splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT } from './common';
+import { RENAME_EVENT, draggedId, endSessionDrag, RAIL_FILTER_EVENT, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
 import { NEW_PROJECT_EVENT } from './common';
-import { limitAccounts, LimitsReadout, Settings, type SettingsTab } from './Accounts';
+import { limitAccounts, Settings, type SettingsTab } from './Accounts';
 import { Onboarding } from './Welcome';
 import { OPEN_PALETTE } from './Palette';
 import { ImageViewerHost } from './ChatImages';
 import { GhLoginHost } from './GhLogin';
-import { FOLLOW_NOTE, detailsNext, DetailsThin, Details } from './Details';
+import { FOLLOW_NOTE, Details } from './Details';
+import { detailsNext, holdDetailsFocus, noteTokens, revealPlan } from './DetailsNow';
+import { CouncilRail, DetailsRail } from './Rails';
 import { initialAgentShown, type LaneView, TAB_ORDER, type Toast, type PaneApi, PaneShell, Pane, type Carry } from './Pane';
 
 // ---------------------------------------------------------------- small helpers
-
-/** Asks safe enough to answer straight from the lane card; anything that writes or runs needs the card. */
-const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase().replace(/\/?$/, '/');
 
 // Screenshots: QUILL_VIEW=dense / dense-groups draw the dense transcript without touching the stored preference.
 if (INITIAL_VIEW.startsWith('dense')) document.documentElement.classList.add('cli-dense');
@@ -65,6 +71,17 @@ const blockerOf = (l: LaneSummary): string | undefined =>
 /** Details shown (Ctrl I); on unless turned off. */
 const DETAILS_KEY = 'quill.details';
 const DETAILS_THIN_KEY = 'quill.detailsThin';
+
+/** Screenshot views of several windows: the session in each quadrant (or one per window), and which has the focus. */
+const FOUR = ['phase 2 copy', 'Atlas checkout', 'Release notes', 'renderers demo'];
+const WINDOW_VIEWS: Record<string, { names: string[]; on: number } | undefined> = {
+  'focus-tl': { names: FOUR, on: 0 }, 'focus-tr': { names: FOUR, on: 1 }, 'focus-bl': { names: FOUR, on: 2 }, 'focus-br': { names: FOUR, on: 3 },
+  'focus-2': { names: ['Atlas checkout', 'phase 2 copy'], on: 0 },
+  'focus-3': { names: ['Atlas checkout', 'phase 2 copy', 'Release notes'], on: 1 },
+  'focus-rest': { names: ['renderers demo', 'Order sync', 'New session', 'Release notes'], on: 0 },
+  quiet: { names: FOUR, on: 1 },
+  'quiet-marks': { names: ['Atlas checkout', 'Harbor', 'renderers demo', 'Release notes'], on: 0 },
+};
 
 /** Below this window width the rail is a strip (ADR 0020). */
 const STRIP_BELOW = 1440;
@@ -118,45 +135,8 @@ function useWindowWidth(): number {
 
 // ---------------------------------------------------------------- app
 
-// Deliberate: see docs/decisions/0005-two-panes-by-drag.md (amended 2026-11-15: up to four in a 2x2 grid)
-const MAX_PANES = 4;
-
-/**
- * Pane layout: four quadrant slots (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right), each a session
- * id or null. An empty quadrant belongs to the pane above or below it, else to the one beside it, so any
- * filling gives rectangles: [A,B,_,_] is side by side, [A,_,B,_] stacked, [A,B,_,C] one tall + two, and four
- * is the 2x2 grid. A lone session always sits in slot 0 and fills the area.
- */
-type Slots = (string | null)[];
-/** Default places for a list of sessions: 1 full, 2 side by side, 3 tall left + two, 4 the grid. */
-const packSlots = (ids: string[]): Slots => {
-  const [a = null, b = null, c = null, d = null] = ids.slice(0, MAX_PANES);
-  return ids.length >= 4 ? [a, b, c, d] : ids.length === 3 ? [a, b, null, c] : [a, b, null, null];
-};
-/** The sessions on screen in reading order (top-left, top-right, bottom-left, bottom-right). */
-const slotIds = (sl: Slots) => sl.filter((x): x is string => !!x);
-/** Drop gone or repeated sessions; a lone session moves to slot 0. */
-const tidySlots = (sl: Slots, keep: (id: string) => boolean): Slots => {
-  const seen = new Set<string>();
-  const out = sl.map((id) => (id && keep(id) && !seen.has(id) ? (seen.add(id), id) : null));
-  const ids = slotIds(out);
-  return ids.length <= 1 ? [ids[0] ?? null, null, null, null] : out;
-};
-/** Which session draws in each quadrant (an empty one is taken by the pane above / below it, else beside it). */
-const slotCells = (sl: Slots): (string | null)[] => {
-  const ids = slotIds(sl);
-  if (ids.length <= 1) return [0, 1, 2, 3].map(() => ids[0] ?? null);
-  return sl.map((id, q) => id ?? sl[q ^ 2] ?? sl[q ^ 1] ?? null);
-};
-type PaneArea = { r0: number; r1: number; c0: number; c1: number };
-/** Quadrants as an area in the 3 x 3 track grid (quadrant, divider, quadrant): 1-based start / end lines. */
-const quadArea = (qs: number[]): PaneArea => {
-  const rows = qs.map((q) => q >> 1);
-  const cols = qs.map((q) => q & 1);
-  return { r0: Math.min(...rows) * 2 + 1, r1: Math.max(...rows) * 2 + 2, c0: Math.min(...cols) * 2 + 1, c1: Math.max(...cols) * 2 + 2 };
-};
-const cellsOf = (cells: (string | null)[], id: string) => cells.flatMap((c, q) => (c === id ? [q] : []));
-const areaStyle = (a: PaneArea): React.CSSProperties => ({ gridRow: `${a.r0} / ${a.r1}`, gridColumn: `${a.c0} / ${a.c1}` });
+/** --corner: how far Windows' min / max / close reach into a pane's header; only the top-right area is under them. */
+const areaStyle = (a: PaneArea) => ({ gridRow: `${a.r0} / ${a.r1}`, gridColumn: `${a.c0} / ${a.c1}`, '--corner': a.r0 === 1 && a.c1 === 4 ? 'var(--cap-over)' : '0px' }) as React.CSSProperties;
 /** The divider ratios between the columns (x) and the rows (y), per machine. */
 const PANE_SPLIT_KEY = 'quill.paneSplit';
 type PaneSplit = { x: number; y: number };
@@ -174,46 +154,8 @@ const snapSplit = (v: number) => {
   for (const s of [0.5, 0.4, 0.6]) if (Math.abs(v - s) < 0.015) return s;
   return clampSplit(v);
 };
-/** What dropping a session at a spot does: the slots after, the area to light up and its words. */
-type PaneDrop = { slots: Slots; area: PaneArea; label: string; key: string };
-/**
- * Dropping session `id` at quadrant `q` (with one pane: 'here' / 'right' / 'below' instead). A session on screen
- * swaps with the pane there or moves into an empty quadrant; another session replaces the pane there or, in an
- * empty quadrant, splits the pane that had it.
- */
-function paneDrop(sl: Slots, id: string, at: number | 'here' | 'right' | 'below', nameOf: (id?: string) => string): PaneDrop | undefined {
-  const ids = slotIds(sl);
-  const cells = slotCells(sl);
-  if (typeof at !== 'number') {
-    const cur = ids[0];
-    if (!cur || ids.length > 1 || cur === id) return undefined;
-    if (at === 'here') return { slots: [id, null, null, null], area: quadArea([0, 2]), label: 'Open here', key: at };
-    if (at === 'right') return { slots: [cur, id, null, null], area: quadArea([1, 3]), label: 'Split right', key: at };
-    return { slots: [cur, null, id, null], area: quadArea([2, 3]), label: 'Split below', key: at };
-  }
-  const there = cells[at];
-  if (!there || there === id) return undefined;
-  const next = [...sl];
-  const key = `${at}`;
-  if (sl[at]) {
-    // A pane's own quadrant: swap with it, or replace it.
-    if (ids.includes(id)) {
-      next[sl.indexOf(id)] = sl[at];
-      next[at] = id;
-      return { slots: next, area: quadArea(cellsOf(cells, there)), label: `Swap with ${nameOf(there)}`, key };
-    }
-    next[at] = id;
-    return { slots: next, area: quadArea(cellsOf(cells, there)), label: `Replace ${nameOf(there)}`, key };
-  }
-  // An empty quadrant the pane `there` spans: split it.
-  if (ids.includes(id)) next[sl.indexOf(id)] = null;
-  next[at] = id;
-  const tidy = tidySlots(next, () => true);
-  if (slotIds(tidy).length < 2) return undefined;
-  const below = sl[at ^ 2] === there;
-  const word = below ? (at >> 1 ? 'below' : 'above') : at & 1 ? 'right of' : 'left of';
-  return { slots: tidy, area: quadArea([at]), label: ids.includes(id) ? `Move ${word} ${nameOf(there)}` : `Add ${word} ${nameOf(there)}`, key };
-}
+/** Menus drawn over the app: RackMenu, ChipSelect. */
+const MENU = '.rk-menu, .chip-menu';
 
 /** Where the user types or edits: these keep the normal selection and context menu. */
 const EDITABLE = 'input, textarea, select, [contenteditable="true"], .cm-editor';
@@ -248,11 +190,12 @@ function useTerminalClipboard() {
       }
       // Only inside a chat pane: the rail's right-click is the session colour menu.
       const box = t.closest('.pane')?.querySelector<HTMLTextAreaElement>('.composer-row textarea');
-      if (!box || box.disabled || box.readOnly) return;
+      if (!box || box.disabled || box.readOnly || box.closest('.carded')) return;
       e.preventDefault();
       navigator.clipboard.readText().then((text) => {
         if (!text) return;
-        box.focus();
+        box.focus({ preventScroll: true });
+        if (document.activeElement !== box) return; // insertText goes to whatever has the keyboard
         // insertText goes through the textarea's own input event (React onChange, undo stack).
         document.execCommand('insertText', false, text);
       }, () => {});
@@ -294,25 +237,13 @@ const EMPTY_L: LanesWire = { lanes: [], focused: '', visible: [], limitsByAccoun
 const NO_IDS: readonly string[] = [];
 /** How long an optimistic focus or close waits for main to agree before the window puts back what main has. */
 const INTENT_MS = 1500;
-/**
- * Where focus goes when the focused session closes: main's rule in closeLane (another session on screen, else the
- * one after it in the list), so the window's guess and main's answer agree.
- */
-function focusAfterClose(L: LanesWire, id: string, gone: readonly string[]): string | undefined {
-  const live = (x: string) => x !== id && !gone.includes(x) && L.lanes.some((l) => l.id === x);
-  const onScreen = L.visible.find(live);
-  if (onScreen) return onScreen;
-  const i = L.lanes.findIndex((l) => l.id === id);
-  const rest = L.lanes.filter((l) => live(l.id));
-  return rest[Math.min(Math.max(i, 0), rest.length - 1)]?.id;
-}
 /** The lanes as the window shows them: closing sessions gone, focus on what you picked. The same object when nothing is pending. */
-function optimisticLanes(L: LanesWire, focus: string | undefined, closing: readonly string[]): LanesWire {
+function optimisticLanes(L: LanesWire, focus: string | undefined, closing: readonly string[], work: Panes): LanesWire {
   const gone = closing.filter((id) => L.lanes.some((l) => l.id === id));
   // Never empty the list: main opens a fresh session when the last one closes.
   if (gone.length >= L.lanes.length) return focus && focus !== L.focused && L.lanes.some((l) => l.id === focus) ? { ...L, focused: focus } : L;
   let f = focus && !gone.includes(focus) && L.lanes.some((l) => l.id === focus) ? focus : L.focused;
-  if (gone.includes(f)) f = focusAfterClose(L, f, gone) ?? L.focused;
+  if (gone.includes(f)) f = focusAfterClose(work, L.lanes.map((l) => l.id), f, gone) ?? L.focused;
   if (!gone.length) return f === L.focused ? L : { ...L, focused: f };
   return { ...L, lanes: L.lanes.filter((l) => !gone.includes(l.id)), visible: L.visible.filter((x) => !gone.includes(x)), focused: f };
 }
@@ -424,11 +355,11 @@ const areaFor = (a: PaneArea) => {
 };
 const DEFAULT_VIEW: LaneView = { tab: 'chat' };
 /**
- * The state fields Details and its thin rail (DetailsRail, DetailsWorkflow) read. They get a state object that
+ * The state fields Details and its strip (DetailsRail) read. They get a state object that
  * is replaced only when one of these changes, so the per-delta fields of a streaming turn (turnTokens,
  * streamDir, thinkingAt, statusLine...) do not re-render them. Add a field here when Details starts reading it.
  */
-const DETAILS_KEYS = ['accountId', 'agents', 'branch', 'busy', 'canBypass', 'cli', 'ctxMax', 'ctxTokens', 'cwd', 'dirty', 'effort', 'settingsEffort', 'fast', 'follow', 'home', 'laneId', 'mcp', 'mode', 'model', 'modelChoice', 'models', 'pending', 'root', 'retry', 'sessionId', 'startedAt', 'streamDir', 'thinkingAt', 'taskList', 'tasks', 'thinking', 'todos', 'touched', 'trust', 'version', 'waiting', 'warnings', 'workflows'] as const satisfies readonly (keyof WireState)[];
+const DETAILS_KEYS = ['accountId', 'agents', 'branch', 'busy', 'canBypass', 'cli', 'ctxMax', 'ctxTokens', 'cwd', 'dirty', 'effort', 'settingsEffort', 'fast', 'follow', 'home', 'laneId', 'mcp', 'mode', 'model', 'modelChoice', 'models', 'pending', 'root', 'sessionId', 'startedAt', 'taskList', 'tasks', 'thinking', 'todos', 'touched', 'trust', 'version', 'waiting', 'warnings', 'workflows'] as const satisfies readonly (keyof WireState)[];
 
 export function App() {
   useTerminalClipboard();
@@ -440,7 +371,17 @@ export function App() {
   // (main focused it / dropped it) or after a short wait, which puts back what main still has.
   const [focusIntent, setFocusIntent] = useState<string>();
   const [closing, setClosing] = useState<readonly string[]>(NO_IDS);
-  const L = useMemo(() => optimisticLanes(wire.L, focusIntent, closing), [wire.L, focusIntent, closing]);
+  /** The windows and their tabs (ADR 0043). Read `wins`: it is this without the sessions that are gone. */
+  const [work, setWork] = useState<Panes>(() => fromSlots([]));
+  const L = useMemo(() => optimisticLanes(wire.L, focusIntent, closing, work), [wire.L, focusIntent, closing, work]);
+  const known = useMemo(() => new Set(L.lanes.map((l) => l.id)), [L.lanes]);
+  const winsRef = useRef(work);
+  const wins = useMemo(() => {
+    const next = settle(work, known);
+    return sameJson(winsRef.current, next) ? winsRef.current : (winsRef.current = next);
+  }, [work, known]);
+  const slots = wins.slots;
+  const panes = useMemo(() => visible(wins), [wins]);
   /** When each intent started: the wait runs from the click, not from the last push. */
   const intentAt = useRef(new Map<string, number>());
   useEffect(() => {
@@ -469,11 +410,10 @@ export function App() {
     }), Math.max(0, INTENT_MS - (now - Math.min(...closing.map(at)))) + 20);
     return () => clearTimeout(t);
   }, [closing, wire.L.lanes]);
-  /** The panes by quadrant (see `Slots`); `panes` is the same sessions in reading order. */
-  const [slots, setSlots] = useState<Slots>([null, null, null, null]);
-  const panes = useMemo(() => slotIds(slots), [slots]);
   /** Column / row divider ratios, remembered per machine. */
   const [paneSplit, setPaneSplit] = useState<PaneSplit>(loadSplit);
+  /** Focus mode (ADR 0047), as the number of windows it began with: 0 is off, and so is any other number than there are now. */
+  const [focusedAt, setFocusedAt] = useState(0);
   const [views, setViews] = useState<Record<string, LaneView>>({});
   const [appView, setAppView] = useState<'lanes' | 'servers' | 'usage' | 'council' | 'team'>(initial === 'team' ? 'team' : initial === 'council' || initial === 'council-verdict' ? 'council' : initial === 'servers' || initial === 'usage' ? initial : 'lanes');
   const appViewRef = useRef(appView);
@@ -506,7 +446,7 @@ export function App() {
   // Replies name sessions (ADR 0027, NamedStrip): the chat's renderers read the current list.
   useEffect(() => setChatLanes(L.lanes), [L.lanes]);
   useEffect(() => carryNotes(L.lanes), [L.lanes]);
-  // New project (Session > New project, the rail's foot, Welcome): one of your projects, its menu open on the rail to name it.
+  // New project (Session > New project, + beside Projects, Welcome): one of your projects, its menu open in the sidebar to name it.
   const stripRef = useRef(false);
   useEffect(() => {
     const fresh = () =>
@@ -517,7 +457,7 @@ export function App() {
     window.addEventListener(NEW_PROJECT_EVENT, fresh);
     return () => window.removeEventListener(NEW_PROJECT_EVENT, fresh);
   }, []);
-  // Details is always shown, full or as the thin rail (its mini form; the user dropped the hide button 2026-11-15).
+  // Details is always shown, full or as the slim strip (its mini form; the user dropped the hide button 2026-11-15).
   // An old stored 'off' now means thin.
   // Compact rails (like Zen's compact mode, per rail from its right-click menu): no width; the pointer at the screen
   // edge slides the rail out over the work area, and it slides back a moment after the pointer leaves it (not while
@@ -538,7 +478,7 @@ export function App() {
     }
     if (!el?.classList.contains(cls) || peekTimers.current[side]) return;
     const hide = () => {
-      if (document.querySelector('.rf-menu, .pmenu, [role="menu"]')) return void (peekTimers.current[side] = setTimeout(hide, 400));
+      if (document.querySelector('.rf-menu, .pmenu, [role="menu"], .mbar.active')) return void (peekTimers.current[side] = setTimeout(hide, 400));
       peekTimers.current[side] = undefined;
       bodyRef.current?.classList.remove(cls);
     };
@@ -557,12 +497,15 @@ export function App() {
     [railAuto, detailsAuto, peekSide],
   );
   const [inspecting, setInspecting] = useState(true);
-  /** Details as the thin glyph rail instead of the 240px column (Ctrl Shift I), remembered per machine. */
+  /** Details as the slim strip instead of the column (Ctrl I), remembered per machine. */
   const [detailsThin, setDetailsThin] = useState(initial.endsWith('thin') || initial.endsWith('hover') || store.get(DETAILS_THIN_KEY, '0') === '1' || (initial !== 'inspector' && store.get(DETAILS_KEY, '1') === '0'));
+  /** Toggled since the window opened: neither form slides in on launch. */
+  const detailsMoved = useRef(false);
   const toggleDetailsThin = useCallback(
     (to?: boolean) =>
       setDetailsThin((v) => {
         const next = to ?? !v;
+        if (next !== v) detailsMoved.current = true;
         store.set(DETAILS_THIN_KEY, next ? '1' : '0');
         return next;
       }),
@@ -664,7 +607,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Ctrl+I (and View > Details): full Details <-> the thin rail. Details never hides completely.
+  // Ctrl+I (and View > Thin Details): full Details <-> the slim strip. Details never hides completely.
   const toggleInspector = () => {
     store.set(DETAILS_KEY, '1');
     setInspecting(true);
@@ -679,33 +622,41 @@ export function App() {
     return () => window.removeEventListener(DETAILS_EVENT, fn);
   }, []);
 
-  // The rail's order (SessionRail.tsx railGroups): the rail, the strip, Ctrl 1-9 and Ctrl Tab all follow it.
-  const railSort = useRailSort();
-  const displayOrder = useMemo(() => railOrder(L.lanes, L.userProjects, L.railMode, railSort), [L.lanes, L.userProjects, L.railMode, railSort]);
+  // The sidebar's order: the strip, Ctrl 1-9, Ctrl Tab and Ctrl J all follow it.
+  const displayOrder = useMemo(() => openOrder(L.lanes), [L.lanes]);
+
+  // The large window is the one with the focus: a new session is no tab yet for a moment, so the last one stands.
+  const lastLarge = useRef<string | null>(null);
+  const focusMode = focusedAt > 1 && focusedAt === panes.length;
+  const large = !focusMode ? null : slots[find(wins, L.focused)] ?? (lastLarge.current && panes.includes(lastLarge.current) ? lastLarge.current : panes[0]);
+  lastLarge.current = large;
+  useEffect(() => {
+    if (focusedAt && focusedAt !== panes.length) setFocusedAt(0);
+  }, [focusedAt, panes.length]);
+  const toggleFocusMode = (id: string) => {
+    if (panes.length < 2) return;
+    const here = find(wins, id) === find(wins, L.focused);
+    setFocusedAt(focusMode && here ? 0 : panes.length);
+    if (!here) focusSession(id);
+    focusTab(id);
+  };
 
   /** The pane Ctrl J last opened into, while you stay on it. */
   const jumpSlot = useRef<{ slot: number; id: string } | null>(null);
-  // Panes follow focus: a lane opened from the rail replaces the active pane, unless it's already up.
+  // follow() in core/panes.ts: every way to focus a session lands here.
   useEffect(() => {
     const f = L.focused;
     if (!f) return;
     if (jumpSlot.current && jumpSlot.current.id !== f) jumpSlot.current = null; // you moved by hand
     const was = prevFocused.current; // read now: the updater below runs after the ref moves on
-    setSlots((sl) => {
-      let next = [...sl];
-      if (!next.includes(f)) {
-        // the new session takes the slot of the one you were on (even if that one just closed or was retargeted)
-        const slot = sl.indexOf(was);
-        if (slot >= 0) next[slot] = f;
-        else if (!slotIds(sl).length) next = [f, null, null, null];
-        else next[sl.findIndex(Boolean)] = f;
-      }
-      next = tidySlots(next, (id) => L.lanes.some((l) => l.id === id));
-      if (!slotIds(next).length) next = [f, null, null, null];
-      return next.every((x, i) => x === sl[i]) ? sl : next;
+    setWork((w) => {
+      const next = follow(w, f, was, known);
+      return sameJson(w, next) ? w : next;
     });
     prevFocused.current = f;
-  }, [L.focused, L.lanes]);
+    // A pane's open menu is a portal, so Pane's own autofocus takes it for typing outside the panes and leaves it.
+    if (f !== was && document.activeElement?.closest(MENU)) focusTab(f);
+  }, [L.focused, known]);
   useEffect(() => {
     if (panes.length) window.quill.setPanes(panes, appView === 'lanes');
   }, [panes.join('|'), appView]);
@@ -751,7 +702,7 @@ export function App() {
     };
     setTimeout(put, 60);
   };
-  /** A race just started (/race): both racers side by side. */
+  /** A race just started (/race): both racers side by side, in front of the tabs already there. */
   const racesSeen = useRef(new Set<string>());
   useEffect(() => {
     const r = L.lanes.find((l) => l.race && !racesSeen.current.has(l.race.id))?.race;
@@ -759,30 +710,22 @@ export function App() {
     racesSeen.current.add(r.id);
     const [a, b] = r.sides.map((x) => x.laneId);
     setAppView('lanes');
-    setSlots([a, b, null, null]);
+    setWork((w) => pair(w, a, b));
     focusSession(a);
   }, [L.lanes]);
   /** The layout Ctrl+\ folded away, and which session had focus then, so Ctrl+\ brings it back. */
-  const lastSplit = useRef<{ slots: Slots; focus: string }>({ slots: [null, null, null, null], focus: '' });
+  const lastSplit = useRef<{ wins: Panes; focus: string }>({ wins: fromSlots([]), focus: '' });
 
   const openLane = useCallback((id: string) => {
-    focusSession(id);
+    if (id === live.current.L.focused && document.activeElement?.closest('.rl-row, .sb-tile')) (document.activeElement as HTMLElement).blur(), focusTab(id);
+    focusSession(id, true);
     setAppView('lanes');
   }, []);
-  /** Clicking an overlap badge: show the session beside the active one (alone: split right; split: in another pane). */
+  /** Alt+click, Split, an overlap badge: the session in another window than the one you are in. */
   const openBeside = useCallback((id: string) => {
     setAppView('lanes');
     const was = prevFocused.current;
-    setSlots((sl) => {
-      if (sl.includes(id)) return sl;
-      const ids = slotIds(sl);
-      if (ids.length <= 1) {
-        const left = ids[0] ?? was;
-        return left && left !== id ? [left, id, null, null] : [id, null, null, null];
-      }
-      const q = [3, 2, 1, 0].find((i) => sl[i] && sl[i] !== was) ?? 1;
-      return sl.map((x, i) => (i === q ? id : x));
-    });
+    setWork((w) => beside(w, id, was));
     focusSession(id);
   }, []);
   useEffect(() => {
@@ -790,13 +733,13 @@ export function App() {
     window.addEventListener(BESIDE_EVENT, on);
     return () => window.removeEventListener(BESIDE_EVENT, on);
   }, [openBeside]);
-  /** Ctrl J, the title-bar button and toast clicks: while split, the session opens in ANOTHER pane
-   *  and takes focus; the pane you were in stays put, also on the next Ctrl J (it reuses the same slot
-   *  until you move between panes yourself). */
+  /** Ctrl J and toast clicks: a session that is no tab yet opens, while split, in ANOTHER
+   *  window and takes focus; the one you were in stays put, also on the next Ctrl J (it reuses the same window
+   *  until you move between windows yourself). */
   const openOther = useCallback((id: string) => {
     setAppView('lanes');
-    const { slots, panes, L } = live.current;
-    if (panes.length > 1 && !panes.includes(id)) {
+    const { slots, panes, wins, L } = live.current;
+    if (panes.length > 1 && find(wins, id) < 0) {
       const j = jumpSlot.current;
       let slot: number;
       if (j && j.id === L.focused && slots[j.slot] === L.focused) slot = j.slot;
@@ -810,56 +753,92 @@ export function App() {
         slot = [3, 2, 1, 0].find((i) => calm(slots[i])) ?? [3, 2, 1, 0].find((i) => slots[i] && slots[i] !== keep) ?? -1;
       }
       if (slot >= 0) {
-        setSlots(slots.map((p, i) => (i === slot ? id : p)));
+        setWork(add(wins, slot, id));
         jumpSlot.current = { slot, id };
       }
     }
-    focusSession(id);
+    focusSession(id, true);
   }, []);
   useEffect(() => window.quill.onJump(openOther), []);
-  /** A session dropped on the panes: apply the layout the drop zone showed, and focus the dropped session. */
+  /**
+   * The keyboard to the tab in view, after a press in a strip took its own button away: the prompt or the waiting box,
+   * else (Changes, Terminal) the tab. Tries again while the pane waits for its state. Never from anywhere else you are typing.
+   */
+  const focusTab = (id: string, tries = 20) =>
+    requestAnimationFrame(() => {
+      const pane = document.querySelector<HTMLElement>(`[data-pane="${id}"]:not([inert], [aria-busy])`);
+      const to = pane && (apis.current[id]?.input() ?? pane.querySelector<HTMLElement>('.pcard') ?? pane.querySelector<HTMLElement>('.wt-tab.on > [role="tab"]'));
+      if (!to) return void (tries && setTimeout(() => focusTab(id, tries - 1), 30));
+      // Only once the pane is in: until then the one it replaces still has the keyboard and is not inert.
+      const a = document.activeElement;
+      if (!a || a === document.body || (a.closest(`.wt, [inert], ${MENU}`) && !a.matches('.head-rename'))) to.focus({ preventScroll: true });
+    });
   const applyDrop = (d: PaneDrop, id: string) => {
     setAppView('lanes');
-    setSlots(d.slots);
+    setWork(d.next);
     focusSession(id);
+    focusTab(id);
   };
+  /** The window and its tabs; every session keeps running. */
   const closePane = (id: string) => {
-    const rest = tidySlots(slots.map((x) => (x === id ? null : x)), () => true);
-    setSlots(rest);
-    const ids = slotIds(rest);
-    if (id === L.focused && ids.length) focusSession(ids[Math.min(panes.indexOf(id), ids.length - 1)]);
+    const q = find(wins, id);
+    if (q < 0) return;
+    const rest = closeWindow(wins, q);
+    const ids = visible(rest);
+    setWork(rest);
+    if (!ids.length) return;
+    const on = wins.stacks[q].includes(L.focused) ? ids[Math.min(panes.indexOf(id), ids.length - 1)] : L.focused;
+    focusSession(on);
+    focusTab(on);
   };
-  /** The next session to bring on screen: one that needs you, else one working, else the next in the rail. */
-  const nextToShow = (on: string[]) => {
-    const off = displayOrder.filter((l) => !on.includes(l.id));
-    return off.find(needsYou) ?? off.find((l) => l.status === 'working') ?? off[0];
+  /** A tab out of its window; the session keeps running. The only tab of the only window stays. */
+  const closeTab = (id: string) => {
+    const q = find(wins, id);
+    if (q < 0 || (panes.length === 1 && wins.stacks[q].length === 1)) return;
+    if (wins.stacks[q].length === 1) return closePane(id);
+    const rest = close(wins, id);
+    const on = id === L.focused ? rest.slots[q]! : L.focused;
+    setWork(rest);
+    if (id === L.focused) focusSession(on);
+    focusTab(on);
   };
-  /** The pane header's split button: alone, split (as Ctrl+\); split, add a session in an empty quadrant,
-   *  preferring one this pane spans, until the grid is full. */
+  /** Sessions in no window, the one to bring on screen first. */
+  const spares = () => {
+    const off = displayOrder.filter((l) => find(wins, l.id) < 0);
+    const rank = (l: LaneSummary) => (needsYou(l) ? 0 : l.status === 'working' ? 1 : 2);
+    return off.sort((a, b) => rank(a) - rank(b)).map((l) => l.id);
+  };
+  /** The header's split button. Alone, as Ctrl+\; with every session already in a window, a tab moves out. */
   const growFrom = (from: string) => {
     if (panes.length <= 1) return toggleSplit();
-    const pick = nextToShow(panes);
-    if (!pick) return say('Open another session to add it here');
     const cells = slotCells(slots);
     const empty = [0, 1, 2, 3].filter((q) => !slots[q]);
     const q = empty.find((i) => cells[i] === from) ?? empty[0];
     if (q === undefined) return;
-    setSlots(slots.map((x, i) => (i === q ? pick.id : x)));
-    focusSession(pick.id);
+    const mine = find(wins, from);
+    const behind = (i: number) => wins.stacks[i].filter((x) => x !== slots[i]).at(-1);
+    const id = spares()[0] ?? [mine, 0, 1, 2, 3].map(behind).find(Boolean);
+    if (!id) return say('Open another session to add it here');
+    setWork(add(wins, q, id));
+    focusSession(id);
+    focusTab(id);
   };
   /** Close right away with a 6s undo; only a working session asks first (in the app, not a system box). */
   /** Sessions whose Discard waits for the close itself (a working one still asks "Stop and close?"). */
   const pendingDiscard = useRef(new Set<string>());
   const doClose = useCallback((id: string) => {
     if (pendingDiscard.current.delete(id)) discardAllUnsaved([id]);
-    const { L } = live.current;
+    const { L, wins } = live.current;
     const name = L.lanes.find((l) => l.id === id)?.name ?? 'session';
     // The row goes and focus moves in this frame; main hears the same focus first, so its push agrees.
     if (L.lanes.length > 1) {
       intentAt.current.set(`close:${id}`, Date.now());
       setClosing((c) => (c.includes(id) ? c : [...c, id]));
-      const next = id === L.focused ? focusAfterClose(L, id, NO_IDS) : undefined;
-      if (next) focusSession(next);
+      const next = id === L.focused ? focusAfterClose(wins, L.lanes.map((l) => l.id), id) : undefined;
+      if (next) {
+        focusSession(next);
+        focusTab(next);
+      }
     }
     window.quill.closeLane(id);
     setToast({ text: `Closed ${name}`, at: Date.now(), ms: 6000, undo: () => window.quill.reopenLane() });
@@ -900,39 +879,30 @@ export function App() {
     if (what === 'app') window.quill.closeApp();
     else requestClose(what, true);
   };
-  /** A flagged instruction file: inside the project it opens in the preview beside the chat, anywhere else in its own app. */
-  const openFile = useCallback((laneId: string, file: string) => {
-    const root = (live.current.L.lanes.find((l) => l.id === laneId)?.root ?? '').replace(/[\\/]+$/, '');
-    if (root && norm(file).startsWith(norm(root))) {
-      const rel = file.slice(root.length + 1).replace(/\\/g, '/');
-      setAppView('lanes');
-      focusSession(laneId);
-      window.quill.walkClose(laneId);
-      setViews((v) => ({ ...v, [laneId]: { ...(v[laneId] ?? { tab: 'chat' }), tab: 'chat', file: rel, line: undefined } }));
-    } else window.quill.openTrustFile(laneId, file);
-  }, []);
   const toggleSplit = () => {
     if (panes.length > 1) {
-      lastSplit.current = { slots, focus: L.focused };
-      setSlots([L.focused, null, null, null]);
+      lastSplit.current = { wins, focus: L.focused };
+      setWork(follow(changeLayout(wins, 1, []), L.focused, L.focused));
       return;
     }
-    const keep = (id: string) => L.lanes.some((l) => l.id === id);
-    const { slots: was, focus } = lastSplit.current;
-    let back = tidySlots(was, keep);
-    if (slotIds(back).length > 1) {
-      // The session now in the pane takes the place of the one that had focus when the split folded.
-      if (!back.includes(L.focused)) back = back.map((x) => (x === focus ? L.focused : x));
-      if (!back.includes(L.focused)) back[back.findIndex(Boolean)] = L.focused;
-      setSlots(tidySlots(back, keep));
-      return;
-    }
-    const pick = nextToShow([L.focused]);
-    if (pick) setSlots([L.focused, pick.id, null, null]);
-    else say('Open another session to split the view');
+    const { wins: was, focus } = lastSplit.current;
+    const back = unfold(was, wins, focus) ?? changeLayout(wins, 2, spares());
+    if (visible(back).length < 2) return say('Open another session to split the view');
+    setWork(follow(back, L.focused, focus));
+  };
+
+  /** The sidebar's Layout key. The focused session stays in view. */
+  const setWindows = (n: number) => {
+    setAppView('lanes');
+    if (n === panes.length) return;
+    if (n === 1) return toggleSplit();
+    const next = changeLayout(wins, n, spares());
+    if (visible(next).length < n) say('Open another session to add it here');
+    setWork(follow(next, L.focused, L.focused));
   };
 
   // Screenshots can open a specific screen.
+  const dealt = useRef(false);
   useEffect(() => {
     if (!L.lanes.length) return;
     if (initial === 'blank') {
@@ -942,25 +912,47 @@ export function App() {
     // The start screen in a narrow pane: the blank session left, the focused (or a working) one right; focus stays put.
     if (initial === 'blank-split' && panes.length < 2) {
       const b = L.lanes.find((l) => l.blank);
-      const other = L.lanes.find((l) => l.id === L.focused && !l.blank) ?? displayOrder.find((l) => !l.blank && l.status === 'working');
-      if (b && other) setSlots([b.id, other.id, null, null]);
+      const other = L.lanes.find((l) => l.id === L.focused && !l.blank) ?? L.lanes.find((l) => !l.blank && l.status === 'working');
+      if (b && other) setWork(fromSlots([b.id, other.id]));
     }
     if (initial === 'agent') {
       const withAgent = L.lanes.find((l) => l.agents > 0);
       if (withAgent && withAgent.id !== L.focused && !initialAgentShown) window.quill.focusLane(withAgent.id);
     }
     if ((initial === 'split' || initial === 'stacked') && panes.length < 2) {
-      const other = displayOrder.find((l) => l.id !== L.focused && l.status === 'working');
-      if (other) setSlots(initial === 'split' ? [L.focused, other.id, null, null] : [L.focused, null, other.id, null]);
+      const other = L.lanes.find((l) => l.id !== L.focused && l.status === 'working');
+      if (other) setWork(fromSlots(initial === 'split' ? [L.focused, other.id] : [L.focused, null, other.id]));
     }
     // The 2x2 grid: four sessions, focus on one that is working so a waiting box shows in a pane without the keyboard.
     if (initial === 'grid' && panes.length < 4) {
-      const four = displayOrder.filter((l) => !l.blank).slice(0, 4);
+      const four = L.lanes.filter((l) => !l.blank).slice(0, 4);
       if (four.length === 4) {
-        setSlots(packSlots(four.map((l) => l.id)));
+        setWork(fromSlots(packSlots(four.map((l) => l.id))));
         const calm = four.find((l) => l.status === 'working');
         if (calm && calm.id !== L.focused) window.quill.focusLane(calm.id);
       }
+    }
+    if (initial.startsWith('tabs') && !dealt.current) {
+      dealt.current = true;
+      const ids = L.lanes.filter((l) => !l.blank).map((l) => l.id);
+      const deal = initial.startsWith('tabs-grid') ? [[0, 4, 5], [1, 6], [2], [3, 7]] : [[0, 2, 3], [1, 4]];
+      const stacks = deal.map((at) => at.flatMap((i) => ids[i] ?? []));
+      setWork(settle({ slots: stacks.map((st) => st[0] ?? null), stacks }));
+      if (ids[1]) window.quill.focusLane(ids[1]);
+    }
+    // focus-tl / tr / bl / br: that window of four large. focus-rest: the cards of a stopped, a new and a finished session.
+    const windowsView = WINDOW_VIEWS[initial];
+    if (windowsView && !dealt.current) {
+      const ids = windowsView.names.map((n) => L.lanes.find((l) => l.name.includes(n))?.id ?? null);
+      if (ids.some((id, q) => !id && windowsView.names[q])) return;
+      dealt.current = true;
+      if (initial === 'quiet-marks') drafts.current[ids[3]!] = 'Hold the export change back until the migration note is reviewed';
+      const slots = ids.length === 4 ? ids : packSlots(ids as string[]);
+      const extra = initial.startsWith('focus-') && ids.length === 4 ? L.lanes.filter((l) => !ids.includes(l.id) && !l.blank).slice(0, 3).map((l) => l.id) : [];
+      setWork(settle({ slots, stacks: slots.map((id, q) => (id ? [id, ...(q === 1 ? extra.slice(0, 1) : q === 2 ? extra.slice(1) : [])] : [])) }));
+      if (initial.startsWith('focus-')) setFocusedAt(ids.length);
+      const at = ids[windowsView.on]!;
+      if (at !== L.focused) window.quill.focusLane(at);
     }
   }, [L.lanes.length, L.focused]);
   useEffect(() => {
@@ -1015,8 +1007,8 @@ export function App() {
   const stateFocus = states[L.focused] ? L.focused : wire.L.focused;
   const s = stateOf(stateFocus);
   /** Each session's pane callbacks, created once (they call the latest handlers through paneAct). */
-  const paneAct = useRef({ growFrom: (_id: string) => {}, closePane: (_id: string) => {}, requestClose: (_id: string) => {} });
-  const paneFns = useRef(new Map<string, { split: () => void; close: () => void; exit: () => void; setView: (patch: Partial<LaneView>) => void }>());
+  const paneAct = useRef({ growFrom: (_id: string) => {}, closePane: (_id: string) => {}, requestClose: (_id: string) => {}, focusMode: (_id: string) => {} });
+  const paneFns = useRef(new Map<string, { split: () => void; close: () => void; exit: () => void; focusMode: () => void; setView: (patch: Partial<LaneView>) => void }>());
   const fnsFor = (id: string) => {
     let f = paneFns.current.get(id);
     if (!f) {
@@ -1024,6 +1016,7 @@ export function App() {
         split: () => paneAct.current.growFrom(id),
         close: () => paneAct.current.closePane(id),
         exit: () => paneAct.current.requestClose(id),
+        focusMode: () => paneAct.current.focusMode(id),
         setView: (patch) => setViews((v) => ({ ...v, [id]: { ...(v[id] ?? DEFAULT_VIEW), ...patch } })),
       };
       paneFns.current.set(id, f);
@@ -1033,17 +1026,17 @@ export function App() {
   const onRewind = useCallback((a: RewindAsk & { laneId: string }) => setRewindAsk(a), []);
 
   // One key listener for the app's life; it reads current state through a ref.
-  const live = useRef({ s, L, displayOrder, appView, panes, slots, strip: false, filesOverlay });
-  live.current = { s, L, displayOrder, appView, panes, slots, strip: live.current?.strip ?? false, filesOverlay };
+  const live = useRef({ s, L, displayOrder, appView, panes, slots, wins, views, focusMode, strip: false, filesOverlay, detailsThin, detailsAuto });
+  live.current = { s, L, displayOrder, appView, panes, slots, wins, views, focusMode, strip: live.current?.strip ?? false, filesOverlay, detailsThin, detailsAuto };
   const splitRef = useRef(toggleSplit);
   splitRef.current = toggleSplit;
   const openSettings = useCallback(() => setSettingsOpen('accounts'), []);
   const liveLane = useCallback((sid: string, not: string) => live.current.L.lanes.find((l) => l.sessionId === sid && l.id !== not)?.id, []);
   const laneById = useMemo(() => new Map(L.lanes.map((l) => [l.id, l])), [L.lanes]);
-  /** Each session's project's own Display, for its pane and Details; the rail and the title bar keep the app's. */
+  /** Each session's project's own Display, for its pane and Details; the rail keeps the app's. */
   const displayOf = useMemo(() => {
     const by = new Map(L.userProjects?.map((p) => [p.id, p.display]));
-    return new Map(L.lanes.map((l) => [l.id, l.projectId ? by.get(l.projectId) : undefined]));
+    return new Map(L.lanes.map((l) => [l.id, l.projectId && !FIXED_LOOK ? by.get(l.projectId) : undefined]));
   }, [L.lanes, L.userProjects]);
   const orderIndex = useMemo(() => new Map(displayOrder.map((l, i) => [l.id, i])), [displayOrder]);
   const openOtherRef = useRef(openOther);
@@ -1082,13 +1075,14 @@ export function App() {
   }, []);
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      const { s, L, displayOrder, appView, panes, slots } = live.current;
+      const { s, L, displayOrder, appView, panes, slots, wins, views } = live.current;
       const onLanes = appView === 'lanes';
       if (!s || modalOpen()) return; // dialogs own the keyboard
       const el = ev.target as HTMLElement | null;
       if (ev.defaultPrevented && el?.closest('.ed-host')) return; // the file editor used the key (Ctrl+I, Ctrl+F, Esc...)
-      // The pane you're typing in, not whichever lane happens to be focused in main.
-      const here = el?.closest<HTMLElement>('[data-pane]')?.dataset.pane ?? s.laneId;
+      // The pane you're typing in, not whichever lane is focused in main. One just switched away still has the keyboard for a frame.
+      // Nor a card's header: its session is not the one you are in.
+      const here = el?.closest<HTMLElement>('[data-pane]:not([inert], .carded)')?.dataset.pane ?? L.focused;
       const hereBusy = L.lanes.find((l) => l.id === here);
       const pane = apis.current[here];
       const inField = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -1111,26 +1105,39 @@ export function App() {
       if (ctrl && /^[1-9]$/.test(ev.key)) {
         const l = displayOrder[Number(ev.key) - 1];
         if (l) {
-          focusSession(l.id);
+          focusSession(l.id, true);
           setAppView('lanes');
         }
         ev.preventDefault();
         return;
       }
       if (ctrl && ev.key === 'Tab' && displayOrder.length > 1) {
-        // One ring while Ctrl is held: with the rail sorted by state, looking at a session can move it.
+        // One ring while Ctrl is held: a session that opens or closes meanwhile must not shift the walk.
         tabRing.current ??= displayOrder.map((l) => l.id);
         const ring = tabRing.current.filter((id) => L.lanes.some((l) => l.id === id));
         const i = ring.indexOf(L.focused);
         const n = ring.length;
-        focusSession(ring[(i + (ev.shiftKey ? n - 1 : 1)) % n]);
+        focusSession(ring[(i + (ev.shiftKey ? n - 1 : 1)) % n], true);
         setAppView('lanes');
+        ev.preventDefault();
+        return;
+      }
+      // Ctrl PageUp / PageDown: the tab before / after in this window.
+      if (ctrl && !ev.shiftKey && !ev.defaultPrevented && (ev.key === 'PageUp' || ev.key === 'PageDown') && onLanes) {
+        const tabs = wins.stacks[find(wins, here)] ?? [];
+        if (tabs.length > 1) tabFns.pick(tabs[(tabs.indexOf(here) + (ev.key === 'PageUp' ? tabs.length - 1 : 1)) % tabs.length]);
         ev.preventDefault();
         return;
       }
       if (ctrl && ev.key === '\\') {
         splitRef.current();
         setAppView('lanes');
+        ev.preventDefault();
+        return;
+      }
+      // Ctrl Shift M: this window large, the others as cards; again, back. A terminal sends it as Enter, so the CLI has no key there.
+      if (ctrl && ev.shiftKey && lk === 'm' && !ev.defaultPrevented && onLanes) {
+        paneAct.current.focusMode(L.focused);
         ev.preventDefault();
         return;
       }
@@ -1147,7 +1154,7 @@ export function App() {
         const to = mine
           .map((q) => cells[paneKey < 2 ? (paneKey ? q | 1 : q & 2) : paneKey === 3 ? q | 2 : q & 1])
           .find((x) => x && x !== here);
-        if (to) focusSession(to);
+        if (to) focusSession(to, true);
         if (to || paneKey < 2) ev.preventDefault();
         if (to || paneKey < 2) return;
       }
@@ -1179,7 +1186,7 @@ export function App() {
         const cur = views[here]?.tab ?? 'chat';
         if (ev.shiftKey) {
           setViews((v) => ({ ...v, [here]: { ...(v[here] ?? { tab: 'chat' }), tab: 'terminal' } }));
-          setTimeout(() => window.dispatchEvent(new Event(NEW_TERMINAL_EVENT)), cur === 'terminal' ? 0 : 120);
+          setTimeout(() => window.dispatchEvent(new CustomEvent(NEW_TERMINAL_EVENT, { detail: here })), cur === 'terminal' ? 0 : 120);
         } else setViews((v) => ({ ...v, [here]: { ...(v[here] ?? { tab: 'chat' }), tab: cur === 'terminal' ? 'chat' : 'terminal' } }));
         ev.preventDefault();
         return;
@@ -1213,12 +1220,13 @@ export function App() {
         ev.preventDefault();
         return;
       }
-      // Ctrl T: the task list. Details owns it (2026-11-24), so the key opens the full Details column on it.
+      // Ctrl T: the task list. Details owns it (2026-11-24), so the key opens the full column on the plan's steps.
       if (ctrl && !ev.shiftKey && ev.key.toLowerCase() === 't' && onLanes) {
         store.set(DETAILS_KEY, '1');
         setInspecting(true);
+        if (live.current.detailsThin) holdDetailsFocus();
         toggleDetailsThin(false);
-        showDetailsUnit('tasks');
+        revealPlan(here);
         ev.preventDefault();
         return;
       }
@@ -1253,12 +1261,14 @@ export function App() {
         return;
       }
       if (ctrl && !ev.shiftKey && ev.key.toLowerCase() === 'i') {
+        if (!live.current.detailsAuto) holdDetailsFocus();
         toggleInspector();
         ev.preventDefault();
         return;
       }
-      // Ctrl Shift I: Details as the full column or the thin rail (and shows it if hidden).
+      // Ctrl Shift I: the same as Ctrl I (and shows Details if hidden).
       if (ctrl && ev.shiftKey && ev.key.toLowerCase() === 'i') {
+        if (!live.current.detailsAuto) holdDetailsFocus();
         detailsThinRef.current();
         ev.preventDefault();
         return;
@@ -1331,6 +1341,12 @@ export function App() {
         say(`Interrupted ${hereBusy?.name ?? 'the session'}`);
         return;
       }
+      // Nothing else took this Esc: focus mode ends. Not from a field, bar an empty prompt (Composer's cancel lets it through).
+      if (ev.key === 'Escape' && !ev.defaultPrevented && onLanes && live.current.focusMode && (!inField || el === pane?.input()) && !el?.closest('.pcard, [role="menu"], [role="listbox"]')) {
+        paneAct.current.focusMode(L.focused);
+        ev.preventDefault();
+        return;
+      }
       // Not while a box waits: it replaces the prompt and owns Shift Tab (allow all edits / auto-accept).
       if (onLanes && ev.key === 'Tab' && ev.shiftKey && !ev.ctrlKey && (ev.target === pane?.input() || ev.target === document.body) && !document.querySelector(`[data-pane="${here}"] .pcard`)) {
         ev.preventDefault();
@@ -1355,7 +1371,7 @@ export function App() {
 
   // The rail is a strip below STRIP_BELOW or while two panes share the window (ADR 0020).
   // The narrow views fake the width for screenshots (the snapshot window is 1600 wide).
-  const autoStrip = winWidth < STRIP_BELOW || panes.filter((id) => states[id]).length > 1 || initial.startsWith('narrow');
+  const autoStrip = winWidth < STRIP_BELOW || panes.filter((id) => states[id]).length > 1 || /^(narrow|strip)/.test(initial);
   // A manual expand / collapse wins until the user toggles back or the window state comes round to it.
   // Only a real change counts: not the first render, nor the panes and states filling in at startup
   // (that would wipe the saved choice on every launch).
@@ -1372,6 +1388,13 @@ export function App() {
     }
   }, [autoStrip, wired]);
   const strip = railPick ? railPick === 'strip' : autoStrip;
+  /** Swapped since the window settled: neither form slides in on launch. */
+  const railMoved = useRef(false);
+  const wasStrip = useRef(strip);
+  if (wasStrip.current !== strip) {
+    wasStrip.current = strip;
+    railMoved.current = prevAuto.current !== null;
+  }
   stripRef.current = strip;
   const toggleRail = () => {
     const next = strip ? 'open' : 'strip';
@@ -1402,12 +1425,52 @@ export function App() {
   const others = waiting.filter((l) => !L.visible.includes(l.id) || appView !== 'lanes');
   const working = L.lanes.filter((l) => l.status === 'working').length;
   const finished = L.lanes.filter((l) => l.status === 'done' && l.unread).length; // finished stays the resting state, so count only the unread ones
-  const shownSlots = tidySlots(slots, (id) => !!states[id] || (id === L.focused && laneById.has(id)));
-  const shownPanes = slotIds(shownSlots);
+  const shownPanes = panes;
   const split = shownPanes.length > 1;
-  const cells = slotCells(shownSlots);
+  const cells = slotCells(slots);
   live.current.strip = strip;
-  paneAct.current = { growFrom: (id) => growFrom(id), closePane: (id) => closePane(id), requestClose: (id) => requestClose(id) };
+  /** The windows' shares: your dividers', or focus mode's while it is on. */
+  const share = large ? focusTracks(slots, large) : paneSplit;
+  paneAct.current = { growFrom: (id) => growFrom(id), closePane: (id) => closePane(id), requestClose: (id) => requestClose(id), focusMode: (id) => toggleFocusMode(id) };
+
+  const tabAct = useRef<TabActions>(undefined);
+  tabAct.current = {
+    pick: (id) => {
+      if (id !== L.focused) openLane(id);
+      focusTab(id);
+    },
+    close: closeTab,
+    add: (beside, id) => {
+      const q = find(wins, beside);
+      if (q < 0) return;
+      setWork(settle(add(wins, q, id)));
+      focusSession(id);
+      focusTab(id);
+    },
+    split: (id) => {
+      growFrom(id);
+      if (panes.length <= 1) focusTab(id);
+    },
+    closeWindow: closePane,
+    focus: toggleFocusMode,
+  };
+  const tabFns = useMemo<TabActions>(() => ({ pick: (id) => tabAct.current?.pick(id), close: (id) => tabAct.current?.close(id), add: (b, id) => tabAct.current?.add(b, id), split: (id) => tabAct.current?.split(id), closeWindow: (id) => tabAct.current?.closeWindow(id), focus: (id) => tabAct.current?.focus(id) }), []);
+  // Tabs coming and going, for as long as their motion takes. A closed session is off the list already: its last summary draws it.
+  const winsBefore = useRef(wins);
+  const lanesBefore = useRef(laneById);
+  const moves = useMemo(() => {
+    const { opened, closed } = tabMoves(winsBefore.current, wins);
+    winsBefore.current = wins;
+    return { from: performance.now(), opened, closed: closed.flatMap((c) => { const l = laneById.get(c.id) ?? lanesBefore.current.get(c.id); return l ? [{ ...c, l }] : []; }) };
+  }, [wins]);
+  useEffect(() => void (lanesBefore.current = laneById), [laneById]);
+  const [movedTo, setMovedTo] = useState(wins);
+  useEffect(() => {
+    const t = setTimeout(() => setMovedTo(wins), TAB_MS);
+    return () => clearTimeout(t);
+  }, [wins]);
+  const moving = movedTo !== wins && moves.opened.length + moves.closed.length > 0 ? moves : undefined;
+  const tabsCtx = useMemo(() => ({ wins, lanes: displayOrder, large, moves: moving, act: tabFns }), [wins, displayOrder, large, moving]);
 
   // Panes: the ones on screen, plus the last few shown kept mounted but hidden (display none, inert), so going
   // back to one shows it at once with its transcript, scroll and folds as you left them. Rendered in a stable
@@ -1429,6 +1492,9 @@ export function App() {
   const was = detailsState.current;
   if (stF !== was && (!stF || !was || DETAILS_KEYS.some((k) => stF[k] !== was[k]))) detailsState.current = stF;
   const stD = detailsState.current;
+  useEffect(() => {
+    if (stF) noteTokens(stF);
+  }, [stF]);
   // Details gets the focused session plus the ones it is linked with or watches; the same array while none changed.
   const kinRef = useRef<LanesWire['lanes']>([]);
   const kin = meF ? [meF, ...L.lanes.filter((x) => x.id !== meF.id && (x.orchestratorId === meF.id || x.id === meF.orchestratorId || meF.peers?.some((p) => p.id === x.id) || meF.watching?.some((w) => w.id === x.id)))] : [];
@@ -1470,19 +1536,14 @@ export function App() {
     () => (stF ? <RailFiles laneId={stF.laneId} root={stF.root} touched={stF.touched} busy={!!stF.busy} selected={selectedF} onOpen={openFromOverlay} onMention={mentionFromTree} /> : null),
     [stF?.laneId, stF?.root, stF?.touched, stF?.busy, selectedF],
   );
-  const filesRow = useMemo(
-    () => ({ name: !stF ? '' : noProject(stF.root) ? 'No project' : base(stF.root), changed: editedF.length, edited: editedF, laneId: stF?.laneId ?? '', open: railFiles, toggle: toggleRailFiles }),
-    [stF?.root, stF?.laneId, editedF, railFiles],
-  );
   const toggleRailStable = useCallback(() => railToggleRef.current(), []);
-  const toggleOverlay = useCallback(() => setFilesOverlay((v) => !v), []);
   const collapseDetails = useCallback(() => toggleDetailsThin(true), []);
   const expandDetails = useCallback((section?: string) => {
     if (section) detailsNext.group = section;
     toggleDetailsThin(false);
   }, []);
 
-  // The title bar's menus (MenuBar.tsx): each item calls the function its shortcut runs. Built with useMemo so the
+  // The menus (MenuBar.tsx): each item calls the function its shortcut runs. Built with useMemo so the
   // memoised bar re-renders only when a value it shows changes; its functions call the latest handlers (menuAct).
   const focusedEntries = entries[L.focused];
   const lastAsk = useMemo(() => {
@@ -1493,9 +1554,9 @@ export function App() {
     }
     return undefined;
   }, [focusedEntries]);
-  const menuAct = useRef({ toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, appView, lastAsk });
-  menuAct.current = { toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, appView, lastAsk };
-  const nextStable = useCallback(() => menuAct.current.nextNeedsYou(), []);
+  const menuAct = useRef({ toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, setWindows, appView, lastAsk });
+  menuAct.current = { toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, setWindows, appView, lastAsk };
+  const windowsStable = useCallback((n: number) => menuAct.current.setWindows(n), []);
   const busyF = !!stF?.busy;
   const followingF = !!meF?.following;
   const filesOn = strip ? filesOverlay : railFiles;
@@ -1514,11 +1575,13 @@ export function App() {
       canWorktree,
       split,
       railOpen: !strip,
-      railView: L.railMode ?? 'projects',
       detailsOn: inspecting,
       detailsThin,
       filesOn,
       waiting: displayOrder.filter((l) => blockerOf(l)).length,
+      servers: L.lanes.reduce((n, l) => n + l.ports.length, 0),
+      crashed: L.lanes.reduce((n, l) => n + (l.crashed?.length ?? 0), 0),
+      linked: L.lanes.filter((l) => linkInfo(L.lanes, l.id)).length,
       claudeVersion: stF?.version,
       agents: { claude: L.accounts.length > 0, codex: !!L.codexAccount, antigravity: !!L.agyAccount },
       paneNow: () => apis.current[live.current.L.focused],
@@ -1553,11 +1616,14 @@ export function App() {
       openSession: openLane,
       openSettings: (tab) => setSettingsOpen(tab),
     }),
-    [L.userProjects, displayOrder, L.focused, busyF, followingF, lastAsk, !!meF?.verify, canWorktree, split, appView, strip, L.railMode, inspecting, detailsThin, filesOn, waiting.length, stF?.version, L.accounts.length, !!L.codexAccount, !!L.agyAccount],
+    [L.userProjects, displayOrder, L.focused, busyF, followingF, lastAsk, !!meF?.verify, canWorktree, split, appView, strip, inspecting, detailsThin, filesOn, waiting.length, stF?.version, L.accounts.length, !!L.codexAccount, !!L.agyAccount],
   );
 
   if (!s) return null;
-  const nameOf = (id?: string) => L.lanes.find((l) => l.id === id)?.name ?? 'session';
+  const nameOf = (id?: string) => {
+    const l = id ? laneById.get(id) : undefined;
+    return l ? rowText(l.name, l.swatch) : 'session';
+  };
   /** Where the pointer is over the pane grid: one pane gives here / right / below, more give the quadrant. */
   const dropAt = (e: React.DragEvent<HTMLElement>, id: string) => {
     const el = e.currentTarget;
@@ -1567,9 +1633,10 @@ export function App() {
     const w = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const fx = (e.clientX - left) / Math.max(1, w);
     const fy = (e.clientY - r.top) / Math.max(1, r.height);
-    if (!split) return paneDrop(shownSlots, id, fy > 0.72 ? 'below' : fx > 0.5 ? 'right' : 'here', nameOf);
-    const q = (fy > paneSplit.y ? 2 : 0) + (fx > paneSplit.x ? 1 : 0);
-    return paneDrop(shownSlots, id, q, nameOf);
+    if (!split) return paneDrop(wins, id, fy > 0.72 ? 'below' : fx > 0.5 ? 'right' : 'here', false, nameOf);
+    const q = (fy > share.y ? 2 : 0) + (fx > share.x ? 1 : 0);
+    const to = el.querySelector(`[data-pane="${cells[q]}"]`)?.getBoundingClientRect();
+    return paneDrop(wins, id, q, !!to && (e.clientY - to.top) / to.height > SWAP_FROM, nameOf);
   };
   /** Dragging a divider: the ratio follows the pointer over the grid's content box, snapping at 50/50 and 60/40. */
   const dragDivider = (axis: 'x' | 'y') => (e: React.PointerEvent<HTMLElement>) => {
@@ -1588,12 +1655,14 @@ export function App() {
     const move = (ev: PointerEvent) => {
       const v = axis === 'x' ? (ev.clientX - r.left - pl) / Math.max(1, r.width - pl - pr) : (ev.clientY - r.top) / Math.max(1, r.height - pb);
       last = { ...last, [axis]: snapSplit(v) };
+      stampMove();
       setPaneSplit(last);
     };
     const up = () => {
       bar.removeEventListener('pointermove', move);
       bar.removeEventListener('pointerup', up);
       bar.removeEventListener('pointercancel', up);
+      stampMove();
       store.set(PANE_SPLIT_KEY, JSON.stringify(last));
     };
     bar.addEventListener('pointermove', move);
@@ -1605,52 +1674,32 @@ export function App() {
     setPaneSplit(next);
     store.set(PANE_SPLIT_KEY, JSON.stringify(next));
   };
+  const sidebar: RailProps = { L, open: openLane, beside: openBeside, close: requestClose, say, onToggle: toggleRailStable, onAccounts: openSettings, windows: shownPanes.length, onWindows: windowsStable };
   // Dividers: between the columns over the rows where two panes sit side by side, between the rows over the
-  // columns where two panes are stacked.
-  const colRows = [0, 1].filter((r) => cells[r * 2] && cells[r * 2 + 1] && cells[r * 2] !== cells[r * 2 + 1]);
-  const rowCols = [0, 1].filter((c) => cells[c] && cells[c + 2] && cells[c] !== cells[c + 2]);
+  // columns where two panes are stacked. None in focus mode, which sets the shares itself.
+  const colRows = large ? [] : [0, 1].filter((r) => cells[r * 2] && cells[r * 2 + 1] && cells[r * 2] !== cells[r * 2 + 1]);
+  const rowCols = large ? [] : [0, 1].filter((c) => cells[c] && cells[c + 2] && cells[c] !== cells[c + 2]);
 
   return (
     <div className="shell" data-pending={focusIntent || closing.length ? '' : undefined}>
-      {/* ------------------------------------------------ title bar */}
-      <header className="titlebar">
-        <MenuBar app={menuApp} />
-        {others.length > 0 && (
-          <button className="needs-btn" onClick={() => openOther(others[0].id)} title={`Go to the next session that needs you (Ctrl J)${others.length > 1 ? `: ${others.length} are waiting` : ''}`}>
-            <span className="hf-lamp waiting" />
-            <span className="ellipsis">{others[0].name}</span>
-            <Kbd>Ctrl J</Kbd>
-            {others.length > 1 && <span className="mbar-more">+{others.length - 1}</span>}
-          </button>
-        )}
-        <span className="grow" />
-        <LimitsReadout L={L} onOpen={openSettings} />
-      </header>
+      <TideDefs />
+      <MenuBar app={menuApp} />
 
       <div
-        className={`body${inspecting ? (detailsThin && !detailsAuto ? ' inspecting thin' : ' inspecting') : ''}${strip && !railAuto ? ' strip' : ''}${railAuto ? ' l-auto' : ''}${detailsAuto ? ' r-auto' : ''}`}
+        className={`body${inspecting ? (detailsThin && !detailsAuto ? ' inspecting thin' : ' inspecting') : ''}${detailsMoved.current ? ' dt-moved' : ''}${railMoved.current ? ' sb-moved' : ''}${strip && !railAuto ? ' strip' : ''}${railAuto ? ' l-auto' : ''}${detailsAuto ? ' r-auto' : ''}`}
         ref={bodyRef}
         onMouseOver={autoHover}
         onMouseLeave={leaveBody}
       >
-        {railAuto && <div className="edge-hot l" onMouseEnter={() => peekSide('l', true)} onContextMenu={(e) => (e.preventDefault(), peekSide('l', true))} />}
+        <div className="win-drag" aria-hidden="true"><i /></div>
+        {railAuto && <div className={`edge-hot l${others.length ? ' needs' : ''}`} onMouseEnter={() => peekSide('l', true)} onContextMenu={(e) => (e.preventDefault(), peekSide('l', true))} />}
         {detailsAuto && <div className="edge-hot r" onMouseEnter={() => peekSide('r', true)} onContextMenu={(e) => (e.preventDefault(), peekSide('r', true))} />}
         {!strip && !railAuto && <ColumnGrip side="rail" />}
         {inspecting && !detailsThin && !detailsAuto && <ColumnGrip side="details" />}
         {strip && !railAuto ? (
-          <RailStrip L={L} home={s.home} open={openLane} beside={openBeside} onNext={nextStable} close={requestClose} filesOpen={filesOverlay} onFiles={toggleOverlay} onToggle={toggleRailStable} />
+          <StripPeek strip={<RailStrip {...sidebar} />} rail={<Rail {...sidebar} peeking />} />
         ) : (
-          <Rail
-            L={L}
-            home={s.home}
-            open={openLane}
-            beside={openBeside}
-            close={requestClose}
-            openFile={openFile}
-            files={railFiles ? railFilesNode : undefined}
-            filesRow={filesRow}
-            onToggle={toggleRailStable}
-          />
+          <Rail {...sidebar} files={railFiles ? railFilesNode : undefined} />
         )}
         {strip && filesOverlay && <FilesOverlay onClose={closeFilesOverlay}>{overlayFilesNode}</FilesOverlay>}
 
@@ -1671,13 +1720,15 @@ export function App() {
             <OrchestrationView L={L} open={openLane} beside={openBeside} />
           </main>
         ) : (
-          <main
+          <PaneGrid
+            wins={wins}
+            large={large}
             className={`center panes pnx-grid n${shownPanes.length}`}
-            style={{ gridTemplateColumns: `minmax(0, ${paneSplit.x}fr) 10px minmax(0, ${1 - paneSplit.x}fr)`, gridTemplateRows: `minmax(0, ${paneSplit.y}fr) 2px minmax(0, ${1 - paneSplit.y}fr)${raceF ? ' auto' : ''}` }}
+            style={{ gridTemplateColumns: `minmax(0, ${share.x}fr) 8px minmax(0, ${1 - share.x}fr)`, gridTemplateRows: `minmax(0, ${share.y}fr) 2px minmax(0, ${1 - share.y}fr)${raceF ? ' auto' : ''}` }}
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes('text/x-quill-session')) return;
-              // A session on screen over its own pane, or the only pane: no zone.
-              const d = dropAt(e, draggedId);
+              // No zone over the window it is already in.
+              const d = canDrop(known, draggedId) ? dropAt(e, draggedId) : undefined;
               if (!d) {
                 setDrop(undefined);
                 return;
@@ -1690,18 +1741,23 @@ export function App() {
             }}
             onDrop={(e) => {
               const id = e.dataTransfer.getData('text/x-quill-session');
+              const d = canDrop(known, draggedId, id) ? dropAt(e, id) : undefined;
               setDrop(undefined);
-              document.body.classList.remove('dragging-session');
-              const d = id ? dropAt(e, id) : undefined;
-              if (!id || !d) return;
+              endSessionDrag();
+              if (!d) return;
               e.preventDefault();
               applyDrop(d, id);
             }}
           >
             {raceF && <RaceBar race={raceF} waiting={raceF.sides.map((x) => x.laneId).filter((id) => laneById.get(id)?.status === 'waiting').join(' ')} say={say} />}
-            {drop && (
-              <div className="drop-zone pnx-drop" style={areaStyle(drop.area)} aria-hidden="true">
-                <span>{drop.label}</span>
+            {drop && canDrop(known, draggedId) && (
+              <div className={`drop-zone pnx-drop${drop.swap?.on ? ' off' : ''}`} style={areaStyle(drop.area)} aria-hidden="true">
+                <span>{drop.swap?.on ? 'Move here as a tab' : drop.label}</span>
+              </div>
+            )}
+            {drop?.swap && canDrop(known, draggedId) && (
+              <div className={`drop-zone pnx-swap${drop.swap.on ? '' : ' off'}`} style={areaStyle(drop.swap.area)} aria-hidden="true">
+                <span>{drop.swap.on ? drop.label : 'Swap places'}</span>
               </div>
             )}
             {colRows.length > 0 && (
@@ -1726,12 +1782,13 @@ export function App() {
                 onDoubleClick={() => resetDivider('y')}
               />
             )}
+            <WindowTabsCtx.Provider value={tabsCtx}>
             {mountOrder.current.map((id) => {
               const st = stateOf(id);
               const shown = shownSet.has(id);
               if (!st) {
                 const me = laneById.get(id);
-                return shown && me ? <PaneShell key={`shell:${id}`} me={me} display={displayOf.get(id)} split={split} area={areaFor(quadArea(cellsOf(cells, id)))} /> : null;
+                return shown && me ? <PaneShell key={`shell:${id}`} me={me} active={id === L.focused} display={displayOf.get(id)} split={split} area={areaFor(quadArea(cellsOf(cells, id)))} /> : null;
               }
               const f = fnsFor(id);
               const at = orderIndex.get(id) ?? -1;
@@ -1754,6 +1811,9 @@ export function App() {
                   area={shown ? areaFor(quadArea(cellsOf(cells, id))) : undefined}
                   ctrlN={shown && at >= 0 && at < 9 ? at + 1 : undefined}
                   onSplit={shown && (!split || shownPanes.length < MAX_PANES) ? f.split : undefined}
+                  card={shown && !!large && id !== large}
+                  large={shown && id === large}
+                  onFocusMode={shown && split ? f.focusMode : undefined}
                   view={viewOf(id)}
                   setView={f.setView}
                   drafts={drafts}
@@ -1768,20 +1828,21 @@ export function App() {
                 />
               );
             })}
-          </main>
+            </WindowTabsCtx.Provider>
+          </PaneGrid>
         )}
 
         {/* display: contents: the Details column stays a grid child; it carries the tab colour (--tab), unused by Details now, and the session's project's Display. */}
         <div className={`df-tab${meF?.color ? ' tabbed' : ''}`} data-palette={detailsDisplay} style={detailsTab}>
           <PaneDisplay.Provider value={detailsDisplay}>
           {inspecting && detailsThin && !detailsAuto && (
-            <DetailsThin s={stD ?? s} L={detailsL} onExpand={expandDetails} />
+            appView === 'council' ? <CouncilRail onExpand={expandDetails} /> : <DetailsRail s={stD ?? s} L={detailsL} onExpand={expandDetails} />
           )}
           {inspecting && (!detailsThin || detailsAuto) && appView === 'council' ? (
-            <CouncilDetails accounts={limitAccounts(L)} onLeave={() => setAppView('lanes')} />
+            <CouncilDetails accounts={limitAccounts(L)} onCollapse={detailsAuto ? undefined : collapseDetails} onLeave={() => setAppView('lanes')} />
           ) : (
             inspecting &&
-            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
+            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={detailsAuto ? undefined : collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
           )}
           </PaneDisplay.Provider>
         </div>

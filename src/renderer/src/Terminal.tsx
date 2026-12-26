@@ -13,7 +13,7 @@ import '@xterm/xterm/css/xterm.css';
 import { MenuItem, RackMenu } from './RackMenu';
 import { termTheme, useLookKey } from './Themes';
 
-/** Ctrl+Shift+` (anywhere in the app): a new terminal in the focused session's Terminal tab. */
+/** Ctrl+Shift+` (anywhere in the app): a new terminal in the session named by `detail`. Kept panes hear it too. */
 export const NEW_TERMINAL_EVENT = 'quill:new-terminal';
 
 type TermInfo = { key: string; n: number; shell?: string; name: string; ended?: boolean; /** Its shell is up. */ started?: boolean; /** Typed once it is. */ run?: string };
@@ -57,6 +57,10 @@ function useLaneTerms(laneId: string): LaneTerms {
   );
 }
 
+/** The keys the app keeps while a terminal has focus: the views (Alt 1-3, Ctrl+`), the window's tabs (Ctrl+PageUp / PageDown) and focus mode (Ctrl+Shift+M, else it types an Enter). */
+const appKey = (e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'shiftKey'>) =>
+  (e.altKey && /^[1-3]$/.test(e.key)) || (e.ctrlKey && (e.key === '`' || (e.shiftKey && !e.altKey && e.key.toLowerCase() === 'm') || (!e.shiftKey && !e.altKey && /^Page(Up|Down)$/.test(e.key))));
+
 /** One terminal: its xterm, made once and kept while the tab shows; hidden ones keep their state. */
 function TermPane({ info, laneId, shown }: { info: TermInfo; laneId: string; shown: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -92,7 +96,7 @@ function TermPane({ info, laneId, shown }: { info: TermInfo; laneId: string; sho
       if (e.ctrlKey && !e.altKey && k === 'c' && (e.shiftKey || term.hasSelection())) return copy(), false;
       if (e.ctrlKey && !e.altKey && k === 'v') return false; // the browser's paste event pastes
       if (e.ctrlKey && !e.shiftKey && k === 'f') return setFinding(true), false;
-      if ((e.ctrlKey && e.key === '`') || (e.altKey && /^[1-3]$/.test(e.key))) return false; // the app's
+      if (appKey(e)) return false;
       return true;
     });
     el.addEventListener('contextmenu', (e) => {
@@ -205,7 +209,7 @@ export function TerminalView({ laneId }: { laneId: string }) {
     if (!lane(laneId).list.length) addTerm(laneId);
   }, [laneId]);
   useEffect(() => {
-    const on = () => addTerm(laneId);
+    const on = (e: Event) => (e as CustomEvent<string>).detail === laneId && addTerm(laneId);
     window.addEventListener(NEW_TERMINAL_EVENT, on);
     return () => window.removeEventListener(NEW_TERMINAL_EVENT, on);
   }, [laneId]);
@@ -214,9 +218,7 @@ export function TerminalView({ laneId }: { laneId: string }) {
     <div
       className="term-view"
       onKeyDown={(e) => {
-        // Keep the app's keys out while a terminal has focus, except Alt 1-3 and Ctrl+` (back to the app).
-        if ((e.altKey && /^[1-3]$/.test(e.key)) || (e.ctrlKey && e.key === '`')) return;
-        e.stopPropagation();
+        if (!appKey(e)) e.stopPropagation();
       }}
     >
       <div className="term-bar">

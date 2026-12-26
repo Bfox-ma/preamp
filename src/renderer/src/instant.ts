@@ -1,14 +1,22 @@
 // What a click asked for, shown before main's push agrees: focus, opening a saved conversation, and the
 // last answer of slow reads (shown at once, refreshed behind). docs/architecture.md, The renderer side of the wire.
-import { useContext, useEffect, useState, useSyncExternalStore, createContext } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, createContext } from 'react';
 
 // ---- focus: App registers its optimistic setter; every "show this session" goes through focusSession().
 let focusHook: ((id: string) => void) | undefined;
 export function setFocusHook(fn: ((id: string) => void) | undefined) {
   focusHook = fn;
 }
-/** Focus a session: the window shows it now (App's focus intent), main hears it on the same tick. */
-export function focusSession(id: string) {
+/** Whose pane may take the keyboard from a list or a button outside the panes, once. */
+let keysTo: string | undefined;
+export const takesKeys = (id: string) => keysTo === id && ((keysTo = undefined), true);
+/**
+ * Focus a session: the window shows it now (App's focus intent), main hears it on the same tick. keys: a key or a pick
+ * that means "go there", so the caret goes too, wherever it was but in a field.
+ */
+export function focusSession(id: string, keys = false) {
+  if (keys) keysTo = id;
   focusHook?.(id);
   window.quill.focusLane(id);
 }
@@ -68,7 +76,7 @@ export function useCached<T>(key: string, read: () => Promise<T>, fallback: T, d
 }
 
 // ---- one clock per interval for every ticking label ('2m 14s', '4m ago', spinners).
-/** True inside a hidden (kept) pane: its clocks stop until it is shown again. */
+/** True inside a hidden (kept) pane: its clocks, window-level keys and portal menus stop until it is shown again. */
 export const TickPause = createContext(false);
 const clocks = new Map<number, { subs: Set<() => void>; timer: ReturnType<typeof setInterval> }>();
 function joinClock(ms: number, fn: () => void) {
@@ -96,4 +104,89 @@ export function useTick(on: boolean, ms = 1000) {
     if (!on || paused) return;
     return joinClock(ms, () => tick((x) => x + 1));
   }, [on, paused, ms]);
+}
+/** A value that changes at most once a second, so a quick run of tool calls does not flicker. */
+export function useSteady<T>(v: T, ms = 1000): T {
+  const [shown, setShown] = useState(v);
+  const at = useRef(0);
+  useEffect(() => {
+    if (v === shown) return;
+    const show = () => {
+      at.current = Date.now();
+      setShown(v);
+    };
+    const wait = at.current + ms - Date.now();
+    if (wait <= 0) return void show();
+    const t = setTimeout(show, wait);
+    return () => clearTimeout(t);
+  }, [v, shown]);
+  return shown;
+}
+
+// ---- answers: a permission box and a summary card say yes only to a press that was made on what it answers.
+/** An ask is answerable once it, and the windows, have stood still for this long. */
+const ANSWER_MS = 450;
+let moves = 0;
+const moveSubs = new Set<() => void>();
+/** The windows start to move (PaneGrid): what stands under the pointer is about to be something else. */
+export const stampMove = () => (moves++, moveSubs.forEach((f) => f()));
+const subscribeMoves = (fn: () => void) => (moveSubs.add(fn), () => void moveSubs.delete(fn));
+export type AnswerGuard = { armed: boolean; ready: () => boolean; may: (e: React.MouseEvent) => boolean };
+/**
+ * what: names everything the answer would cover (request id, every id of a batch and the ticked ones, the page of a
+ * question); a change arms it anew, one back to what was armed before too. may(): the press began while armed for this very `what`, and is no second click of a double-click: a
+ * press held from before, or let go on another request, answers nothing.
+ */
+export function useAnswerGuard(what: string, on = true): AnswerGuard {
+  const now = `${on}#${what}#${useSyncExternalStore(subscribeMoves, () => moves)}`;
+  const gen = useRef({ now, n: 0 });
+  if (gen.current.now !== now) gen.current = { now, n: gen.current.n + 1 };
+  const key = gen.current.n + 1;
+  const [armedFor, setArmedFor] = useState<number>();
+  useEffect(() => {
+    if (!on) return setArmedFor(undefined);
+    const t = setTimeout(() => setArmedFor(key), ANSWER_MS);
+    return () => clearTimeout(t);
+  }, [key, on]);
+  const armed = on && armedFor === key;
+  /** What an answer is good for now; 0 while it is good for nothing. */
+  const live = useRef(0);
+  live.current = armed ? key : 0;
+  const pressed = useRef(0);
+  /** Enter and Space while down, by key. None at a click: it came from no key (a screen reader's). */
+  const held = useRef(new Map<string, { at: number }>());
+  useEffect(() => {
+    const press = () => void (pressed.current = live.current);
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (!e.repeat) held.current.set(e.code, { at: live.current });
+      else if (!held.current.has(e.code)) held.current.set(e.code, { at: 0 }); // down since before this was here
+    };
+    // Its own keyup alone, and after the click that a Space makes on it.
+    const up = (e: KeyboardEvent) => {
+      const h = held.current.get(e.code);
+      if (h) setTimeout(() => held.current.get(e.code) === h && held.current.delete(e.code));
+    };
+    const blur = () => held.current.clear(); // the keyup goes to another window
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('keydown', down, true);
+    window.addEventListener('keyup', up, true);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keyup', up, true);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+  const [fns] = useState(() => ({
+    ready: () => !!live.current,
+    may: (e: React.MouseEvent) => {
+      const from = pressed.current;
+      pressed.current = 0;
+      if (!live.current || e.detail > 1) return false;
+      return e.detail ? from === live.current : [...held.current.values()].every((h) => h.at === live.current);
+    },
+  }));
+  return { armed, ...fns };
 }

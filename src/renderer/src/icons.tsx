@@ -26,6 +26,10 @@ const P: Record<string, React.ReactNode> = {
   'plug': <><path d="M5.538 1.231V4.923M10.462 1.231V4.923M8 12.308V16" /><path d="M3.077 5.538H12.923V8.615L10.462 11.692H5.538L3.077 8.615Z" /></>,
   'memory': <><path d="M4.308 1.846H11.692V14.154L8 10.462L4.308 14.154Z" /></>,
   'chat': <><path d="M1.846 3.077H14.154V10.462H8L4.308 14.154V10.462H1.846Z" /></>,
+  'ask': <><path d="M1.846 3.077H14.154V10.462H8L4.308 14.154V10.462H1.846Z" /><path d="M8 4.308V6.769" /><rect x="7.385" y="7.692" width="1.231" height="1.231" fill="currentColor" stroke="none" /></>,
+  'command': <><path d="M5.538 5.538H10.462V10.462H5.538ZM5.538 5.538H3.692A1.846 1.846 0 1 1 5.538 3.692ZM10.462 5.538V3.692A1.846 1.846 0 1 1 12.308 5.538ZM10.462 10.462H12.308A1.846 1.846 0 1 1 10.462 12.308ZM5.538 10.462V12.308A1.846 1.846 0 1 1 3.692 10.462Z" /></>,
+  'server': <><rect x="1.846" y="2.462" width="12.308" height="4.923" /><rect x="1.846" y="8.615" width="12.308" height="4.923" /><path d="M4.308 4.923H5.538M4.308 11.077H5.538" /></>,
+  'menu': <><path d="M2.462 4.308H13.538M2.462 8H13.538M2.462 11.692H13.538" /></>,
   'clock': <><circle cx="8" cy="8" r="6.154" /><path d="M8 3.692V8H11.077" /></>,
   'usage': <><path d="M1.846 11.692A6.154 6.154 0 0 1 14.154 11.692" /><path d="M8 11.692L11.692 6.769" /></>,
   'stash': <><rect x="1.846" y="5.538" width="12.308" height="8.615" /><path d="M3.692 3.077H12.308M6.154 9.231H9.846" /></>,
@@ -45,6 +49,8 @@ const P: Record<string, React.ReactNode> = {
   'panel-left-expand': <><rect x="1.846" y="3.077" width="12.308" height="9.846" /><path d="M5.538 3.692V12.308M9.231 5.538L11.692 8L9.231 10.462" /></>,
   'split': <><rect x="1.846" y="3.077" width="12.308" height="9.846" /><path d="M8 3.692V12.308" /></>,
   'grid': <><rect x="1.846" y="3.077" width="12.308" height="9.846" /><path d="M8 3.692V12.308M2.462 8H13.538" /></>,
+  'grow': <><path d="M9.231 2.462H13.538V6.769M13.538 2.462L9.231 6.769M6.769 13.538H2.462V9.231M2.462 13.538L6.769 9.231" /></>,
+  'shrink': <><path d="M13.538 6.769H9.231V2.462M9.231 6.769L13.538 2.462M2.462 9.231H6.769V13.538M6.769 9.231L2.462 13.538" /></>,
   'chevron-left': <><path d="M9.231 4.308L5.538 8L9.231 11.692" /></>,
   'chevron-right': <><path d="M6.769 4.308L10.462 8L6.769 11.692" /></>,
   'chevron-down': <><path d="M4.308 6.769L8 10.462L11.692 6.769" /></>,
@@ -81,6 +87,10 @@ export type IconName =
   | 'plug'
   | 'memory'
   | 'chat'
+  | 'ask'
+  | 'command'
+  | 'menu'
+  | 'server'
   | 'clock'
   | 'usage'
   | 'stash'
@@ -100,6 +110,8 @@ export type IconName =
   | 'panel-left-expand'
   | 'split'
   | 'grid'
+  | 'grow'
+  | 'shrink'
   | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'

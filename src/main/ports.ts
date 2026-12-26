@@ -1,11 +1,10 @@
-/** Dev servers per session: lane-pids.json for ports.ps1, laterWriter (debounced atomic state files), the dev port scan. */
+/** Dev servers per session: lane-pids.json for ports.ps1, the dev port scan. */
 import { byId, DEMO, laneName, lanes, push, SNAPSHOT } from './index';
 import { app } from 'electron';
 import { execOff } from './exec';
 import { join } from 'node:path';
-import { renameSync, writeFileSync } from 'node:fs';
 import { serverPids } from './devservers';
-import { writeFile } from 'node:fs/promises';
+import { laterWriter } from './laterwriter';
 
 // ---------------------------------------------------------------- dev servers per lane
 
@@ -34,56 +33,6 @@ export const pidsWriter = laterWriter(
 export function writePids() {
   if (SNAPSHOT || DEMO) return;
   pidsWriter.schedule();
-}
-
-/**
- * A small state file written off the main thread: debounced (delay ms after the last change), atomically
- * (temp file, then rename; a plain write when the rename is refused, e.g. a reader has it open), one write at
- * a time. flush() writes a pending change synchronously (on quit).
- */
-export function laterWriter(file: () => string, body: () => string, delay: number) {
-  let timer: NodeJS.Timeout | undefined;
-  let chain = Promise.resolve();
-  /** Bumped by every write, so an older write that finishes late never replaces a newer one. */
-  let gen = 0;
-  const write = async (text: string, mine: number) => {
-    const f = file();
-    const tmp = `${f}.${process.pid}.tmp`;
-    try {
-      await writeFile(tmp, text);
-      if (mine !== gen) return;
-      // Sync, so nothing can run between the generation check and the swap.
-      try {
-        renameSync(tmp, f);
-      } catch {
-        writeFileSync(f, text);
-      }
-    } catch {
-      /* best effort */
-    }
-  };
-  return {
-    schedule() {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
-        const text = body();
-        const mine = ++gen;
-        chain = chain.then(() => write(text, mine));
-      }, delay);
-    },
-    flush() {
-      if (!timer) return;
-      clearTimeout(timer);
-      timer = undefined;
-      gen++;
-      try {
-        writeFileSync(file(), body());
-      } catch {
-        /* best effort */
-      }
-    },
-  };
 }
 
 // Listening dev ports via netstat (well under a second; Get-NetTCPConnection takes ~35 s here).

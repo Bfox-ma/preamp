@@ -84,6 +84,8 @@ export async function transcriptExtras(f: string | undefined): Promise<{
   title?: string;
   /** queue-operation lines with the byte offset ending each (a followed load replays those before where tailing starts). */
   queueOps: { line: string; end: number }[];
+  /** Just past the last whole line read. */
+  readTo: number;
 }> {
   const out = new Map<string, number>();
   const skip = new Set<string>();
@@ -94,12 +96,16 @@ export async function transcriptExtras(f: string | undefined): Promise<{
   const apiErrors = new Map<string, string>();
   const queueOps: { line: string; end: number }[] = [];
   let title: string | undefined;
+  let readTo = 0;
+  let lineEnd = -1;
   const results = new Map<string, unknown>();
   const verdicts = new Map<string, Verdict>();
   let mode: string | undefined;
   try {
     if (f)
       await eachLine(f, (line, end) => {
+        readTo = lineEnd + 1; // the last call is the unfinished line (or ''): not counted
+        lineEnd = end;
         if (line.includes('"queue-operation"')) queueOps.push({ line, end });
         if (!line.includes('"timestamp"') && !line.includes('"toolUseResult"') && !line.includes('"customTitle"')) return;
         try {
@@ -162,7 +168,7 @@ export async function transcriptExtras(f: string | undefined): Promise<{
   notices.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
   steers.sort((a, b) => a.at - b.at);
   sys.sort((a, b) => a.at - b.at);
-  return { times: out, results, verdicts, mode, skip, compact, notices, steers, sys, apiErrors, title, queueOps };
+  return { times: out, results, verdicts, mode, skip, compact, notices, steers, sys, apiErrors, title, queueOps, readTo };
 }
 
 /**
@@ -454,6 +460,17 @@ export const LIVE_TAIL_IDLE_MS = 10_000;
 export type TailLine = { kind: 'user' | 'assistant' | 'other'; parent?: string; tools?: string[] };
 /** Where an attachment row goes: under the prompt it hangs off (its uuid), under the tool row of a call, else at the end. */
 export type AttachAnchor = { prompt?: string; tools?: string[] };
+
+/** The title in a custom-title line (/rename, or a hook's sessionTitle). ai-title lines are Claude Code's own guess: not read. */
+export function customTitleOf(raw: string): string | undefined {
+  if (!raw.includes('"custom-title"')) return undefined;
+  try {
+    const j = JSON.parse(raw) as { type?: string; customTitle?: unknown } | null;
+    return j?.type === 'custom-title' && typeof j.customTitle === 'string' ? j.customTitle : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * One line of a live session's own transcript (Claude Code writes the same .jsonl for SDK sessions): remembers

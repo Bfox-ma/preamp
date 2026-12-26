@@ -4,7 +4,7 @@
 // Council, your skills: they go in the prompt), and Resume (the last few conversations, or all of them searched).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LaneCheck, LaneStatus, LaneSummary, LanesWire, SessionSummary, UserProject, WireState } from '../../main/index';
-import { ago, elapsed, modelLabel, noProject, resetsPhrase } from './common';
+import { ago, elapsed, meterTone, modelLabel, noProject, resetsPhrase } from './common';
 import { effectiveEffort, pinnedCommands, type Cmd } from './Commands';
 import { modeWord } from './Composer';
 import { OPEN_COUNCIL } from './Council';
@@ -18,7 +18,7 @@ const keyOf = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCa
 const under = (p: string | undefined, dir: string) => !!p && (keyOf(p) === keyOf(dir) || keyOf(p).startsWith(`${keyOf(dir)}/`));
 const leafOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const generic = (t: string) => /^(dev|claude|untitled|new lane|new session)$/i.test(t.trim());
-const titleOf = (t: string) => (generic(t) ? 'Untitled conversation' : t.replace(/^(dev|quill|poc): /i, ''));
+export const titleOf = (t: string) => (generic(t) ? 'Untitled conversation' : t.replace(/^(dev|quill|poc): /i, ''));
 const short = (ms: number) => ago(ms).replace(' ago', '').replace('just now', 'now');
 const lampOf = (st?: LaneStatus) => (st === 'waiting' ? 'need' : st === 'error' ? 'err' : st === 'working' ? 'on' : st === 'done' ? 'done' : '');
 const DAY = 86_400_000;
@@ -30,7 +30,7 @@ const AGENT = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' } a
 type Acct = LanesWire['accounts'][number];
 type Filter = { k: 'all' } | { k: 'open' } | { k: 'proj'; id: string } | { k: 'none' };
 
-const toneOf = (pct?: number) => ((pct ?? 0) >= 90 ? 'c' : (pct ?? 0) >= 75 ? 'w' : '');
+const toneOf = (pct?: number) => ({ '': '', ' warm': 'w', ' hot': 'c' })[meterTone(pct)];
 /** A meter's LED segments, lit up to `pct`. */
 const Segs = ({ of, pct = 0 }: { of: number; pct?: number }) => (
   <span className="hm-seg" aria-hidden="true">
@@ -478,7 +478,7 @@ export function Home(p: {
                         </button>
                       )}
                     </span>
-                    <span className={`hm-go${live ? ' o' : ''}`}>{live ? 'OPEN ›' : 'RESUME ›'}</span>
+                    <span className={`hm-go${live ? ' o' : ''}`}>{live ? 'Open ›' : 'Resume ›'}</span>
                   </div>
                 </div>
               );

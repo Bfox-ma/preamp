@@ -5,17 +5,64 @@ import { AGY_ID } from './agyAccount';
 import { type AgentItem, type Pending, Session, type SubAgent, type WorkflowRun } from '../core/session';
 import { CODEX_ID } from './codexAccount';
 import { addLane, base, DEMO_PROFILE, DEV, focusLane, GIT_ENV, isDir, lanes, push } from './index';
+import type { SessionSummary } from './conversations';
 import { recordTeamEvent } from './team';
 import { cliTool, COUNCIL_TOOL, DRAFT_TOOL, foldOf, gitOps, pendingEditHunks, SHOW_CODE_TOOL, toolResult } from '../core/tools';
 import type { Engine } from '../core/engine';
 import { AGENT_NAME, pointsOf, type Agent, type CouncilTurn, type Reaction, type CouncilWire, type Seat, type SeatWire, type Verdict } from '../core/council';
 import { dirname, join } from 'node:path';
 import { editHunkCache } from './conflicts';
+import { seedServer } from './devservers';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 /** The wire push, for seedDemo (whose own push adds demo entries). */
 const pushWire = () => push();
+/** What the Atlas demo session changed, against its last commit: [path, lines added, lines removed]. */
+const ATLAS_DIFF: [string, number, number][] = [
+  ['src/checkout/CartSummary.tsx', 48, 12],
+  ['src/checkout/useCart.ts', 31, 9],
+  ['src/checkout/ShippingForm.tsx', 22, 8],
+  ['src/api/orders.ts', 15, 5],
+  ['tests/checkout.test.ts', 8, 0],
+  ['src/styles/checkout.css', 4, 0],
+];
+/** Closed conversations: [minutes since the last turn, folder or '' for none, title, code point of the emoji it opens with]. */
+const PAST: [number, string, string, number?][] = [
+  [130, 'acme-reach', 'Launch email wording', 0x1f4dd],
+  [310, 'acme-harbor', 'Story card spacing'],
+  [1_900, 'acme-qsr', 'Price tier mapping'],
+  [2_900, 'acme-lp', 'Void rules by register', 0x1f50d],
+  [5_800, 'acme-reach', 'Campaign calendar view'],
+  [7_300, 'acme-lp', 'Loss report export'],
+  [8_700, 'acme-qsr', 'Kitchen timer drift', 0x23f1],
+  [8_900, 'acme-lp', 'End of day event feed'],
+  [11_600, '', 'Which charting library'],
+  [13_100, 'acme-reach', 'Opt-out copy review'],
+  [17_400, 'acme-lp', 'Seed the demo store'],
+  [18_900, 'acme-harbor', 'Tide table import', 0x1f30a],
+  [20_200, 'acme-reach', 'Inbox grouping by store'],
+  [21_800, 'acme-qsr', 'Combo pricing rounding'],
+  [24_500, 'acme-lp', 'Register filter bug'],
+  [27_000, '', 'Rename photos by date'],
+];
+let demoPast: SessionSummary[] = [];
+/** What listSessions and pastConversations answer in a demo run, which never reads this PC's conversations. */
+export const demoConversations = (cwd?: string) => demoPast.filter((x) => cwd === undefined || x.cwd === cwd);
+/** Reopening one of them: a short transcript, as there is no file behind it. */
+export function reopenDemo(x: SessionSummary, agent: { engine?: 'codex' | 'antigravity'; accountId?: string }): string {
+  const l = addLane(x.cwd ?? DEV, { name: x.title, ...agent });
+  const { id } = x;
+  const s = l.session.state;
+  s.entries.push(
+    { kind: 'user', id: 1, at: new Date(x.modified - 60_000), text: 'Where did we leave this?', uuid: `${id}-u` },
+    { kind: 'assistant', id: 2, at: new Date(x.modified), text: 'The change is in and the check passes. What is left is a second look at the wording.' },
+  );
+  l.session.state = { ...s, sessionId: id, model: 'claude-opus-5-5' };
+  l.finishedAt = x.modified;
+  return l.id;
+}
+
 export function seedDemo() {
   const at = (minAgo: number) => new Date(Date.now() - minAgo * 60_000);
   /** A demo project that isn't on this machine gets a small stand-in folder in the throwaway profile, so the rail's file tree has something to show. */
@@ -39,6 +86,12 @@ export function seedDemo() {
         .replace("  title: 'Every customer, one dashboard',\n  body: 'Plan, send and measure every campaign in one place.',\n", "  title: 'Reach every customer, every campaign, from one simple dashboard',\n")
         .replace("  title: 'Your first text is one tap away.',\n  action: 'Send first text',\n", "  title: 'Launch your first campaign blast',\n  action: 'Start sending',\n"),
     };
+    if (base(cwd) === 'acme-atlas')
+      for (const [path, add, del] of ATLAS_DIFF) {
+        const text = (what: string, n: number) => Array.from({ length: n }, (_, i) => `// ${what} ${i + 1}\n`).join('');
+        head[path] = text('kept', 20) + text('before', del);
+        files[path] = text('kept', 20) + text('after', add);
+      }
     const write = (set: Record<string, string>) => {
       for (const [rel, text] of Object.entries(set)) {
         mkdirSync(dirname(join(dir, rel)), { recursive: true });
@@ -46,7 +99,7 @@ export function seedDemo() {
       }
     };
     write(head);
-    if (base(cwd) === 'acme-reach')
+    if (['acme-reach', 'acme-atlas'].includes(base(cwd)))
       try {
         const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=demo', '-c', 'user.email=demo@example.invalid', ...args], { cwd: dir, env: GIT_ENV, windowsHide: true, stdio: 'ignore' });
         git('init', '-q');
@@ -58,6 +111,13 @@ export function seedDemo() {
     write(files);
     return dir;
   };
+  demoPast = PAST.map(([mins, folder, title, emoji], i) => ({
+    id: `demo-past-${i}`,
+    title: emoji ? `${String.fromCodePoint(emoji)} ${title}` : title,
+    modified: Date.now() - mins * 60_000,
+    cwd: folder ? standIn(`C:\\Dev\\${folder}`) : DEV,
+    ...(emoji ? { custom: true, swatch: String.fromCodePoint(emoji) } : {}),
+  }));
   const mk = (where: string, name: string, seed: string, fill: (s: Engine) => void, busySince?: number, engine?: 'codex' | 'antigravity') => {
     const cwd = standIn(where);
     const l = addLane(isDir(cwd) ? cwd : DEV, { autoName: name, focus: false, seed, engine });
@@ -70,7 +130,7 @@ export function seedDemo() {
     l.ports = cwd.includes('acme-lp') ? [{ port: 8004, name: 'python' }, { port: 5173, name: 'node' }] : [];
     if (cwd !== DEV) {
       l.meta.root = cwd; // demo folders needn't exist
-      l.meta.branch = { 'acme-reach': 'feature/reach', 'acme-lp': 'feature/loss-prevention-report', 'acme-harbor': 'feature/harbor-story-reports', 'acme-qsr': 'feature/qsr-demo' }[base(cwd)];
+      l.meta.branch = { 'acme-reach': 'feature/reach', 'acme-lp': 'feature/loss-prevention-report', 'acme-harbor': 'feature/harbor-story-reports', 'acme-qsr': 'feature/qsr-demo', 'acme-atlas': 'feature/checkout', 'acme-notes': 'main' }[base(cwd)];
     }
     s.state = { ...s.state };
     return l;
@@ -193,7 +253,7 @@ export function seedDemo() {
   });
   rs.state.turnTokens = 1840;
 
-  mk('C:\\Dev\\acme-lp', 'LP void report fix', 'p7q2m4', (s) => {
+  const lp = mk('C:\\Dev\\acme-lp', 'LP void report fix', 'p7q2m4', (s) => {
     push(s, { kind: 'user', at: at(3), text: 'after-close voids are flagging too early. use the register EOD event, not ring-out time', uuid: 'u3' });
     push(s, {
       kind: 'tools',
@@ -505,6 +565,80 @@ export function seedDemo() {
   ];
   kb.meta.branch = 'feature/knowledge-base';
   mk(DEV, 'New session', 'b5n8v3', () => {});
+  // Some titles as a user's hook writes them, the swatch first (ADR 0041); the rest have none.
+  const marked = (l: { name?: string; autoName?: string }, emoji: number) => (l.name = `${String.fromCodePoint(emoji)} ${l.autoName}`);
+  marked(reach, 0x1f4e6);
+  marked(lp, 0x1f9fe);
+  marked(harbor, 0x26f5);
+  // Tab views: colour squares, as a hook that sorts sessions by client writes them.
+  if (process.env.QUILL_VIEW?.startsWith('tabs')) {
+    reach.name = `${String.fromCodePoint(0x1f7e5)} Northwind | Phase 2 copy`;
+    qsr.name = `${String.fromCodePoint(0x1f7e9)} Contoso | Lunch drill-in`;
+    kb.name = `${String.fromCodePoint(0x1f7ea)} Fabrikam | Layout pass`;
+  }
+  // Details views (ADR 0044): a session with a plan, agents, servers and a diff; details-done, that plan finished and
+  // nothing running; details-quiet, a session with none of them.
+  const finished = process.env.QUILL_VIEW === 'details-done';
+  /** Focus mode and windows without the keyboard (ADR 0047); App deals these sessions out over the windows. */
+  const windowsView = /^(focus|quiet)/.test(process.env.QUILL_VIEW ?? '');
+  const details = !windowsView && !process.env.QUILL_VIEW?.startsWith('details-') ? undefined : process.env.QUILL_VIEW === 'details-quiet'
+    ? mk('C:\\Dev\\acme-notes', 'Release notes wording', 'n4t6e2', (s) => {
+        push(s, { kind: 'user', at: at(6), text: 'Is "ships with" or "comes with" better in the release notes?', uuid: 'dq1' });
+        push(s, { kind: 'assistant', at: at(6), text: '"Comes with" reads plainer. Keep "ships" for the date a release goes out.' });
+        push(s, { kind: 'turn', at: at(6), text: '4s' });
+        Object.assign(s.state, { sessionId: 'demo-notes', model: 'claude-opus-5-5', ctxTokens: 24_000, totalTokens: 1_200 });
+        s.state.limits = rs.state.limits;
+      })
+    : mk('C:\\Dev\\acme-atlas', 'Atlas checkout flow', 'a7l4s1', (s) => {
+        push(s, { kind: 'user', at: at(14), text: 'Move checkout to the new cart, one step at a time. Keep a task list.', uuid: 'da1' });
+        push(s, { kind: 'assistant', at: at(13), text: 'The cart hook and the summary are on the new shape. Two agents are checking what still reads the old one while I move the shipping form.' });
+        push(s, { kind: 'tools', at: at(1), calls: [call('Edit', 'ShippingForm.tsx', 'Update', 'src/checkout/ShippingForm.tsx')] });
+        const step = (id: number, subject: string, status: 'completed' | 'in_progress' | 'pending', activeForm?: string) => ({ id: String(id), subject, status: finished ? ('completed' as const) : status, activeForm });
+        s.state.taskList = [
+          step(1, 'Read the current checkout', 'completed'),
+          step(2, 'Add the new cart hook', 'completed'),
+          step(3, 'Move the cart summary', 'completed'),
+          step(4, 'Move the shipping form', 'in_progress', 'Moving the shipping form to the new cart'),
+          step(5, 'Send orders in the new shape', 'pending'),
+          step(6, 'Update the checkout tests', 'pending'),
+          step(7, 'Remove the old cart', 'pending'),
+        ];
+        const agent = (id: string, name: string, description: string, lastTool: string, secs: number, more: Partial<SubAgent> = {}): SubAgent => ({ id, name, description, prompt: description, startedAt: Date.now() - secs * 1000, status: 'running', tokens: 9_400, toolUses: 4, lastTool, log: [], dropped: 0, rev: 1, ...more });
+        s.state.agents = finished ? [] : [
+          agent('demo-atlas-1', 'Explore', 'Find what still reads the old cart', 'Searching for "legacyCart"', 96, { background: true }),
+          agent('demo-atlas-2', 'general-purpose', 'Check the order API accepts the new shape', 'Reading orders.ts', 41),
+          agent('demo-atlas-3', 'Plan', 'Order the migration steps', '', 700, { status: 'done', endedAt: Date.now() - 600_000 }),
+        ];
+        s.state.touched = ATLAS_DIFF.map(([path]) => join(s.cwd, ...path.split('/')));
+        Object.assign(s.state, { sessionId: 'demo-atlas', model: 'claude-opus-5-5', ctxTokens: 460_000, totalTokens: 48_000, limits: rs.state.limits });
+      }, finished ? undefined : 134);
+  if (details && process.env.QUILL_VIEW !== 'details-quiet') marked(details, 0x1f9ed);
+  if (details && !windowsView && !finished && process.env.QUILL_VIEW !== 'details-quiet') {
+    const server = { laneId: details.id, folder: details.meta.cwd, startedAt: Date.now() - 22 * 60_000 };
+    seedServer({ ...server, id: 'demo-atlas-web', name: 'web', command: 'npx vite --port 5173 --strictPort', port: 5173, status: 'running' }, ['VITE ready in 412 ms']);
+    seedServer({ ...server, id: 'demo-atlas-api', name: 'api', command: 'node api.js', port: 8010, status: 'exited', code: 1 }, ['Listening on 8010', "Error: Cannot find module './orders'", '    at api.js:3:16']);
+  }
+  if (windowsView) {
+    const said = (where: string, name: string, seed: string, pct: number, ask: string, rest: (s: Engine) => void) => mk(where, name, seed, (s) => {
+      push(s, { kind: 'user', at: at(20), text: ask, uuid: `w-${seed}` });
+      rest(s);
+      Object.assign(s.state, { sessionId: `demo-${seed}`, model: 'claude-opus-5-5', ctxTokens: pct * 10_000, ctxMax: 1_000_000, limits: rs.state.limits });
+    });
+    const notes = said('C:\\Dev\\acme-notes', 'Release notes', 'n4t6e2', 86, 'Write the release notes for 2.4 from the merged work.', (s) => {
+      push(s, { kind: 'assistant', at: at(18), text: 'The notes for **2.4** are in `docs/releases/2.4.md`: six features, nine fixes and one breaking change.\n\n- The export format change is first, with how to move to it\n- Two fixes have no issue number, so I left those out of the list\n\nRead the breaking change before you publish.' });
+      push(s, { kind: 'turn', at: at(18), text: '2m 9s' });
+      s.state.touched = [join(s.cwd, 'docs', 'releases', '2.4.md')];
+    });
+    notes.finishedAt = Date.now() - 18 * 60_000;
+    const sync = said('C:\\Dev\\acme-sync', 'Order sync retries', 's8y2n3', 64, 'Retry failed order syncs three times, then park them.', (s) => {
+      push(s, { kind: 'assistant', at: at(7), text: 'The retry queue is in. I was moving the parked orders to their own table.' });
+      push(s, { kind: 'error', at: at(6), text: 'API error: 529 overloaded. The turn stopped before the parked orders were moved.' });
+    });
+    Object.assign(sync, { errored: true, finishedAt: Date.now() - 6 * 60_000 });
+    harbor.session.state.trace.push({ at: at(0), name: 'Update', summary: 'src/app/reports/story_card.tsx' });
+    Object.assign(reach, { pendingId: 1, waitingSince: Date.now() - 130_000 });
+    if (process.env.QUILL_VIEW === 'quiet-marks') harbor.session.state.queue = ['Then run the drill-in tests', 'And compare it with the Lunch page'];
+  }
   // Walkthrough: Claude's show_code steps over the stand-in Reach files, on step 2 of 3.
   const demoView = process.env.QUILL_VIEW;
   // Prompt views (slash, slash-pinned, slash-hint, drop, paste, composer, composer-folded): the Reach prompt free
@@ -548,6 +682,9 @@ export function seedDemo() {
   const R = reach.meta.root; // the stand-in folder, so the asks read as inside the project
   if (demoView === 'ask-shell')
     rs.state.pending = ask(1, 'Bash', { command: 'npm test -- reach', description: 'Run the Reach onboarding tests after the copy change' }, { suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'localSettings' }] });
+  // focus-2: a command on the card, longer than its lines.
+  if (demoView === 'focus-2')
+    rs.state.pending = ask(1, 'Bash', { command: 'npm test -- reach --coverage --reporter=verbose\nnpx tsc --noEmit -p tsconfig.reach.json\nnpx eslint src/reach --max-warnings 0', description: 'Test, type-check and lint the Reach folder' });
   if (demoView === 'ask-push') rs.state.pending = ask(1, 'Bash', { command: 'git push origin feature/reach', description: 'Push the Reach branch' });
   if (demoView === 'ask-fetch')
     rs.state.pending = ask(1, 'WebFetch', { url: 'https://help.textly.com/sms-templates', prompt: 'Summarise the tone of their SMS templates' }, { suggestions: [{ type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: 'domain:help.textly.com' }], behavior: 'allow', destination: 'localSettings' }] });
@@ -832,7 +969,7 @@ export function seedDemo() {
     recordTeamEvent({ kind: 'watch', from: kb, to: reach, summary: 'Finished its turn', detail: 'The endpoint and its tests are on wt/kb-search.', tone: 'ok' });
   }
   const offer = demoView === 'worktree-offer' ? mk('C:\\Dev\\acme-reach', 'New session', 'w0f3r1', () => {}) : undefined;
-  focusLane(codexDemo ? codexDemo.id : offer ? offer.id : demoView === 'groups' || demoView === 'groups-open' || demoView === 'dense-groups' || demoView?.startsWith('nowbar') ? groups.id : demoView === 'follow' ? followed.id : demoView === 'workflow' || demoView === 'workflow-run' ? kb.id : demoView === 'race' ? harbor.id : demoView?.startsWith('session-') || demoView === 'resuming' ? harbor.id : reach.id);
+  focusLane(details ? details.id : codexDemo ? codexDemo.id : offer ? offer.id : demoView === 'groups' || demoView === 'groups-open' || demoView === 'dense-groups' || demoView?.startsWith('nowbar') ? groups.id : demoView === 'follow' ? followed.id : demoView === 'workflow' || demoView === 'workflow-run' ? kb.id : demoView === 'race' ? harbor.id : demoView?.startsWith('session-') || demoView === 'resuming' ? harbor.id : reach.id);
   if (demoView !== 'walkthrough' && demoView !== 'follow-edits' && demoView !== 'draft' && demoView !== 'council-call') reach.recap = { fromId: 5, text: '1 turn · 4 tools · now waiting on you: Edit' };
 }
 

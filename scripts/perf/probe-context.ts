@@ -19,13 +19,13 @@ async function main() {
   };
   try {
     await sleep(4500);
-    console.log('opened:', await ev(`(() => { const row = [...document.querySelectorAll('.lane.rl-row, .strip-item')].find((e) => e.textContent.includes('Reach phase 2')); if (!row) return false; row.click(); return true; })()`));
+    console.log('opened:', await ev(`(() => { const row = [...document.querySelectorAll('.rl-row, .sb-tile')].find((e) => e.textContent.includes('Reach phase 2')); if (!row) return false; row.click(); return true; })()`));
     await sleep(1500);
     console.log('lines:', await ev(`(() => { const l = document.querySelectorAll('.ctx-line'); l[0]?.scrollIntoView({ block: 'center' }); return l.length; })()`));
     await sleep(600);
     await shot('chat');
     console.log('diff sign padding:', await ev(`(() => { const s = document.querySelector('.cdl .sg'); return s ? getComputedStyle(s).padding + ' ' + getComputedStyle(s).backgroundColor : 'none'; })()`));
-    console.log('panel:', await ev(`(() => { const b = document.querySelector('.sd-read') || document.querySelector('.df-meter'); if (!b) return 'no readout'; b.click(); return 'clicked'; })()`));
+    console.log('panel:', await ev(`(() => { const b = document.querySelector('.now-usage .sd-meter'); if (!b) return 'no readout'; b.click(); return 'clicked'; })()`));
     await sleep(1200);
     console.log('panel open:', await ev(`!!document.querySelector('.cx-panel')`));
     await shot('panel');
@@ -38,14 +38,6 @@ async function main() {
     await shot('panel-prompt');
     await ev(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
     await sleep(400);
-    // Collapse Details (Ctrl Shift I) and click the rail's display.
-    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'I', code: 'KeyI', windowsVirtualKeyCode: 73, modifiers: 2 | 8 });
-    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'I', code: 'KeyI', windowsVirtualKeyCode: 73, modifiers: 2 | 8 });
-    await sleep(900);
-    console.log('rail:', await ev(`(() => { const b = document.querySelector('.dr-disp') || [...document.querySelectorAll('.ds-tile')].find((t) => (t.getAttribute('aria-label') || '').startsWith('Context')); if (!b) return 'none'; b.click(); return b.className; })()`));
-    await sleep(1200);
-    console.log('panel open (rail):', await ev(`!!document.querySelector('.cx-panel')`));
-    await shot('panel-rail');
   } finally {
     await app.stop();
   }
