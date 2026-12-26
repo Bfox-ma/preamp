@@ -1308,8 +1308,9 @@
 :root[data-theme="night"] .sb-tile.on > .sb-bd { background: var(--raised); }
 :root[data-theme="night"] .sb-bd .am { scale: 0.78; }
 :root[data-theme="night"] .sb-bd > i { width: 7px; height: 7px; border-radius: 50%; background: var(--need); }
-:root[data-theme="night"] .sb-bd.done > i { background: var(--success); }
-:root[data-theme="night"] .sb-bd.error > i { background: var(--err); }
+:root[data-theme="night"] .sb-bd[data-kind='done'] > i { background: var(--success); }
+:root[data-theme="night"] .sb-bd[data-kind='error'] > i { background: var(--err); }
+:root[data-theme="night"] .sb-bd[data-kind='limit'] > i { opacity: 0.5; }
 :root[data-theme="night"] .sb-sp { flex: 1; }
 :root[data-theme="night"] .sb-strip > .sb-use { align-self: stretch; display: grid; justify-items: center; margin: 6px 0 0; padding: 6px 0 0; container: none; }
 :root[data-theme="night"] .sb-strip .sb-u { justify-content: center; gap: 6px; width: 40px; height: 34px; padding: 0; }

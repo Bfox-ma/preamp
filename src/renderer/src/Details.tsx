@@ -306,7 +306,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   const multi = L.accounts.length > 1;
   const runs = detailsRuns(s.workflows, follow, s.startedAt);
   const busyNote = 'Wait for the turn to finish';
-  const folder = s.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || s.cwd;
+  const folder = blank ? 'No project' : s.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || s.cwd;
 
   const rows: DfRow[] = [];
   // Waiting on you: the ask (a click puts focus on its box) and hidden characters to look at.

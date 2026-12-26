@@ -166,7 +166,7 @@ There is nothing to pick; [custom-look](docs/custom-look.md) says how it is buil
 |---|---|
 | **Details deck** | Git, Scripts, Limits, Files, Outline, Notes and Coordinating units. Reorder, fold or hide them. |
 | **Changes and Terminal** | Diffs with inline comments that go back to the agent, plus shell tabs in the session's folder. |
-| **Split panes and left rail** | Up to four sessions on screen. Sort, pin and filter by state, with live team links. |
+| **Split panes and left rail** | Up to four sessions on screen. Pin, find and filter by state; closed ones reopen from Recents and your projects. |
 | **Live meters** | Context, tokens, 5-hour and weekly limits as VFD-style meters, per session and per account. |
 
 <br>

@@ -955,7 +955,7 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
             >
               {swatch ? <span aria-hidden="true">{swatch}</span> : <span className="sb-mono" style={l.color ? { boxShadow: `inset 0 0 0 1.5px ${l.color}` } : undefined} aria-hidden="true">{monogram(name)}</span>}
               {kind !== 'seen' && kind !== 'idle' && (
-                <span className={`sb-bd ${kind}`} aria-hidden="true">{kind === 'working' || kind === 'compacting' || kind === 'background' ? <StateMark kind={kind} /> : <i />}</span>
+                <span className="sb-bd" data-kind={kind} aria-hidden="true">{kind === 'working' || kind === 'compacting' || kind === 'background' ? <StateMark kind={kind} /> : <i />}</span>
               )}
             </button>
           );

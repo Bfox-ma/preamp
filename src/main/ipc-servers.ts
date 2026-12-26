@@ -3,7 +3,7 @@ import { AcpEngine } from '../core/acpEngine';
 import { CodexEngine } from '../core/codexEngine';
 import { addLane, byId, DEMO, DEV, engineOf, isDir, type Lane, laneName, laneOr, lanes, projectsDir, push, pushNow, save, SNAPSHOT, win } from './index';
 import { allServers, type DevServer, restartServer, serverLog, serverLogFile } from './devservers';
-import { closedName, named } from './closednames';
+import { closedName, keepClosedName, named } from './closednames';
 import { demoConversations, reopenDemo } from './demo';
 import { conversations, invalidateConversations, type ResumeScope, type SessionSummary } from './conversations';
 import { cleanPrompt, transcriptFile } from '../core/session';
@@ -171,6 +171,7 @@ handle('renameSession', async (laneId: string, sessionId: string, title: string,
   if (codexLane instanceof CodexEngine) return codexLane.renameThread(sessionId, title.trim().slice(0, 200));
   try {
     await renameSession(sessionId, title.trim().slice(0, 200), typeof dir === 'string' && dir ? { dir } : undefined);
+    keepClosedName(sessionId, {}); // the newer name wins over the one it closed with
     invalidateConversations();
     return true;
   } catch {
