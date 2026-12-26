@@ -56,7 +56,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 - **The focus rule** (`follow()`): focusing a session that is a tab somewhere shows it there; one that is in no window becomes a tab of the
   window that had the focus. Every way in ends there: a sidebar click, Ctrl+1-9, Ctrl+Tab, Ctrl+J, the palette, a new session, Continue on...
   A session that replaces a gone one (a blank session given a project) takes its place in the strip.
-  Continue on another agent is the exception: its session (`LaneSummary.continues`) goes to the window of the one it continues, whichever has the focus by then (`joins()`, once per session: `placed` in `App`).
+  Continue on another agent is the exception: its session (`LaneSummary.continues`) goes to the window of the one it continues when its summary first arrives, whichever has the focus by then (`putWith()`, once per session: `placed` in `App`).
 - Closing: a tab's x takes it out of its window and the session runs on; the next tab shows, else the one before (`close()`). The last
   tab takes the window with it (`closeWindow()`); the only tab of the only window has no x. A session closed for good leaves by the same rule
   (`focusAfterClose()`), then main's (`closeLane`: another visible session, else its neighbour in the list). Main knows no tabs,
@@ -84,13 +84,13 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   sessions in no window (needs you, then working, then the sidebar's order), then tabs from the fullest window.
 - Header on this fork, one 40px line: the tabs and + (`WindowTabs`), at least 28px of empty header (`.pnx-pad`, never a control), the state word, clock and step
   with folder · branch (`.pnx-info`: what does not fit is not shown), the context meters (next entry), Chat / Changes / Terminal, the Ctrl key, split, close window. A tab is its swatch, a mark while it works, needs you or has stopped
-  (`markKind()`), and its name; under 88px wide only the swatch (or two letters) in a ring of the state's colour, with a dot when it needs you.
-  The tab in view keeps about 12 characters until the others are squares, then trades its mark for the ring, and is never without letters. A click shows a tab, a double-click on the one in view renames, a middle click or
-  Delete takes it out; Left / Right move the keyboard along the strip, Enter shows. + lists New session, sessions in no window (Open), those in another (Move here), then Split, Focus this window and Close window. After a tab, window or menu goes, `focusTab()` puts the keyboard in the prompt or box of the tab in view, else on that tab. The views are icons under 700px, 900px with several tabs; under 400px the split and close buttons go (they are in +), except one that has the keyboard. Tabs that do not fit scroll, with a fade at the edge. The strip reads
+  (`markKind()`), and its name; under 68px wide only the swatch (or two letters) in a ring of the state's colour, with a dot when it needs you.
+  While the strip has 88px for the one in view and 72px for each other (`--named` in `custom.css`) all keep their names; under that the others are squares and the one in view gets the rest. Under 100px (130px in view) the mark is only the ring. The one in view is never without letters. A click shows a tab, a double-click on the one in view renames, a middle click or
+  Delete takes it out; Left / Right move the keyboard along the strip, Enter shows. + lists New session, sessions in no window (Open), those in another (Move here), then Split, Focus this window and Close window. After a tab, window or menu goes, `focusTab()` puts the keyboard in the prompt or box of the tab in view, else on that tab. The views are icons under 700px, 900px with several tabs; under 680px with two tabs (820px with three) the split button goes, under 400px the close button too (they are in +), except one that has the keyboard. Tabs that do not fit scroll, with a fade at the edge. The strip reads
   `WindowTabsCtx`, not `Pane`'s props, so a push for another session does not re-render the pane. After the meters, the next three entries are upstream's header; its states, clock and step rules still hold.
-- **Context meters** ([ADR 0048](../decisions/0048-context-meters-per-ai.md), `Meters.tsx`): `WindowMeters` in the header, `CardMeters` at a card's foot, both from `metersOf()`: `meters()` (`src/core/panes.ts`) over the window's tabs, without the ones at 0%.
+- **Context meters** ([ADR 0048](../decisions/0048-context-meters-per-ai.md), `Meters.tsx`): `WindowMeters` in the header, `CardMeters` at a card's foot, both from `metersOf()`: `meters()` (`src/core/panes.ts`) over the window's tabs, without the ones that sent nothing (`ctxTokens` 0; one that rounds to 0% has a meter).
   They read `WindowTabsCtx` too. The container queries at `.mts` in `custom.css` are the order in which parts go; in a card they follow the card's own width (`pcd`). The popover is `SidePopover` with `within` set to the header: a change of its width, or `stampMove()`, closes it.
-  Limits come from `limitsByAccount` through `LimitMeter`, the row of the sidebar's usage card. Compact runs `compactSession()` (`common.ts`), as Details, the Context display and the palette do; `compactRule()`, shared with Details, says when it may. A session's tokens are on its summary (`ctxTokens`, `ctxMax`), since a tab behind has no state in the window.
+  Limits come from `limitsByAccount` through `LimitMeter`, the row of the sidebar's usage card. Compact is `CompactKey`, also in the Context display: `compactRule()` says when it may run, `useAnswerGuard()` which press counts, `compactSession()` (`common.ts`) sends it. Details' keys and the palette end in the same call. Give it the session's id as React `key`. A session's tokens are on its summary (`ctxTokens`, `ctxMax`), since a tab behind has no state in the window; rounded as printed (`tokensShown()`), so a change nobody can see is no change of the summary.
 - Pane header, two rows on the left (2026-12-22): the name over folder · branch, so the state, clock and step (`PaneNow`)
   keep their room; the step gives way first, the title next. No port chips: the tabs carry lamps (`TabLamp`): Terminal amber while a command runs
   (`LaneSummary.termBusy`: `TermBusy` in `src/core/termbusy.ts` takes a command as running from Enter until the prompt's ending
@@ -323,9 +323,10 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/main/ports.ts`: `writePids()`, `scanPorts()`
 - `src/main/conflicts.ts`: `conflictsOf()`
 - `src/main/trust.ts`: `scanTrust()`, `checkTrust()`, `trustNoteFor()`
-- `src/core/panes.ts`: `Panes`, `MAX_PANES`, `settle()`, `follow()`, `beside()`, `pair()`, `changeLayout()`, `unfold()`, `closeWindow()`, `focusAfterClose()`, `joins()`, `meters()`, `paneDrop()`, `canDrop()`, `SWAP_FROM`, `packSlots()`, `slotCells()`, `quadArea()`, `focusTracks()`, `tabMoves()`
+- `src/core/panes.ts`: `Panes`, `MAX_PANES`, `settle()`, `follow()`, `beside()`, `pair()`, `changeLayout()`, `unfold()`, `closeWindow()`, `focusAfterClose()`, `putWith()`, `meters()`, `paneDrop()`, `canDrop()`, `SWAP_FROM`, `packSlots()`, `slotCells()`, `quadArea()`, `focusTracks()`, `tabMoves()`
 - `src/renderer/src/WindowTabs.tsx`: `WindowTabs`, `WindowTabsCtx`, `TAB_MS`
 - `src/renderer/src/Meters.tsx`: `WindowMeters`, `CardMeters`, `metersOf()`
+- `src/renderer/src/CompactKey.tsx`: `CompactKey`
 - `src/renderer/src/PaneGrid.tsx`: `PaneGrid`
 - `src/renderer/src/PaneCard.tsx`: `PaneCard`, `WaitingMark`
 - `src/renderer/src/App.tsx`: `App`, `STRIP_BELOW`, `PANE_SPLIT_KEY`, `RAIL_KEY`
@@ -431,7 +432,7 @@ you run a command to see or change, laid out as one command list in the terminal
     when `LaneSummary.changeRev` goes up: `dropChangeStats()` bumps it for the folder on every edit, save, revert, checkpoint rewind, git action here and turn end. Known gap: a background shell that writes files between turns does not bump it. The files open from it, most
     changed first, eight then the rest, then the files outside the project. A click opens the diff via `openChangeIn()`.
   - Servers: [dev-servers](dev-servers.md).
-  - Usage: context (a click opens the Context display), with a row for each other AI among the window's tabs (`otherAis`; then each has its AI's mark), 5 hours and week (a click opens Usage) with the even-pace mark, each with a card (`Hover`) on hover and keyboard focus: tokens in use and in all once context usage has arrived (`noteTokens()`: with the running turn, but on Antigravity only up to the last finished one, as its live count is in another unit), resets, pace. Then Compact and Clear. Full, Slim
+  - Usage: context (a click opens the Context display), 5 hours and week (a click opens Usage) with the even-pace mark, each with a card (`Hover`) on hover and keyboard focus: tokens in use and in all once context usage has arrived (`noteTokens()`: with the running turn, but on Antigravity only up to the last finished one, as its live count is in another unit), resets, pace. Then Compact and Clear. Full, Slim
     (context only) or Off (Compact and Clear become rows of Session).
   - Which of Plan, Agents, Changes and Servers are unfolded, and a dismissed plan, are kept per session for the window's life, over a collapse too. An open server log is not.
 - The units under it, the rack (2026-12-22; `src/core/viewprefs.ts`, `useDetailsRack()`): twelve units (`DETAILS_UNITS`), each of which can be hidden, folded (a click

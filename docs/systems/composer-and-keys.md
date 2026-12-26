@@ -140,7 +140,7 @@ reset to the tag `before-prompt-card`.
   labelled cell (`.pc-cell`) each: MODE (a lamp in the mode colour and the `PC_MODE` name; click = `cycleMode`),
   MODEL (model, effort, fast; click = the model picker, as Alt+P), ACCT (the session's account picker,
   `ChipSelect`, only with more than one account), AGENTS (click moves into the agents list, as Down), then on the
-  right 5H (this account's 5-hour window: ladder, %, time left) and CTX (10-segment `Ladder` + %; click opens the Context display above it, `openContext()`; typing `/context` still prints the CLI's grid) and attach (a file picker; files go through `addFiles`) and snip (Ctrl+Shift+X, `SNIP_ASK_EVENT`). With an account cell the 5-hour
+  right 5H (this account's 5-hour window: ladder, %, time left) and upstream's CTX (10-segment `Ladder` + %; hidden on this fork, see below; typing `/context` prints the CLI's grid) and attach (a file picker; files go through `addFiles`) and snip (Ctrl+Shift+X, `SNIP_ASK_EVENT`). With an account cell the 5-hour
   window lives there (ladder, %, time left) and there is no 5H cell of its own.
   This fork ([ADR 0040](../decisions/0040-calm-conversation.md)): card and strip are one 20px-corner surface with one ring, lavender while the prompt has the keyboard, and Send
   is lavender once there is text. ADR 0039: the labels are sentence case, a ladder where Studio draws one is a smooth bar (with one account, and for

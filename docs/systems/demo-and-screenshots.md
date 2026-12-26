@@ -87,7 +87,7 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | `scripts/perf/probe-audit.ts` | Ctrl+1-9 and Alt+1-3 switch latency, heap / DOM / listener counts across many switches (`--leak <tab>`) |
 | `scripts/perf/probe-stream.ts` | fake SDK text deltas into demo sessions (no Claude, no tokens): CPU, pushes, keystrokes while streaming |
 | `scripts/perf/probe-windows.ts` | windows without the keyboard and focus mode with real clicks and keys (ADR 0047): where the first character lands, drafts, carets, reading places, what a press may answer, drops, reduced motion; `--motion <dir>` writes frames of both transitions, `--only 3` runs one part, `--app <dir>` tries another build. The window is off-screen, so its frame times say nothing about a screen's |
-| `scripts/perf/probe-meters.ts` | context meters (ADR 0048) with real clicks and keys: the popover, where the keyboard goes, which session Compact reaches, what a narrow header keeps, where Continue on another agent opens; with a folder it writes stills |
+| `scripts/perf/probe-meters.ts` | context meters (ADR 0048) with real clicks and keys: the popover, where the keyboard goes, which session Compact reaches, what a narrow header keeps, which presses on Compact count, where Continue on another agent opens; `--shots <dir>` writes stills, `--only 2` runs one part |
 | `scripts/perf/driver.ts` | the clicks and keys of probe-windows and probe-meters |
 | `scripts/perf/probe-welcome.ts` | screenshots of the first-launch screens over CDP (the welcome sheet, each tour stop, All features, the Help menu); works when `QUILL_SNAPSHOT` runs time out on a busy machine |
 | `scripts/perf/bundle.ts` | what the renderer's startup chunk is made of, from source maps |
