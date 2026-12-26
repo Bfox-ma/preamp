@@ -846,16 +846,18 @@ export const Composer = React.memo(function Composer({
     const pane = shell.current?.closest<HTMLElement>('.pane');
     if (DEMO_VIEW.endsWith('-grid') && /^(slash|skills)/.test(DEMO_VIEW)) {
       if (!sessionName?.includes('phase 2')) return;
-      // The windows are still being dealt out, and each deal closes the sheet: again until the shot (2.5 s).
+      // Each deal of the windows closes the sheet, and a busy machine deals late: again until it has stayed open among all four.
+      let stood = 0;
       const h = setInterval(() => {
-        if (!shell.current?.closest('.pane.active') || document.querySelector('.sc-sheet')) return;
+        if (!shell.current?.closest('.pnx-grid.n4 > .pane.active')) return;
+        if (document.querySelector('.sc-sheet')) return void (++stood > 3 && clearInterval(h));
+        stood = 0;
         if (DEMO_VIEW === 'skills-grid') return browseCommands(laneId);
         setInput('/');
         el().focus();
         refreshSlash('/', 1);
-      }, 150);
-      const end = setTimeout(() => clearInterval(h), 2400);
-      return () => (clearInterval(h), clearTimeout(end));
+      }, 100);
+      return () => clearInterval(h);
     }
     if (!DEMO_VIEW || !pane?.classList.contains('active')) return;
     // acct-menu: the strip's account menu open.
