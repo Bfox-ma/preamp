@@ -225,7 +225,7 @@ const STOPS: Stop[] = [
     title: 'More',
     body: (
       <>
-        Files, servers, team, commands and settings, then every menu, with its shortcuts. Tap <Kbd>Alt</Kbd> to drive the menus from the keyboard.
+        Files, servers, team, skills, commands and settings, then every menu, with its shortcuts. Tap <Kbd>Alt</Kbd> to drive the menus from the keyboard.
       </>
     ),
   },

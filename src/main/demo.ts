@@ -585,7 +585,7 @@ export function seedDemo() {
   // nothing running; details-quiet, a session with none of them.
   const finished = process.env.QUILL_VIEW === 'details-done';
   /** Focus mode and windows without the keyboard (ADR 0047); App deals these sessions out over the windows. */
-  const windowsView = /^(focus|quiet|meters|wrapup)/.test(process.env.QUILL_VIEW ?? '');
+  const windowsView = /^(focus|quiet|meters|wrapup|slash-grid|skills-grid)/.test(process.env.QUILL_VIEW ?? '');
   const details = !windowsView && !process.env.QUILL_VIEW?.startsWith('details-') ? undefined : process.env.QUILL_VIEW === 'details-quiet'
     ? mk('C:\\Dev\\acme-notes', 'Release notes wording', 'n4t6e2', (s) => {
         push(s, { kind: 'user', at: at(6), text: 'Is "ships with" or "comes with" better in the release notes?', uuid: 'dq1' });
@@ -670,9 +670,9 @@ export function seedDemo() {
   }
   // Walkthrough: Claude's show_code steps over the stand-in Reach files, on step 2 of 3.
   const demoView = process.env.QUILL_VIEW;
-  // Prompt views (slash, slash-pinned, slash-hint, drop, paste, composer, composer-folded): the Reach prompt free
+  // Prompt views (slash, slash-pinned, slash-grid, skills, skills-grid, slash-hint, drop, paste, composer, composer-folded): the Reach prompt free
   // (working for composer), with a command list from every source.
-  if (['slash', 'slash-pinned', 'slash-hint', 'at', 'drop', 'paste', 'composer', 'composer-folded', 'rewind', 'trust', 'context', 'acct-menu'].includes(demoView ?? '')) {
+  if (['slash', 'slash-pinned', 'slash-grid', 'skills', 'skills-grid', 'slash-hint', 'at', 'drop', 'paste', 'composer', 'composer-folded', 'rewind', 'trust', 'context', 'acct-menu'].includes(demoView ?? '')) {
     rs.state.pending = undefined;
     rs.state.busy = demoView === 'composer';
     const c = (name: string, description: string, builtin?: boolean, argumentHint = '') => ({ name, description, argumentHint, ...(builtin && { builtin: true }) });
@@ -683,6 +683,14 @@ export function seedDemo() {
       c('code-review', '(Code Review) Review the current diff for correctness bugs', false, '[low|medium|high] [target]'),
       c('mcp__linear__create-issue', 'Create a Linear issue from the conversation (MCP)'),
       c('critique-loop', 'Multi-lens critique, then a skeptical verifier (user)'),
+      c('meeting-notes', 'Turn a transcript into decisions and next steps (user)'),
+      c('plain-words', 'Rewrite a text so that anyone can follow it (user)', false, '[file]'),
+      c('release-check', 'Go through the release list before a version ships (project)', false, '<version>'),
+      c('seed-store', 'Fill the demo store with a week of orders (project)'),
+      c('charts:palette', '(Charts) Pick chart colours that stay apart', false, '[file]'),
+      c('charts:sketch', '(Charts) Draft a chart from a table'),
+      c('nightly-audit', 'Check links, types and tests in one run (dynamic workflow)'),
+      c('simplify', 'Look for code that can be shorter without changing what it does'),
       c('review', 'Review a pull request', true),
       c('security-review', 'Complete a security review of the pending changes on the current branch'),
     ];

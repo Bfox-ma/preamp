@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { WireState } from '../../main/index';
 import type { SlashCommand } from '../../core/session';
 import { APP_NAME } from '../../core/app';
 import { codeBlocks, copiedText, type SettingsTab } from './Dialogs';
 import { Ico } from './icons';
+import { byGroup, groupHeads } from './commandGroups';
 
 /*
  * Slash commands like terminal Claude Code: the '/' menu under the prompt (Claude Code's own list from
@@ -100,7 +101,7 @@ export function mergeCommands(sdk: SlashCommand[], engine?: Other): Cmd[] {
   for (const c of sdk) {
     const name = c.name.replace(/^\//, '');
     if (!name || out.has(name) || LOCAL.some((l) => l.aliases?.includes(name))) continue;
-    out.set(name, { name, description: c.description, argumentHint: c.argumentHint || undefined, aliases: c.aliases, builtin: c.builtin, ...sourceOf(c, name) });
+    out.set(name, { name, description: c.description, argumentHint: c.argumentHint || undefined, aliases: c.aliases, builtin: c.builtin, ...sourceOf(c, name, engine) });
   }
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -109,13 +110,14 @@ export function mergeCommands(sdk: SlashCommand[], engine?: Other): Cmd[] {
  * Where a Claude Code command comes from. SlashCommand only marks built-ins, but Claude Code's
  * formatDescriptionWithSource() appends the rest to the description: ' (user)', ' (project)',
  * ' (project, gitignored)', ' (managed)', ' (plugin)' or '(Plugin name) ...', ' (dynamic workflow)'. MCP prompts
- * are named mcp__server__prompt; plugin commands plugin:name; bundled skills carry no suffix.
+ * are named mcp__server__prompt; plugin commands plugin:name; bundled skills carry no suffix. The Codex engine
+ * writes ' (skill)' itself; Antigravity does not say which of its commands are skills.
  */
-function sourceOf(c: SlashCommand & { plugin?: string }, name: string): { source: string; blurb: string } {
+function sourceOf(c: SlashCommand & { plugin?: string }, name: string, engine?: Other): { source: string; blurb: string } {
   const d = c.description ?? '';
   if (c.builtin) return { source: 'built-in', blurb: d };
   if (/^mcp__/.test(name) || /\(MCP\)/.test(name) || /\(MCP\)$/.test(d)) return { source: 'MCP', blurb: d.replace(/\s*\(MCP\)$/, '') };
-  const tail = /\s\((user|project|project, gitignored|managed|cli flag|plugin|shared|dynamic workflow)\)$/.exec(d);
+  const tail = /\s\((user|project|project, gitignored|managed|cli flag|plugin|shared|skill|dynamic workflow)\)$/.exec(d);
   if (tail) {
     const word = tail[1] === 'dynamic workflow' ? 'workflow' : tail[1] === 'project, gitignored' ? 'project' : tail[1];
     return { source: word, blurb: d.slice(0, tail.index) };
@@ -123,7 +125,7 @@ function sourceOf(c: SlashCommand & { plugin?: string }, name: string): { source
   const head = /^\(([^)]{1,40})\)\s+/.exec(d);
   if (head) return { source: 'plugin', blurb: d.slice(head[0].length) };
   if (c.plugin || name.includes(':')) return { source: 'plugin', blurb: d };
-  return { source: 'skill', blurb: d };
+  return { source: engine === 'antigravity' ? 'Antigravity' : 'skill', blurb: d };
 }
 
 // ---------------------------------------------------------------- recent commands, per session
@@ -188,15 +190,16 @@ export const findCommand = (list: Cmd[], name: string): Cmd | undefined => list.
 
 /**
  * The '/' sheet's rows: pinned commands that match what is typed, then this session's recent ones, then every
- * other match in the CLI's order. The first row is picked, unless a name or alias was typed in full.
+ * other match in the CLI's order, or by group with nothing typed. The first row is picked, unless a name or alias was typed in full.
  */
 export function slashRows(list: Cmd[], typed: string, recent: string[], pinned: string[] = []): { items: Cmd[]; pinned: number; recent: number; at: number } {
   const matches = matchCommands(list, typed);
   const pick = (names: string[], skip: Cmd[]) => names.map((n) => findCommand(list, n)).filter((c, i, a): c is Cmd => !!c && a.indexOf(c) === i && matches.includes(c) && !skip.includes(c));
   const pins = pick(pinned, []);
   const top = pick(recent, pins);
-  const items = [...pins, ...top, ...matches.filter((c) => !pins.includes(c) && !top.includes(c))];
   const q = squash(typed);
+  const rest = matches.filter((c) => !pins.includes(c) && !top.includes(c));
+  const items = [...pins, ...top, ...(q ? rest : byGroup(rest))];
   const exact = q ? items.findIndex((c) => squash(c.name) === q || (c.aliases ?? []).some((a) => squash(a) === q)) : -1;
   return { items, pinned: pins.length, recent: top.length, at: Math.max(0, exact) };
 }
@@ -240,74 +243,155 @@ function marked(name: string, q: string): React.ReactNode {
 /** The pin mark on a sheet row (design 2-A): always shown on pinned rows, on hover for the rest. */
 const PinIcon = () => <Ico n="pin" />;
 
+/** Kept free above: Windows draws its caption buttons over the page. */
+const SHEET_TOP = 40;
+const SHEET_EDGE = 12;
+const SHEET_GAP = 8;
+/** Above the prompt, unless less than this fits there and more fits below. */
+const SHEET_ROOM = 240;
+/** A narrower prompt card leaves no room for the descriptions: the sheet then reaches over the next window. */
+const SHEET_WIDE = 480;
+
 /**
- * The '/' menu as a sheet floating above the prompt (design D, with 2-A's Pinned group): pinned commands, then
- * this session's recent ones, then the matches, each '❯ /name <args>' (typed letters marked, as the CLI marks
- * them), its description and where it comes from. Keys stay the CLI's (Up / Down, Tab completes, Enter runs,
- * Esc closes) plus Ctrl+Shift+P to pin, and live in Composer.
+ * Keeps the sheet inside the app window, beside its prompt card. In the top layer (popover): `.pane` clips, and a short
+ * window has no room for it. Browsing has a search field of its own, so there it may cover the prompt.
  */
-export function SlashMenu({ items, at, onPick, onPin, query = '', pinned = 0, recent = 0 }: { items: Cmd[]; at: number; onPick: (c: Cmd) => void; onPin?: (c: Cmd) => void; query?: string; pinned?: number; recent?: number }) {
-  // About half the window, at least 6 rows, as the CLI sizes its command list (sheet rows are taller than lines).
-  const ROWS = Math.max(6, Math.floor(window.innerHeight / 2 / 26));
-  const start = Math.max(0, Math.min(at - Math.floor(ROWS / 2), items.length - ROWS));
-  const shown = items.slice(start, start + ROWS);
-  const width = Math.min(34, Math.max(...shown.map((c) => c.name.length + 1 + (c.argumentHint ? c.argumentHint.length + 1 : 0))));
+function useSheetPlace(box: React.RefObject<HTMLDivElement | null>, browse: boolean) {
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const card = el.parentElement!;
+    const place = () => {
+      const r = card.getBoundingClientRect();
+      const { innerWidth: vw, innerHeight: vh } = window;
+      const width = browse ? Math.min(vw - 2 * SHEET_EDGE, Math.max(640, Math.min(760, r.width))) : Math.min(vw - 2 * SHEET_EDGE, Math.max(SHEET_WIDE, r.width));
+      const left = Math.max(SHEET_EDGE, Math.min(r.left, vw - SHEET_EDGE - width));
+      let top = 'auto', bottom = 'auto', height = 'auto', most = 'none';
+      if (browse) {
+        const h = Math.min(680, vh - SHEET_TOP - SHEET_EDGE);
+        top = `${Math.min(vh - SHEET_EDGE, Math.max(r.top - SHEET_GAP, SHEET_TOP + h)) - h}px`;
+        height = `${h}px`;
+      } else {
+        const above = r.top - SHEET_GAP - SHEET_TOP;
+        const below = vh - SHEET_EDGE - r.bottom - SHEET_GAP;
+        const up = above >= SHEET_ROOM || above >= below;
+        if (up) bottom = `${vh - r.top + SHEET_GAP}px`;
+        else top = `${r.bottom + SHEET_GAP}px`;
+        most = `${Math.min(up ? above : below, Math.max(SHEET_ROOM, vh * 0.55))}px`;
+      }
+      Object.assign(el.style, { left: `${left}px`, width: `${width}px`, top, bottom, height, maxHeight: most });
+    };
+    el.showPopover();
+    place();
+    // The dock rises when its window gets the focus, and the card grows with the draft and the queue.
+    const ro = new ResizeObserver(place);
+    for (const x of [card, card.closest('.dock-fold'), card.closest('.pane')]) if (x) ro.observe(x);
+    window.addEventListener('resize', place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [browse]);
+}
+
+/** What browsing adds to the sheet: its own search field, which has the keyboard. */
+export type Browse = { query: string; onQuery: (q: string) => void; onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void; onLeave: () => void };
+
+/**
+ * The '/' menu as a sheet floating by the prompt (design D, with 2-A's Pinned group): pinned commands, then this
+ * session's recent ones, then the rest by where they come from (`commandGroups.ts`), or the matches ranked once
+ * something is typed. Keys stay the CLI's (Up / Down, Tab completes, Enter runs, Esc closes) plus Ctrl+Shift+P to pin,
+ * and live in Composer. `browse`: the Skills key's taller form (ADR 0050).
+ */
+export function SlashMenu({ items, at, onPick, onPin, query = '', pinned = 0, recent = 0, browse }: { items: Cmd[]; at: number; onPick: (c: Cmd) => void; onPin?: (c: Cmd) => void; query?: string; pinned?: number; recent?: number; browse?: Browse }) {
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const find = useRef<HTMLInputElement>(null);
+  useSheetPlace(box, !!browse);
+  useLayoutEffect(() => {
+    // The first row brings its heading along.
+    if (at === 0) list.current!.scrollTop = 0;
+    else list.current!.querySelector('.sc-sel')?.scrollIntoView({ block: 'nearest' });
+  }, [items, at]);
+  useLayoutEffect(() => find.current?.focus({ preventScroll: true }), [!!browse]);
+  const top = pinned + recent;
+  const heads = useMemo(() => (query ? [] : groupHeads(items.slice(top))), [items, query, top]);
+  const width = Math.min(34, Math.max(0, ...items.map((c) => c.name.length + 1 + (c.argumentHint ? c.argumentHint.length + 1 : 0))));
+  const headOf = (n: number) =>
+    n < pinned ? (n ? undefined : 'Pinned') : n < top ? (n === pinned ? 'Recent in this session' : undefined) : query ? (top && n === top ? `Matching "${query}"` : undefined) : heads[n - top];
   return (
-    <div className="sc-menu sc-sheet" role="listbox" aria-label="Commands">
-      {shown.map((c, i) => {
-        const n = start + i;
-        return (
-          <React.Fragment key={c.name}>
-            {pinned > 0 && n === 0 && <div className="sc-head">Pinned</div>}
-            {recent > 0 && n === pinned && (
-              <>
-                {i > 0 && <div className="sc-sep" />}
-                <div className="sc-head">Recent in this session</div>
-              </>
-            )}
-            {pinned + recent > 0 && n === pinned + recent && (
-              <>
-                {i > 0 && <div className="sc-sep" />}
-                <div className="sc-head">{query ? `Matching "${query}"` : 'All commands'}</div>
-              </>
-            )}
-            <button
-              role="option"
-              aria-selected={n === at}
-              tabIndex={-1}
-              className={`sc-row${n === at ? ' sc-sel' : ''}${n < pinned ? ' sc-pinned' : ''}`}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onPick(c);
-              }}
-            >
-              <span className="sc-ptr" aria-hidden="true">{n === at ? '\u276f' : ' '}</span>
-              <span className="sc-name" style={{ width: `${width + 2}ch` }}>
-                /{marked(c.name, query)}
-                {c.argumentHint && <span className="sc-arg"> {c.argumentHint}</span>}
-              </span>
-              <span className="sc-desc" title={c.description}>{c.blurb ?? c.description}</span>
-              {c.source && <span className="sc-src">{c.source}</span>}
-              {n === at && <span className="sc-kbd" aria-hidden="true">enter</span>}
-              {onPin && (
-                <span
-                  className="sc-pin"
-                  role="button"
-                  title={n < pinned ? 'Unpin (ctrl+shift+p)' : 'Pin to the top of the menu (ctrl+shift+p)'}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onPin(c);
-                  }}
-                >
-                  <PinIcon />
+    <div
+      ref={box}
+      popover="manual"
+      className={`sc-menu sc-sheet${browse ? ' sc-browse' : ''}`}
+      role={browse ? 'dialog' : undefined}
+      aria-label={browse ? 'Skills and commands' : undefined}
+      // A press on a heading or the scroll bar leaves the keyboard where it is: losing it closes the sheet.
+      onMouseDown={(e) => (e.target as Element).tagName !== 'INPUT' && e.preventDefault()}
+    >
+      {browse && (
+        <div className="sc-find">
+          <Ico n="search" />
+          <input
+            ref={find}
+            value={browse.query}
+            placeholder="Search skills and commands"
+            aria-label="Search skills and commands"
+            aria-controls="sc-list"
+            aria-activedescendant={items[at] && `sc-row-${at}`}
+            spellCheck={false}
+            onChange={(e) => browse.onQuery(e.target.value)}
+            onKeyDown={browse.onKeyDown}
+            onBlur={browse.onLeave}
+          />
+        </div>
+      )}
+      <div ref={list} id="sc-list" className="sc-list" role="listbox" aria-label="Commands">
+        {items.map((c, n) => {
+          const head = headOf(n);
+          return (
+            <React.Fragment key={c.name}>
+              {head && n > 0 && <div className="sc-sep" />}
+              {head && <div className="sc-head">{head}</div>}
+              <button
+                id={`sc-row-${n}`}
+                role="option"
+                aria-selected={n === at}
+                tabIndex={-1}
+                className={`sc-row${n === at ? ' sc-sel' : ''}${n < pinned ? ' sc-pinned' : ''}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  if (e.button === 0) onPick(c);
+                }}
+              >
+                <span className="sc-ptr" aria-hidden="true">{n === at ? '\u276f' : ' '}</span>
+                <span className="sc-name" style={{ width: `${width + 2}ch` }}>
+                  /{marked(c.name, query)}
+                  {c.argumentHint && <span className="sc-arg"> {c.argumentHint}</span>}
                 </span>
-              )}
-            </button>
-          </React.Fragment>
-        );
-      })}
-      <div className="sc-foot">{'\u2191\u2193'} to move · tab to complete · enter to run · ctrl+shift+p to pin · esc to close</div>
+                <span className="sc-desc" title={c.description}>{c.blurb ?? c.description}</span>
+                {c.source && (n < top || query) && <span className="sc-src">{c.source}</span>}
+                {n === at && <span className="sc-kbd" aria-hidden="true">enter</span>}
+                {onPin && (
+                  <span
+                    className="sc-pin"
+                    role="button"
+                    title={n < pinned ? 'Unpin (ctrl+shift+p)' : 'Pin to the top of the menu (ctrl+shift+p)'}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onPin(c);
+                    }}
+                  >
+                    <PinIcon />
+                  </span>
+                )}
+              </button>
+            </React.Fragment>
+          );
+        })}
+        {!items.length && <div className="sc-none">Nothing matches "{query}".</div>}
+      </div>
+      <div className="sc-foot">{browse ? '\u2191\u2193 to move · enter to put it in the prompt · ctrl+shift+p to pin · esc to close' : '\u2191\u2193 to move · tab to complete · enter to run · ctrl+shift+p to pin · esc to close'}</div>
     </div>
   );
 }

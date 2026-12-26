@@ -11,7 +11,7 @@ import { rowText } from '../../core/rowname';
 import { engineLabel } from '../../core/tools';
 import { limitAccounts } from './Accounts';
 import { KIND_WORD, railKind, StateMark } from './ActivityMark';
-import { base, INITIAL_VIEW, openNewProject, store } from './common';
+import { base, browseCommands, FOLLOW_NOTE, INITIAL_VIEW, openNewProject, store } from './common';
 import { useUnsaved } from './Files';
 import { goalsByLead, goalTitle } from './Goals';
 import { titleOf } from './Home';
@@ -40,6 +40,7 @@ const PATHS = {
   search: <><circle cx="8" cy="8" r="4.5" /><path d="M11.5 11.5 15 15" /></>,
   plus: <path d="M9 4v10M4 9h10" />,
   folder: <path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h3l1.5 1.8H14a1.5 1.5 0 0 1 1.5 1.5v5.2A1.5 1.5 0 0 1 14 14H4a1.5 1.5 0 0 1-1.5-1.5v-7Z" />,
+  skills: <path d="M9 2.5c.7 3.9 2.6 5.8 6.5 6.5-3.9.7-5.8 2.6-6.5 6.5-.7-3.9-2.6-5.8-6.5-6.5 3.9-.7 5.8-2.6 6.5-6.5Z" />,
   more: <g fill="currentColor" stroke="none"><circle cx="4.5" cy="9" r="1.3" /><circle cx="9" cy="9" r="1.3" /><circle cx="13.5" cy="9" r="1.3" /></g>,
 };
 const Glyph = ({ n, size = 18 }: { n: keyof typeof PATHS; size?: number }) => (
@@ -821,7 +822,7 @@ const LayoutMark = ({ n }: { n: number }) => (
 /** A layout or a resize can swap the open sidebar and the strip: the key that had focus, by its place, for the new foot. */
 let footFocus = -1;
 
-/** Layout and More. More keeps focus where it was, so the Edit menu acts on that field. */
+/** Layout, Skills and More. More keeps focus where it was, so the Edit menu acts on that field. */
 function Foot({ L, windows, onWindows, strip }: FootProps & { strip?: boolean }) {
   const [at, setAt] = useState<{ x: number; y: number }>();
   // RackMenu closes on this same press, before the key hears it: without the time, the click would open it again.
@@ -840,6 +841,7 @@ function Foot({ L, windows, onWindows, strip }: FootProps & { strip?: boolean })
     setAt(undefined);
     key.current?.focus({ preventScroll: true });
   };
+  const here = L.lanes.find((l) => l.id === L.focused);
   const crashed = L.lanes.reduce((n, l) => n + (l.crashed?.length ?? 0), 0);
   const servers = crashed ? `${crashed} dev ${crashed === 1 ? 'server' : 'servers'} crashed` : '';
   return (
@@ -862,10 +864,22 @@ function Foot({ L, windows, onWindows, strip }: FootProps & { strip?: boolean })
         {!strip && 'Layout'}
       </button>
       <button
+        className="sb-key sb-skills"
+        aria-label="Skills and commands"
+        aria-haspopup="dialog"
+        disabled={!here || !!here.following}
+        title={here?.following ? FOLLOW_NOTE : here ? 'Skills and commands' : 'Open a session first'}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => browseCommands()}
+      >
+        <Glyph n="skills" size={16} />
+        {!strip && 'Skills'}
+      </button>
+      <button
         className="sb-key rl-menu"
         aria-label={`More${servers ? `, ${servers}` : ''}`}
         aria-haspopup="menu"
-        title={`More: files, servers, team, commands, settings and every menu (tap Alt)${servers ? `\n${servers}` : ''}`}
+        title={`More: files, servers, team, skills, commands, settings and every menu (tap Alt)${servers ? `\n${servers}` : ''}`}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => window.dispatchEvent(new Event(OPEN_MENUS))}
       >

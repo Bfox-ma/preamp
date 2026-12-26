@@ -1,6 +1,6 @@
 import { raceDefaults } from '../../core/orchestration';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { compactSession, openNewProject } from './common';
+import { browseCommands, compactSession, FOLLOW_NOTE, openNewProject } from './common';
 import { CHASSIS, chassisNow, FIXED_LOOK, GLOWS, glowNow, PALETTES, paletteNow, setChassis, setGlow, setPalette } from './Themes';
 import { APP_NAME } from '../../core/app';
 import { Modal, ModalClose } from './ui';
@@ -148,6 +148,7 @@ function buildMenus(app: MenuApp, before: Before, win: WinInfo | undefined, abou
     { label: 'Files', access: 'F', keys: 'Ctrl+Shift+E', run: app.toggleFiles, checked: app.filesOn, title: "The session's project files" },
     { label: 'Servers', access: 'R', run: () => window.dispatchEvent(new Event(OPEN_SERVERS)), checked: serversShown(), note: app.crashed ? `${app.crashed} crashed` : app.servers ? String(app.servers) : undefined, bad: app.crashed > 0, title: "Every session's dev servers" },
     { label: 'Team', access: 'M', run: () => window.dispatchEvent(new Event(OPEN_TEAM)), checked: teamShown(), note: app.linked ? String(app.linked) : undefined, title: 'Which sessions work together, what they said to each other, and a prompt for any of them' },
+    { label: 'Skills', access: 'K', run: () => browseCommands(), title: app.following ? FOLLOW_NOTE : "The focused session's skills and commands" },
     { label: 'Commands', access: 'C', keys: 'Ctrl+K', run: () => window.dispatchEvent(new Event(OPEN_PALETTE)), title: 'Find and run any menu command, or go to a session' },
     settings,
     {
@@ -283,6 +284,7 @@ function paletteEntries(menus: MenuDef[], app: MenuApp): PaletteEntry[] {
       if (app.agents[id]) out.push({ label: `Consult ${name}`, group: 'Session', keys: `/ask ${word}`, title: `Ask ${name} a question about this folder, read-only`, run: fill(`/ask ${word} `) });
     const pair = raceDefaults((['claude', 'codex', 'antigravity'] as const).filter((e) => app.agents[e]));
     if (pair) out.push({ label: 'Race two agents…', group: 'Session', keys: '/race', title: 'The same prompt on two agents, each in its own worktree; merge the one you like', run: fill(`/race ${pair.map((e) => (e === 'antigravity' ? 'agy' : e)).join(' ')} `) });
+    out.push({ label: 'Skills and commands', group: 'Session', keys: '/', disabled: app.following, title: app.following ? FOLLOW_NOTE : "Browse and search what this session can run", run: () => browseCommands() });
     out.push({ label: 'Convene Council', group: 'Session', keys: '/council', title: 'Claude, Codex and Antigravity debate one question, read-only', run: fill('/council ') });
   }
   for (const p of app.projects) out.push({ label: `New session in ${p.name}`, group: 'Projects', run: () => window.quill.newLaneInProject(p.id) });

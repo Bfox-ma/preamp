@@ -247,6 +247,8 @@ export type PaneApi = {
   mention: (rel: string) => void;
   /** A snip for the prompt (Snip.tsx): false while the prompt is not on screen. */
   attach: (blob: Blob) => boolean;
+  /** The '/' sheet to browse, or away again. False while the prompt cannot take the keyboard. */
+  browse: () => boolean;
   /** Ctrl+Shift+F: follow edits on / off in this pane. */
   toggleFollowEdits: () => void;
   /** Alt+[ / Alt+]: the walkthrough's previous / next step. False when no walkthrough is open. */
@@ -627,6 +629,7 @@ export const Pane = React.memo(function Pane({
   /** Files dropped anywhere on this session go to its prompt. */
   const dropRef = useRef<((dt: DataTransfer) => void) | undefined>(undefined);
   const attachRef = useRef<((blob: Blob) => void) | undefined>(undefined);
+  const browseRef = useRef<(() => void) | undefined>(undefined);
   const jumpToRef = useRef<(eid: string) => boolean>(() => false);
   const termBusyRef = useRef(false);
   termBusyRef.current = !!me?.termBusy;
@@ -1039,7 +1042,7 @@ export const Pane = React.memo(function Pane({
       const el = scroller.current;
       if (!el || document.querySelector('[aria-modal="true"]') || e.altKey || e.metaKey) return;
       const t = e.target as HTMLElement;
-      const inComposer = !!t.closest?.('.composer');
+      const inComposer = !!t.closest?.('.composer') && !t.closest('.sc-browse');
       if (!inComposer && t.closest?.('input, textarea, select, .cm-editor, [contenteditable="true"], .pcard')) return;
       const stop = () => (e.preventDefault(), e.stopPropagation());
       const go = (top: number) => {
@@ -1408,6 +1411,12 @@ export const Pane = React.memo(function Pane({
     attach: (blob) => {
       if (!attachRef.current) return false;
       attachRef.current(blob);
+      return true;
+    },
+    browse: () => {
+      if (transcriptMode) setExpanded(false); // it hides the prompt
+      if (!browseRef.current || !active || card || view.tab !== 'chat') return false;
+      browseRef.current();
       return true;
     },
     toggleFollowEdits,
@@ -2509,6 +2518,7 @@ export const Pane = React.memo(function Pane({
                     agentOpen={!!agent || !!task || !!runShown}
                     dropRef={dropRef}
                     attachRef={attachRef}
+                    browseRef={browseRef}
                     onSubmit={cb.submit}
                     onShell={cb.runShell}
                     onInterrupt={cb.interrupt}

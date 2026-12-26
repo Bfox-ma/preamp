@@ -34,7 +34,7 @@ import { linkInfo } from '../../core/orchestration';
 import { openOrder } from '../../core/recents';
 import { TideDefs } from './ActivityMark';
 import { Rail, RailStrip, StripPeek, type RailProps } from './Sidebar';
-import { compactRuleOf, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, FOLLOW_NOTE } from './common';
+import { compactRuleOf, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, FOLLOW_NOTE, BROWSE_EVENT } from './common';
 import { RENAME_EVENT, draggedId, endSessionDrag, RAIL_FILTER_EVENT, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
 import { NEW_PROJECT_EVENT } from './common';
 import { limitAccounts, Settings, type SettingsTab } from './Accounts';
@@ -82,6 +82,7 @@ const WINDOW_VIEWS: Record<string, { names: string[]; tabs?: string[][]; on: num
   'focus-3': { names: ['Atlas checkout', 'phase 2 copy', 'Release notes'], on: 1 },
   'focus-rest': { names: ['renderers demo', 'Order sync', 'New session', 'Release notes'], on: 0 },
   quiet: { names: FOUR, on: 1 },
+  'slash-grid': { names: FOUR, on: 0 }, 'skills-grid': { names: FOUR, on: 0 },
   ...Object.fromEntries(['meters', 'meters-pop', 'meters-narrow', 'meters-focus', 'wrapup', 'wrapup-pop', 'wrapup-focus'].map((v) => [v, { names: AIS.map((t) => t[0]), tabs: AIS, on: 0 }])),
   'meters-split': { names: [AIS[1][0], AIS[2][0]], tabs: [[AIS[1][0], AIS[0][1], AIS[3][1]], AIS[2]], on: 0 },
   'quiet-marks': { names: ['Atlas checkout', 'Harbor', 'renderers demo', 'Release notes'], on: 0 },
@@ -715,6 +716,32 @@ export function App() {
     };
     setTimeout(put, 60);
   };
+  /** The Skills key: that session's window and Chat tab first, then its '/' sheet; the prompt may still be on its way in. */
+  const browseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const browseRef = useRef<(laneId?: string) => void>(() => {});
+  browseRef.current = (laneId = L.focused) => {
+    clearTimeout(browseTimer.current);
+    const l = L.lanes.find((x) => x.id === laneId);
+    if (!l) return;
+    if (l.following) return say(FOLLOW_NOTE);
+    if (l.status === 'waiting') return say('Answer the box in the chat first, then open the skills');
+    if ((views[laneId]?.tab ?? 'chat') !== 'chat') setViews((v) => ({ ...v, [laneId]: { ...v[laneId], tab: 'chat' } }));
+    setAppView('lanes');
+    if (laneId !== L.focused) focusSession(laneId, true);
+    let tries = 0;
+    const put = () => {
+      // The palette gives the keyboard back as it closes: not before that.
+      if (!modalOpen() && apis.current[laneId]?.browse()) return;
+      if (++tries < 20) browseTimer.current = setTimeout(put, 60);
+      else say("This session's prompt is not open, so its skills cannot be shown");
+    };
+    put();
+  };
+  useEffect(() => {
+    const fn = (e: Event) => browseRef.current((e as CustomEvent<string | undefined>).detail ?? undefined);
+    window.addEventListener(BROWSE_EVENT, fn);
+    return () => window.removeEventListener(BROWSE_EVENT, fn);
+  }, []);
   /** A race just started (/race): both racers side by side, in front of the tabs already there. */
   const racesSeen = useRef(new Set<string>());
   useEffect(() => {

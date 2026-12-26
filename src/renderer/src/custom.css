@@ -729,8 +729,22 @@
 /* 52px: .st-pin and its margins. The caps below keep .pc-strip and Send in the part of the dock that shows. */
 :root[data-theme="night"] .transcript-wrap { min-height: 52px; overflow-y: clip; } /* .st-pin and one row are higher: without the clip they run under .dock */
 :root[data-theme="night"] .dock { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
-/* .sc-sheet opens upwards, out of the dock. */
-:root[data-theme="night"] .dock:has(.sc-sheet) { overflow: visible; }
+/* In the top layer, over the windows: useSheetPlace (Commands.tsx) sets its place and size. */
+:root[data-theme="night"] .pc-card .sc-sheet { position: fixed; inset: auto; padding: 0; overflow: hidden; color: var(--ink-1); }
+:root[data-theme="night"] .sc-list { flex: 0 1 auto; container-type: inline-size; display: flex; flex-direction: column; min-height: 0; padding: 4px 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+:root[data-theme="night"] .sc-sheet > :is(.sc-find, .sc-foot) { flex: none; }
+:root[data-theme="night"] .sc-sheet > .sc-foot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .sc-list > * { flex: none; }
+:root[data-theme="night"] .sc-list > .sc-sep { height: 0; margin: 4px 0; }
+:root[data-theme="night"] .sc-list .sc-name { max-width: 42cqw; }
+:root[data-theme="night"] .pc-card .sc-list > .sc-row { grid-template-columns: 2ch auto minmax(0, 1fr) auto auto 18px; gap: 0 8px; }
+:root[data-theme="night"] .sc-none { padding: 14px 16px; font: 400 13px/20px var(--ui-font); color: var(--ink-2); }
+:root[data-theme="night"] .sc-find { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--st-line-2); color: var(--ink-3); }
+:root[data-theme="night"] .sc-find > input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font: 400 14px/20px var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .sc-find > input::placeholder { color: var(--ink-hint); }
+:root[data-theme="night"] .pc-card .sc-browse { animation: cl-pop var(--spring-small-t) var(--spring-small); }
+:root[data-theme="night"] .sc-browse > .sc-list { flex: 1; }
+:root[data-theme="night"] .sc-browse .sc-row { min-height: 32px; }
 :root[data-theme="night"] .dock > * { flex: none; }
 :root[data-theme="night"] .composer textarea { max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
 :root[data-theme="night"] .composer.qc-grown textarea { min-height: min(9em, max(48px, calc(100cqh - 300px))); max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
@@ -1454,6 +1468,8 @@
 :root[data-theme="night"] .sb-key { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: var(--r8, 8px); font: 400 13px/18px var(--ui-font); color: var(--ink-2); transition: background-color 0.18s var(--ease-out), color 0.18s var(--ease-out); }
 :root[data-theme="night"] .sb-key:is(:hover, [aria-expanded='true']) { background: var(--st-hover); color: var(--ink-0); }
 :root[data-theme="night"] .sb-key.rl-menu { padding: 0 7px; }
+:root[data-theme="night"] .sb-foot > .sb-skills { margin-right: auto; }
+:root[data-theme="night"] .sb-strip > .sb-foot > .sb-skills { margin-right: 0; }
 :root[data-theme="night"] .sb-crash { position: absolute; right: 3px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--err); }
 :root[data-theme="night"] .rl-layout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px 8px 8px; }
 :root[data-theme="night"] .rl-layout > button { display: grid; justify-items: center; gap: 6px; padding: 10px 0 8px; border-radius: var(--r8, 8px); font: 500 12px/1 var(--ui-font); color: var(--ink-3); }

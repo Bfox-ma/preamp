@@ -19,6 +19,9 @@ export const runInTerm = (laneId: string, cmd: string) => window.dispatchEvent(n
 /** Details' Outline: the chat at one of your prompts: detail = { laneId, eid }. */
 export const JUMP_TURN_EVENT = 'quill:jump-turn';
 export const jumpToTurn = (laneId: string, eid: string) => window.dispatchEvent(new CustomEvent(JUMP_TURN_EVENT, { detail: { laneId, eid } }));
+/** The Skills key: the '/' sheet to browse, on a session's prompt (the focused one when none is named). */
+export const BROWSE_EVENT = 'quill:browse-commands';
+export const browseCommands = (laneId?: string) => window.dispatchEvent(new CustomEvent<string | undefined>(BROWSE_EVENT, { detail: laneId }));
 /** Commit in the Changes tab and Details: the session's own agent does it. */
 export const COMMIT_PROMPT = 'Commit the uncommitted work in this session with a clear message.';
 export const openMcpIn = (laneId: string) => window.dispatchEvent(new CustomEvent(MCP_EVENT, { detail: { laneId } }));
