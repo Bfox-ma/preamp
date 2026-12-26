@@ -86,7 +86,12 @@ await run('meters', '1440x900', async (d, app) => {
   await sleep(200);
   check('a second click closes it', !(await pop(d)));
 
-  for (let i = 0; i < 200 && !(await d.js<boolean>(`document.activeElement.matches('.mts > .mt')`)); i++) await d.key('Tab');
+  // From the + of the same window: Tab into another window goes on to that one's prompt.
+  await d.click(await d.inside(ATLAS, '.wt-add'));
+  await sleep(200);
+  await d.key('Escape');
+  await sleep(100);
+  await d.key('Tab');
   const on = `document.activeElement.getAttribute('aria-label')`;
   const from = await d.js<string>(on);
   await d.key('Enter');
