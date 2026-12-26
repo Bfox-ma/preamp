@@ -148,6 +148,7 @@ back from the end of the transcript instead of copying it.
 | `src/core/checkpoints.ts` | file checkpoints for Codex and Antigravity sessions (`FileCheckpoints`): a shadow git store per folder in the app's data, a snapshot before each message, rewind restores the files the agent edited since | [antigravity-plan](antigravity-plan.md) |
 | `src/core/council.ts` | the Council: prompts, reply parsing (`parseTurn()`, `parseVerdict()`), the speaking order and `CouncilRoom` (blind round 1, then turn by turn, the verdict) | [council](systems/council.md) |
 | `src/core/playbooks.ts` | Claude Code's skills and commands on other agents: parsing, `$ARGUMENTS`, the / menu rows | [commands](systems/commands.md) |
+| `src/core/wrapup.ts` | handoff and compact prompts, engine-specific compact commands, and the pure wrap-up reducer and status line | [commands](systems/commands.md) |
 | `src/core/planreview.ts` | the plan box on Codex and Antigravity: what counts as a plan, what an answer does | [permissions](systems/permissions.md) |
 | `src/core/renderers.ts` | what the chat renderers recognise in a reply: colours, times, blanks in commands, page paths, folder trees, local HTTP requests, SVG, JSON | [chat-transcript](systems/chat-transcript.md) |
 | `src/core/secrets.ts` | which secret names and values are allowed, and hiding values in output | [secrets](systems/secrets.md) |
