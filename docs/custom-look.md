@@ -150,11 +150,12 @@ tool rows use `--cli`, which is `--code-font`.
 | The More list (its menus are fixed inside it, so no scale) | fade, `--clear-t` | at once |
 | Hover and preview cards, toast, find | opaque in `--clear-t`, small spring | at once |
 | Usage, project and context popovers | the same | a copy fades, `--shut-t` |
-| Dialogs, the browse sheet | the same; what dims the page behind, `--fade-t` | a copy of both fades, `--quick-t` |
+| The browse sheet | the same; its scrim, `--fade-t` | a copy of both fades, `--quick-t` |
+| Dialogs | small spring; the dialog is inside what dims the page, which fades in `--fade-t` and the dialog with it | the same |
 | Windows changing layout, focus mode | width, height and place, window spring; a window that is new fades in | the same |
 | A summary card | at once | at once |
 | Details, the sidebar | the edge by `clip-path`, window spring, at full opacity | `--shut-t` |
-| The sidebar over the windows (from its strip, or compact) | slides, `--fade-t` | `--shut-t` |
+| The sidebar over the windows (from its strip, or compact) | slides, `--fade-t`; from its strip also a fade, `--clear-t` | `--shut-t` |
 | The prompt area | its row, 150ms `--ease-out` | `--shut-t` |
 | A tab | its width, small spring | `--shut-t`, then it is unmounted (`Gone`) |
 | A folder in the sidebar | its row, `--fade-t` | `--shut-t` |
@@ -167,7 +168,7 @@ tool rows use `--cli`, which is `--code-font`.
 | The `/` menu, queued rows, suggestions, a tab in view's content | at once | at once |
 
 - Nothing over 280ms. Endless ones (the Tide, a blinking bullet) are listed by name in `scripts/audit-motion.ts`.
-- What closes stops taking input and gives the keyboard back at once: the copy (`leave()`) is inert. A query for something open has to leave copies out: `:not([inert])`.
+- What closes stops taking input and gives the keyboard back at once: the copy (`leave()`) is inert, goes as soon as a dialog or another sheet opens, and is not made for what is still on its way in. A query for something open has to leave copies out: `:not([inert])`.
 - **Reduced motion** stops every animation and transition, fades included (`styles.css`; `motion()` returns nothing), and smooth scrolling asked for in code (`glide()`; a new `scrollTo` or `scrollIntoView` uses it).
   It keeps the fade at the edge of the tab strip and the sidebar's strip that says there is more: it moves only as you scroll.
 - Nothing moves at launch, while typing, or because a list is drawn again. A CSS animation runs again each time a kept pane is shown: what arrives in a pane uses `arrive()`.

@@ -116,8 +116,8 @@ page once with a recorder in it (first paint), then does the steps of `VIEWS` wi
 
 - **Fails on**: a time over 280ms or an easing that is no token of `custom.css`, first paint included; a move at first paint or on a step marked `still` (typing, waiting); a step whose `moves` (class and property) did not all move or whose `end` is not true of the page; a step that could not be done; and anything at all, computed transitions included, under reduced motion.
 - **Not a move**: paint alone, by exact property name (`PAINT`). It may fade at first paint and while typing, but its time and curve are checked. With any other property in the same animation it is a move.
-- **Exempt**: endless animations listed in `LOOPS`, and scroll-driven ones.
-- **Not seen**: smoothness (the window is off-screen), scrolling from code, a state no step opens. A new thing that moves needs a step.
+- **Exempt**: endless animations listed in `LOOPS`, and the two overflow fades that go by the scrolling (`wt-more`, `sb-more`).
+- **Not seen**: smoothness (the window is off-screen), scrolling from code (but a hunk picked in Changes), a state no step opens. A new thing that moves needs a step.
 - `--frames <dir> [--only <strip,strip>]` writes five PNGs of each strip in `STRIPS`, held at 0, 20, 45, 70 and 100%, and `frames.json`.
 
 ## Key symbols

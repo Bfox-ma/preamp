@@ -176,6 +176,19 @@ await run('slash-grid', '1440x900', async (d, app) => {
   check('a press beside it closes it and does nothing else', !(await sheet(d)) && (await d.focusIn(REACH)) && (await d.active()).includes(REACH), await d.active());
 
   const settings = `!!document.querySelector('.set-win[aria-modal]')`;
+  // Keys from inside the page, frames apart at most: the closing copies last 100 ms.
+  const PRESS = `const press = (key, ctrlKey) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, code: key === ',' ? 'Comma' : key, ctrlKey, bubbles: true, cancelable: true })), frame = () => new Promise(requestAnimationFrame), copies = () => document.querySelectorAll('.sc-sheet[inert], .sc-scrim[inert], .modal-bg[inert]').length;`;
+  await open(d);
+  await sleep(300);
+  const swap = await d.js<[number, boolean, number]>(`await (async () => { ${PRESS} press('Escape'); await new Promise((r) => setTimeout(r)); const left = copies(); press(',', true); await frame(); return [left, ${settings}, copies()]; })()`);
+  check('browsing closed, Settings opened at once: no closing copy over it', swap[0] === 2 && swap[1] && swap[2] === 0, swap);
+  await sleep(300);
+  await d.key('Escape');
+  await sleep(250);
+  const early = await d.js<[boolean, number, boolean]>(`await (async () => { ${PRESS} press(',', true); await frame(); await frame(); const was = ${settings}; press('Escape'); await new Promise((r) => setTimeout(r)); return [was, copies(), ${settings}]; })()`);
+  check('Settings closed on its way in: gone at once, no copy to flash', early[0] && early[1] === 0 && !early[2], early);
+  await sleep(200);
+  await clear(d, REACH);
   for (const how of ['browse', 'menu']) {
     if (how === 'browse') await open(d);
     else await d.type('/');

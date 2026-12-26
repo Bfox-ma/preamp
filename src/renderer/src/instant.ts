@@ -99,7 +99,8 @@ export function arrive(el: Element, as: 'fade' | 'pop' | 'slide' | 'ask' = 'fade
 /** In the cleanup of a layout effect: React takes el away at once, and an inert copy fades in its place. */
 export function leave(el: HTMLElement, time: '--shut-t' | '--quick-t', scale = 1) {
   const how = motion(time, '--ease-out');
-  if (!how) return;
+  // Still on its way in: a copy would start at full opacity and size, a flash.
+  if (!how || el.getAnimations({ subtree: true }).some((a) => a instanceof CSSAnimation && /^cl-(pop|fade)$/.test(a.animationName) && a.playState === 'running')) return;
   const copy = el.cloneNode(true) as HTMLElement;
   copy.inert = true;
   const [was, now] = [el, copy].map((x) => [x, ...x.querySelectorAll<HTMLElement>('*')]);
@@ -108,7 +109,11 @@ export function leave(el: HTMLElement, time: '--shut-t' | '--quick-t', scale = 1
   if (el.popover) copy.showPopover();
   was.forEach((x, i) => x.scrollTop && (now[i].scrollTop = x.scrollTop));
   for (const a of copy.getAnimations({ subtree: true })) a.cancel(); // its entrance would run again
-  copy.animate({ opacity: [+getComputedStyle(el).opacity, 0], scale: [1, scale] }, how).onfinish = () => copy.remove();
+  // The sheet's is in the top layer: over any dialog. Seen before the next frame.
+  const over = new MutationObserver(() => document.querySelector('[aria-modal="true"], .sc-sheet:not([inert])') && done());
+  const done = () => (over.disconnect(), copy.remove());
+  over.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-modal'] });
+  copy.animate({ opacity: [1, 0], scale: [1, scale] }, how).onfinish = done;
 }
 
 // ---- one clock per interval for every ticking label ('2m 14s', '4m ago', spinners).

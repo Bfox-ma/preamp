@@ -2,7 +2,7 @@
 // Usage: npx tsx scripts/audit-motion.ts [--report-only] [--app <dir>] [--only <view,view>] [--frames <outDir>]   (after a build)
 // Fails on: over MAX_MS; an easing that is no token; more than paint moving at first paint or on a still step; a step whose own
 // target and property did not move, or whose end state is not there; anything but a scroll-driven cue under prefers-reduced-motion.
-// --frames writes PNG strips instead, held at fixed times. Not seen: smoothness, a state no step opens.
+// --frames writes PNG strips instead, held at fixed times. Not seen: smoothness, a state no step opens, a scroll from code but the ruler's.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sleep } from './perf/cdp';
@@ -20,7 +20,7 @@ type Seen = { what: string; prop: string; ms: number; delay: number; ease: strin
 type Step = {
   name: string;
   act: (d: D, app: App) => Promise<unknown>;
-  /** What has to move: [class in its first three, property] each. */
+  /** What has to move: [one of its first three classes, property] each. */
   moves?: [string, string][];
   /** Nothing may. */
   still?: true;
@@ -41,7 +41,7 @@ const RECORDER = String.raw`(() => {
       const props = a.transitionProperty ? [a.transitionProperty] : [...new Set(keys.flatMap((k) => Object.keys(k)))].filter((k) => !/^(offset|computedOffset|easing|composite)$/.test(k));
       const own = a.transitionProperty || !a.animationName;
       if (M.hold && t.endTime < 1000) { a.pause(); a.currentTime = 0; }
-      M.list.push({ what: label(a), prop: props.join(' '), ms: t.duration, delay: t.delay, ease: own && t.easing !== 'linear' ? t.easing : keys[0]?.easing ?? t.easing, loop: t.iterations === Infinity, scroll: !!a.timeline && !(a.timeline instanceof DocumentTimeline), anim: a.animationName || '' });
+      M.list.push({ what: label(a), prop: props.join(' '), ms: t.duration, delay: t.delay, ease: own && t.easing !== 'linear' ? t.easing : keys[0]?.easing ?? t.easing, loop: t.iterations === Infinity, scroll: ['wt-more', 'sb-more'].includes(a.animationName), anim: a.animationName || '' });
     }
   };
   // Events as well as frames: an off-screen window can skip some.
@@ -151,16 +151,16 @@ const VIEWS: Record<string, Step[]> = {
     },
     { name: 'compact while it works: the queued row', still: true, end: there('.pane.active .pc-queue'), act: async (d) => { await sleep(600); await d.click(await d.inside(ATLAS, '.mt-pill')); } },
     { name: 'Cancel', end: gone('.pane.active .pc-queue'), act: async (d, app) => { await sleep(600); await d.click(await d.inside(ATLAS, '.pc-queue-btn')); await patch(app, await d.js(`document.querySelector('.pane.active').dataset.pane`), { ctxPct: 46 }); } },
-    { name: 'drag a session over a window: the drop zones', moves: [['pnx-drop', 'opacity']], act: dragOver },
+    { name: 'drag a session over a window: the drop zones', moves: [['pnx-drop', 'opacity']], end: gone('.drop-zone'), act: dragOver },
   ],
   'details-busy': [
     idle,
     key('Details to its strip', 'ctrl+i', { moves: [['details-rail', 'clipPath']], end: there('.details-rail') }),
     key('Details from its strip', 'ctrl+i', { moves: [['inspector', 'clipPath']], end: there('.inspector.df') }),
-    { name: 'show a section from the strip', moves: [['now-', 'backgroundColor']], end: `${there('.inspector.df')} && ${gone('.now-lit')}`, act: async (d) => { await d.key('ctrl+i'); await sleep(400); await d.click((await d.at(`document.querySelector('.dr-b')`))!); await sleep(900); } },
+    { name: 'show a section from the strip', moves: [['now-needs', 'backgroundColor']], end: `${there('.inspector.df')} && ${gone('.now-lit')}`, act: async (d) => { await d.key('ctrl+i'); await sleep(400); await d.click((await d.at(`document.querySelector('.dr-b')`))!); await sleep(900); } },
     rest('hover card on a usage row', '.now-usage .sd-meter, .now-usage button', { moves: popped('hv-card'), end: there('.hv-card') }),
     rest('and off it', '.pane .transcript', { end: gone('.hv-card') }),
-    press('open a section', '.now-fold[aria-expanded="false"]', { moves: [['', 'translate'], ['now-chev', 'transform']], end: there('.now-fold[aria-expanded="true"]') }),
+    press('open a section', '.now-fold[aria-expanded="false"]', { moves: [['now-open', 'translate'], ['now-open', 'opacity'], ['now-chev', 'transform']], end: there('.now-fold[aria-expanded="true"]') }),
     press('and close it', '.now-fold[aria-expanded="true"]', { moves: [['now-chev', 'transform']], end: gone('.now-fold[aria-expanded="true"]') }),
     key('the sidebar to its strip', 'ctrl+shift+l', { moves: [['sb-strip', 'opacity']], end: there('.sb-strip') }),
     key('and back', 'ctrl+shift+l', { moves: [['sb', 'clipPath']], end: gone('.sb-strip') }),
@@ -213,6 +213,18 @@ const VIEWS: Record<string, Step[]> = {
       act: async (d) => { await sleep(500); const p = await d.at(`document.querySelector('.pane.active .wt-tab.on')`); for (const type of ['mousePressed', 'mouseReleased']) await d.mouse(type, p!.x, p!.y, { button: 'middle', buttons: type === 'mousePressed' ? 4 : 0 }); },
     },
   ],
+  changes: [
+    {
+      name: 'a hunk picked on the ruler: scrolled there',
+      end: `window.__scrolled === (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth')`,
+      act: async (d) => {
+        await d.js(`(() => { window.__scrolled = ''; const real = window.__into ??= Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { window.__scrolled = o?.behavior ?? ''; return real.call(this, o); }; return 1; })()`);
+        // The ruler is there only side by side, in a wide window.
+        if (!(await d.at(`document.querySelector('.st-ruler')`))) for (const k of ['ctrl+i', 'ctrl+shift+l']) await d.key(k).then(() => sleep(1200));
+        await d.click((await d.at(`document.querySelector('.st-ruler > i:last-child')`))!);
+      },
+    },
+  ],
   'quiet-marks': [idle],
   blank: [idle],
   split: [idle],
@@ -246,6 +258,8 @@ async function dragOver(d: D, _app?: unknown, drop = false) {
     await d.page.send('Input.dispatchDragEvent', { type, x: to.x, y: to.y, data: got });
     if (!drop) await sleep(200);
   }
+  // Off the windows first: CDP's dragCancel sends no dragleave, which a real one does.
+  if (!drop) await d.page.send('Input.dispatchDragEvent', { type: 'dragOver', x: from.x, y: from.y, data: got });
   if (!drop) await d.page.send('Input.dispatchDragEvent', { type: 'dragCancel', x: to.x, y: to.y, data: got });
   await d.mouse('mouseReleased', to.x, to.y);
   await d.page.send('Input.setInterceptDrags', { enabled: false });
@@ -316,7 +330,7 @@ async function audit() {
           if (s.still) for (const x of moving) fail(`has to stay still, "${s.name}": ${line(x)}`);
           for (const [c, p] of s.moves ?? []) {
             // Only what the step names: an overlay's fade is not the tab's.
-            if (!seen.some((x) => !x.loop && x.what.includes(c && `.${c}`) && propsOf(x).includes(p))) fail(`${view || 'main'}: "${s.name}" did not move ${c || 'anything'} by ${p}`);
+            if (!seen.some((x) => !x.loop && x.what.split(/[.:]/).includes(c) && propsOf(x).includes(p))) fail(`${view || 'main'}: "${s.name}" did not move ${c} by ${p}`);
           }
           console.log(`  ${s.name}${moving.length ? '' : ': nothing moves'}`);
           for (const l of new Set(moving.map(line))) if (!printed.has(s.name + l)) (printed.add(s.name + l), console.log(`      ${l}`));

@@ -40,7 +40,7 @@ export function Opened({ k, className, children }: { k: string; className?: stri
   useLayoutEffect(() => {
     if (opening === k) arrive(box.current!, 'slide');
   }, []);
-  return <div ref={box} className={className}>{children}</div>;
+  return <div ref={box} className={`now-open${className ? ` ${className}` : ''}`}>{children}</div>;
 }
 const planKey = (plan: Now['plan']) => plan?.items.map((t) => `${t.id}:${t.state}`).join('|') ?? '';
 
