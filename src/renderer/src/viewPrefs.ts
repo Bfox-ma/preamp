@@ -81,8 +81,8 @@ export const toggleNowHeader = nowHeader.toggle;
 export const useNowHeader = nowHeader.use;
 
 /**
- * The Details rack (right-click Details, or Rack in its head): the units' order, which are off or folded, and the
- * display's size. The same for every session, open or collapsed. Shapes, defaults and presets: core/viewprefs.ts.
+ * The Details rack (right-click Details, or the menu key in its head): the units' order, which are off or folded, and
+ * Usage's size. The same for every session, open or collapsed. Shapes, defaults and presets: core/viewprefs.ts.
  */
 const RACK_KEYS = { order: 'quill.detailsOrder', hidden: 'quill.detailsHidden', folds: 'quill.detailsFolds', display: 'quill.detailsDisplay' } as const;
 const rackSubs = new Set<() => void>();
@@ -112,8 +112,6 @@ export const useDetailsHidden = () => useDetailsRack().hidden;
 export const useDetailsDisplay = () => useDetailsRack().display;
 export const toggleDetailsUnit = (id: DetailsUnit) => setRack({ hidden: flip(rack.hidden, id) });
 export const toggleDetailsFold = (id: DetailsUnit) => setRack({ folds: flip(rack.folds, id) });
-/** Ctrl T: the unit shown and open, wherever it was. */
-export const showDetailsUnit = (id: DetailsUnit) => setRack({ hidden: rack.hidden.filter((x) => x !== id), folds: rack.folds.filter((x) => x !== id) });
 export const foldAllDetails = (fold: boolean) => setRack({ folds: fold ? [...DETAILS_UNITS] : [] });
 export const moveDetailsUnit = (id: DetailsUnit, dir: -1 | 1) => setRack({ order: movedUnit(rack.order, id, dir) });
 export const setDetailsDisplay = (display: DetailsDisplay) => setRack({ display });

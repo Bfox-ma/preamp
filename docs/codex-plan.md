@@ -1,7 +1,7 @@
 # Codex sessions: the plan (2026-12-11)
 
 Goal: a session can run on Codex (GPT, through your ChatGPT plan's `codex login`) and look and behave like any
-other session: the chat, tool rows, approvals, diffs, Details, the rail's wave, resume, limits in the title bar.
+other session: the chat, tool rows, approvals, diffs, Details, the rail's wave, resume, limits in the rail head.
 This is step 1 of the foundation plan (the agent engine interface, `docs/foundation-plan.md`) with Codex as its
 first second engine. Today Codex only does one-shot reviews (`/codex-review`, `src/core/codex.ts`).
 
@@ -94,8 +94,7 @@ Each phase ends usable, checked (`npm run check` plus a real run where it touche
    in a temp folder, one turn that runs a command and edits a file, answer the approval, interrupt a second turn,
    resume the thread. Pins what the events look like before anything depends on them.
 2. **Codex as an account** (half a day). Accounts gain a kind: Claude (today) or Codex (the `codex login`, read
-   with account/read: email, plan). Its rate-limit windows feed the title bar scale and the hover card in the
-   account's colour, like any other account. Useful on its own.
+   with account/read: email, plan). Its rate-limit windows feed the rail head's table and its hover card, like any other account. Useful on its own.
 3. **The engine seam** (a day). Main talks to a session through an engine interface taken from what it calls today
    (about 50 methods on `Session` plus `state` and `subscribe`) and a capabilities list (rewind, sub-agents, plan
    mode, hooks, slash commands, context breakdown, skills). `Session` becomes the Claude engine unchanged; the UI
@@ -159,7 +158,7 @@ Each phase ends usable, checked (`npm run check` plus a real run where it touche
      for real: Codex spawns agents only with its multi-agent feature on. No agents panel for them.
    - Windows: windowsSandbox/readiness is asked once; when not ready a line says so (the app never runs the
      setup, which changes the system).
-   - Codex's plan limits already reach the title bar, Details, Usage and the prompt strip (phase 2,
+   - Codex's plan limits already reach the rail head, Details, Usage and the prompt strip (phase 2,
      src/main/codexAccount.ts; a Codex session's account id is `codex`).
    Real run: the `new` part of `scripts/check-codex-session.ts` adds rename, preview, archive and /hooks.
    Still open: a demo Codex session for screenshots (demo seeding builds only Claude sessions), the question box

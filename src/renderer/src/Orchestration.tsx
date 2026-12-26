@@ -39,17 +39,26 @@ export const TeamKey = React.memo(function TeamKey({ lanes, strip }: { lanes: La
   const n = links.length;
   return (
     <button
-      className={`${strip ? 'strip-btn sw-servers' : 'pk-k rl-key'}${n ? '' : ' dim'}${shown ? ' on' : ''}`}
+      className={`${strip ? 'strip-btn sw-team' : 'pk-k rl-key'}${n ? '' : ' dim'}${shown ? ' on' : ''}`}
       aria-label={strip ? `Orchestration, ${n} linked` : undefined}
       tabIndex={-1}
       onClick={() => window.dispatchEvent(new Event(OPEN_TEAM))}
       title={`Orchestration: which sessions work together${n ? `, ${n} linked` : ''}${paused ? ', watches paused' : ''}`}
     >
-      <span className="rl-key-top">
-        <span className={`hf-lamp ${paused ? 'warn' : n ? 'lit' : 'off'}`} aria-hidden="true" />
-        {n > 0 && <span className="rl-key-n">{n}</span>}
-      </span>
-      <span className="pk-g">Team</span>
+      {strip ? (
+        <>
+          <Ico n="agents" />
+          {n > 0 && <span className={`sw-badge${paused ? ' warn' : ''}`}>{n}</span>}
+        </>
+      ) : (
+        <>
+          <span className="rl-key-top">
+            <span className={`hf-lamp ${paused ? 'warn' : n ? 'lit' : 'off'}`} aria-hidden="true" />
+            {n > 0 && <span className="rl-key-n">{n}</span>}
+          </span>
+          <span className="pk-g">Team</span>
+        </>
+      )}
     </button>
   );
 });

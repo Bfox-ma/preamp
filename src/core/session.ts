@@ -18,6 +18,8 @@ import { thoughtPreview } from './turns.js';
 import { SYNTHETIC, noteTag, COMPACT_MARK, cleanPrompt, notTyped, queuedPrompt, type TaskNotice, noticeText, queueOp, dropQueued, shownQueue, noticeOf, INTERRUPT_MARK, REJECTED, AUTO_DENIED, RULE_DENIED, type Verdict, verdictOf, TASK_TOOLS, NOTICE_MS, INTERRUPTED_NOTE, INTERRUPTED, pathsIn, quote } from './lines.js';
 import { BASH_TAG, SHELL_CONTEXT_CAP, ANSI, capText, shellEnv, killTree } from './shell.js';
 import { slicer, transcriptExtras, agentLogsOf, AGENT_QUIET_MS, metaFinished, mtimeOf, ownDir, transcriptFile, locateTranscript, readLines, peerEntry, sysEntry, attachEntry, recallEntry, LIVE_TAIL_MS, LIVE_TAIL_IDLE_MS, liveAttachLine, attachIndex, type LiveTail, type Usage, type Block } from './transcript.js';
+import { tidyTitle } from './title.js';
+import { TitleTail } from './titletail.js';
 import { IDLE_MS, WAIT_MS, FOLLOW_POLL_MS, NO_ASK, ALWAYS_ASK, EDIT_TOOLS, type FollowSig, sigOf, FOLLOW_NOTE, SAFE_CUT, type Follower } from './follow.js';
 import { limitReset, apiErrorNote, apiErrorEntry, AUTO_CONTINUE_HORIZON, endNote } from './limits.js';
 export type { WorkflowAgent, WorkflowAgentState, WorkflowRun } from './workflows.js';
@@ -120,8 +122,6 @@ export class Session implements Engine {
   private outByMsg = new Map<string, number>();
   /** The busy stretch's tokens from earlier segments (a steer answered mid-turn), so the count keeps going. */
   private segBase = 0;
-  /** Of turnTokens, how many are already in totalTokens (each segment's result adds only its own). */
-  private tokensCounted = 0;
   private turnCalls: ToolCall[] = [];
   /** The assistant entry currently receiving streamed text, if any. */
   private live?: Extract<Entry, { kind: 'assistant' }>;
@@ -131,8 +131,12 @@ export class Session implements Engine {
   private disposed = false;
   /** A load() is under way (until its second pass is done): prompts queue, another load is ignored. */
   private loading = false;
+  private readonly titles: TitleTail;
   /** Bumped by reset(): a load that yielded and finds it changed was overtaken (a /clear, another conversation). */
   private loadGen = 0;
+  get resets() {
+    return this.loadGen;
+  }
   /** Feeds user messages into the long-lived Claude process. */
   private inbox?: { push: (m: SDKUserMessage) => void; close: () => void };
   /** Resolves the promise send() returned when its turn ends. */
@@ -223,6 +227,7 @@ export class Session implements Engine {
   ) {
     const mode = opts.mode ?? settingsMode(cwd);
     this.ctxSteps = new CtxSteps(cwd);
+    this.titles = new TitleTail(cwd, (t) => this.takeTitle(t) && this.emit(), (n) => this.state.busy || n % 5 === 0);
     this.state = {
       ...fresh(),
       model: 'default',
@@ -365,6 +370,7 @@ export class Session implements Engine {
     this.disposed = true;
     this.stopFollow();
     this.stopLiveTail();
+    this.titles.close();
     clearTimeout(this.autoTimer);
     clearTimeout(this.noticeTimer);
     clearInterval(this.quietTimer);
@@ -510,6 +516,7 @@ export class Session implements Engine {
     if (this.state.busy && !this.state.follow) return;
     this.stopFollow();
     this.stopLiveTail();
+    this.titles.unbind();
     clearTimeout(this.autoTimer);
     this.closeQuery();
     this.resumePlan = undefined;
@@ -546,7 +553,7 @@ export class Session implements Engine {
    * Load a saved session's transcript and continue it on the next prompt. With follow, another process
    * (the terminal) is still writing it: show it read-only and stream its new lines in (live follow).
    */
-  async load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>) {
+  async load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>, inheritedTitle?: string) {
     if (this.follower) {
       // Switching away from a followed conversation (or re-reading it after the file was cut short).
       this.stopFollow();
@@ -611,7 +618,8 @@ export class Session implements Engine {
     this.state.queue = queued;
     this.state.loading = loading; // reset dropped it; still loading until the transcript is in
     const fallback = new Date(when ?? Date.now());
-    this.state.sessionId = sessionId;
+    this.bindId(sessionId, extras.readTo);
+    this.state.inheritedTitle = inheritedTitle;
     let prev: string | undefined;
     let sig: FollowSig | undefined;
     let safe: string | undefined;
@@ -777,7 +785,10 @@ export class Session implements Engine {
       if (cut >= 0) this.state.entries = this.state.entries.slice(0, cut);
       this.resumePlan = { sessionId: plan.sessionId, at: plan.at, fork: plan.fork };
       this.lastChainUuid = plan.at;
-      if (plan.detached) this.state.sessionId = undefined;
+      if (plan.detached) {
+        this.state.title = undefined; // not inherited: a fork made with forkFrom() has its own name
+        this.bindId(undefined);
+      }
     }
     this.push({ kind: 'info', at: new Date(), text: plan ? (plan.fork && !plan.at ? 'Forked: your next prompt starts a copy, the original stays as it is' : 'Restored to the rewind point') : 'Resumed conversation' });
     this.emit();
@@ -1017,6 +1028,28 @@ export class Session implements Engine {
     })();
   }
 
+  private takeTitle(title: string): boolean {
+    const changed = this.state.title !== title;
+    this.state.title = title;
+    return changed;
+  }
+
+  /** The only way to change sessionId: a title belongs to one transcript, and a fork's file may have none. The old
+   *  one is inherited; a new conversation goes through reset(), which leaves none. */
+  private bindId(id: string | undefined, readTo = 0) {
+    if (this.state.sessionId === id) return;
+    this.state.sessionId = id;
+    this.state.inheritedTitle = tidyTitle(this.state.title) ?? this.state.inheritedTitle;
+    this.state.title = undefined;
+    if (id) this.titles.bind(id, readTo);
+    else this.titles.unbind();
+  }
+
+  /** state.title is up to date with the transcript once this settles. */
+  readTitle(): Promise<void> {
+    return this.titles.read();
+  }
+
   private stopLiveTail() {
     if (!this.liveTail) return;
     clearInterval(this.liveTail.timer);
@@ -1076,6 +1109,7 @@ export class Session implements Engine {
 
   private startFollow(init: Omit<Follower, 'watchers' | 'watchingSub' | 'timer' | 'reading' | 'again' | 'runWrite'>) {
     this.stopLiveTail();
+    this.titles.unbind(); // followLine() reads them now
     const f: Follower = {
       ...init,
       runWrite: 0,
@@ -1140,6 +1174,7 @@ export class Session implements Engine {
     const f = this.follower;
     if (!f) return;
     this.follower = undefined;
+    if (this.state.sessionId) this.titles.bind(this.state.sessionId, f.offset);
     clearInterval(f.timer);
     clearTimeout(f.soon);
     for (const w of f.watchers) {
@@ -1173,7 +1208,7 @@ export class Session implements Engine {
         if (r.size < f.offset) {
           // Cut short or replaced: read it again from the start.
           const id = this.state.sessionId;
-          if (id) void this.load(id, undefined, undefined, f.source);
+          if (id) void this.load(id, undefined, undefined, f.source, this.state.inheritedTitle);
           return;
         }
         if (r.lines.length) f.lastWrite = Math.max(f.lastWrite, r.mtime);
@@ -1232,11 +1267,7 @@ export class Session implements Engine {
       if (this.state.follow) this.state.follow = { ...this.state.follow, queued: shownQueue(f.queue) };
       return true;
     }
-    if (j.type === 'custom-title' && typeof j.customTitle === 'string') {
-      const changed = this.state.title !== j.customTitle;
-      this.state.title = j.customTitle;
-      return changed;
-    }
+    if (j.type === 'custom-title' && typeof j.customTitle === 'string') return this.takeTitle(j.customTitle);
     // A background agent ended (as a queue entry, a queued-command attachment or a user line: applied once).
     let noted = false;
     if (!j.isSidechain && line.includes('<task-notification>')) {
@@ -1405,7 +1436,7 @@ export class Session implements Engine {
     const at = f?.safe ?? this.lastChainUuid;
     if (sessionId) {
       this.resumePlan = { sessionId, at, fork: true };
-      s.sessionId = undefined; // set from the fork's init; the other process keeps its own id
+      this.bindId(undefined); // set from the fork's init; the other process keeps its own id
     }
     this.lastChainUuid = at;
     this.push({ kind: 'info', at: new Date(), text: `Continued here as a fork · the conversation in ${source === 'terminal' ? 'the terminal' : 'the other session'} is left as it was` });
@@ -1774,7 +1805,7 @@ export class Session implements Engine {
     this.state.startedAt = Date.now();
     this.state.turnTokens = 0;
     this.segBase = 0;
-    this.tokensCounted = 0;
+    this.state.turnCounted = undefined;
     this.state.thinkingAt = undefined;
     this.state.thoughtMs = undefined;
     this.state.thinkingPreview = undefined;
@@ -1966,7 +1997,7 @@ export class Session implements Engine {
     if (sessionId && e.forkPoint) this.resumePlan = { sessionId, at: e.forkPoint, fork: true };
     else {
       this.resumePlan = undefined;
-      this.state.sessionId = undefined; // rewound to the very start: a fresh conversation
+      this.bindId(undefined); // rewound to the very start: a fresh conversation
     }
     this.lastChainUuid = e.forkPoint;
     this.push({ kind: 'info', at: new Date(), text: 'Rewound the chat to here.' });
@@ -1990,7 +2021,7 @@ export class Session implements Engine {
     this.nextEntryId = Math.max(0, ...entries.map((x) => x.id ?? 0)) + 1;
     if (source.forkPoint) {
       this.resumePlan = { sessionId: source.sessionId, at: source.forkPoint, fork: true };
-      this.state.sessionId = undefined; // set from the new session's init; the source keeps its own id
+      this.bindId(undefined); // set from the new session's init; the source keeps its own id
     }
     this.lastChainUuid = source.forkPoint;
     this.push({ kind: 'info', at: new Date(), text: source.name ? `Forked from ${source.name}` : 'Forked from another session' });
@@ -3379,7 +3410,7 @@ export class Session implements Engine {
       case 'system':
         if (m.subtype === 'init') {
           s.model = m.model;
-          s.sessionId = m.session_id;
+          this.bindId(m.session_id);
           s.version = m.claude_code_version;
           s.settingsEffort = settingsEffort(this.cwd, m.model);
           this.fastFrom(m);
@@ -3578,8 +3609,8 @@ export class Session implements Engine {
         const turnCost = Math.max(0, (m.total_cost_usd ?? 0) - this.processCost);
         this.processCost = m.total_cost_usd ?? this.processCost;
         s.costUsd += turnCost;
-        s.totalTokens += s.turnTokens - this.tokensCounted;
-        this.tokensCounted = s.turnTokens;
+        s.totalTokens += s.turnTokens - (s.turnCounted ?? 0);
+        s.turnCounted = s.turnTokens;
         this.fastFrom(m);
         const printed = this.turnPrinted;
         s.retry = undefined;

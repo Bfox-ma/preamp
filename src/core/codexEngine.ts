@@ -924,7 +924,7 @@ export class CodexEngine implements Engine {
 
   // ---------------------------------------------------------------- resume
 
-  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }): Promise<void> {
+  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }, _follow?: unknown, inheritedTitle?: string): Promise<void> {
     if (this.opts.noClaude) return;
     if (plan?.fork) return this.loadFork(sessionId, plan.at);
     this.state.loading = { sessionId, since: Date.now() };
@@ -950,6 +950,7 @@ export class CodexEngine implements Engine {
       this.cp?.bind(this.threadId);
       if (r.model) this.state.model = r.model;
       this.replay(await this.turnsOf(this.threadId!));
+      this.state.inheritedTitle = inheritedTitle; // after the fetch: a failed resume keeps the old one
       this.push({ kind: 'info', at: new Date(), text: 'Resumed conversation', tone: 'notice' });
     } catch (e) {
       this.push({ kind: 'error', at: new Date(), text: `Could not open the Codex conversation: ${(e as Error).message}` });
@@ -1028,7 +1029,9 @@ export class CodexEngine implements Engine {
     }
   }
 
+  resets = 0;
   reset() {
+    this.resets++;
     this.interrupt();
     this.clearPrompts();
     this.auto.cancel(true);
@@ -1038,6 +1041,7 @@ export class CodexEngine implements Engine {
     this.lastTurnId = undefined;
     this.forkPlan = undefined;
     this.state.sessionId = undefined;
+    this.state.inheritedTitle = undefined;
     this.state.entries = [];
     this.state.todos = [];
     this.state.touched = [];

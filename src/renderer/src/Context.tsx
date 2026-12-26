@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ContextReport } from '../../core/session';
+import { meterTone } from './common';
 import { Vfd } from './ui';
 
 const k = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
@@ -147,7 +148,7 @@ export function ContextPanel({ laneId, at, onClose }: { laneId: string; at: DOMR
     if (sys) rows.push({ label: 'system', tokens: sys });
     const mcp = cat(['mcp_tools', 'mcp_instructions']);
     if (mcp) {
-      rows.push({ label: 'mcp', tokens: mcp });
+      rows.push({ label: 'MCP', tokens: mcp });
       for (const m of r.mcp.slice(0, 4)) rows.push({ label: m.server, tokens: m.tokens, sub: true, hot: !m.used });
     }
     const items = (kind: 'skill' | 'tool' | 'agent') => (r.items ?? []).filter((x) => x.kind === kind).slice(0, 2);
@@ -191,7 +192,7 @@ export function ContextPanel({ laneId, at, onClose }: { laneId: string; at: DOMR
       ) : (
         <>
           <div className="cx-reads">
-            <div>
+            <div className={meterTone(pct, 'context').trim()}>
               <span className="cx-k">used</span>
               <Vfd text={`${pct}%`} />
               <span className="cx-sub">
@@ -212,7 +213,7 @@ export function ContextPanel({ laneId, at, onClose }: { laneId: string; at: DOMR
           <div className="cx-ann" aria-label="What is in it">
             <span className={lit('system_prompt') ? 'on' : undefined}>system</span>
             <span className={lit('system_tools') ? 'on' : undefined}>tools</span>
-            <span className={unused.length ? 'err' : lit('mcp_tools') ? 'on' : undefined}>{unused.length ? 'mcp unused' : 'mcp'}</span>
+            <span className={unused.length ? 'err' : lit('mcp_tools') ? 'on' : undefined}>{unused.length ? 'MCP unused' : 'MCP'}</span>
             <span className={lit('memory_files') ? 'on' : undefined}>memory</span>
             <span className={lit('skills') ? 'on' : undefined}>skills</span>
             <span className={rereads.length ? 'err' : undefined}>re-read</span>

@@ -3,11 +3,12 @@
 // down; groups sit under small mono rules; rows are 30px with a line icon, the label and a key cap; a toggle is a small
 // square that lights. The menu is a portal (it never sits under the panes), kept inside the window, closed by Escape or
 // a press outside, and moved through with the arrow keys.
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ico, type IconName } from './icons';
+import { TickPause } from './instant';
 
-export function RackMenu({ at, name, lamp, label, onClose, children }: {
+export function RackMenu({ at, name, lamp, label, row, onClose, children }: {
   at: { x: number; y: number };
   /** Down the gutter: what the menu acts on. */
   name: string;
@@ -15,6 +16,8 @@ export function RackMenu({ at, name, lamp, label, onClose, children }: {
   lamp?: string;
   /** For screen readers. */
   label?: string;
+  /** Items side by side: Left / Right move too. */
+  row?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -22,6 +25,11 @@ export function RackMenu({ at, name, lamp, label, onClose, children }: {
   const [pos, setPos] = useState(at);
   const close = useRef(onClose);
   close.current = onClose;
+  // A portal: it would stay on screen, and keep Esc, when its pane is switched away.
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (paused) close.current();
+  }, [paused]);
   useLayoutEffect(() => {
     const r = box.current?.getBoundingClientRect();
     if (r) setPos({ x: Math.max(4, Math.min(at.x, window.innerWidth - r.width - 8)), y: Math.max(4, Math.min(at.y, window.innerHeight - r.height - 8)) });
@@ -42,12 +50,13 @@ export function RackMenu({ at, name, lamp, label, onClose, children }: {
         close.current();
         return;
       }
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-      const items = [...(box.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
+      const fwd = e.key === 'ArrowDown' || (row && e.key === 'ArrowRight');
+      if (!fwd && e.key !== 'ArrowUp' && !(row && e.key === 'ArrowLeft')) return;
+      const items = [...(box.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
       if (!items.length || !box.current?.contains(document.activeElement)) return;
       e.preventDefault();
       const i = items.indexOf(document.activeElement as HTMLElement);
-      const next = i < 0 ? (e.key === 'ArrowDown' ? 0 : items.length - 1) : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      const next = i < 0 ? (fwd ? 0 : items.length - 1) : (i + (fwd ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
     };
     document.addEventListener('pointerdown', away, true);

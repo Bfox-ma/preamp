@@ -1,0 +1,1364 @@
+/*
+ * ADR 0038, docs/custom-look.md. Loaded after studio.css under the same scope: an equal selector here wins.
+ * Override upstream rules here, never edit them (merges). No !important on motion: styles.css's reduced-motion rule must win.
+ */
+
+:root[data-theme="night"] {
+  --ui-font: "Segoe UI Variable Text", "Segoe UI Variable", "SF Pro Text", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --code-font: "Cascadia Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+  --font: var(--ui-font);
+  /* Upstream sets chrome in --mono; the code-surface list below restores --code-font. */
+  --mono: var(--ui-font);
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --spring: linear(0, 0.067, 0.213, 0.381, 0.54, 0.675, 0.781, 0.861, 0.918, 0.956, 0.981, 0.995, 1.003, 1.007, 1.008, 1.007, 1.006, 1.005, 1.004, 1.003, 1);
+  --spring-t: 262ms;
+  --spring-small: linear(0, 0.086, 0.27, 0.476, 0.659, 0.804, 0.907, 0.973, 1.01, 1.027, 1.032, 1.029, 1.023, 1.017, 1.011, 1.006, 1.003, 1.001, 1, 0.999, 1);
+  --spring-small-t: 253ms;
+
+  --r4: 4px;
+  --r5: 5px;
+  --r6: 6px;
+  --r7: 7px;
+  --r8: 8px;
+  --r9: 9px;
+  --r10: 10px;
+  --r12: 12px;
+  --r14: 14px;
+  --r-sm: 5px;
+  --r-md: 7px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-plate: 14px;
+
+  --card: #1a1a1d;
+  --card-active: #1e1e21;
+  --raised: #232326;
+  --gap: 8px;
+  /* Details collapsed. */
+  --strip-r: 48px;
+  --edge: rgb(255 255 255 / 0.11);
+  --action: #b8ade3;
+  --action-hi: #cbc2ee;
+  --success: #91c5ad;
+
+  --st-bg: #141416;
+  --st-col: var(--card);
+  --st-win: #151517;
+  --st-float: #2a2a2e;
+  --st-line: rgb(255 255 255 / 0.06);
+  --st-line-2: rgb(255 255 255 / 0.05);
+  --st-line-3: rgb(255 255 255 / 0.13);
+  --st-lit: rgb(255 255 255 / 0.24);
+  --st-hover: rgb(255 255 255 / 0.05);
+  --line-1: #202023;
+  --line-2: #27272a;
+  --line-3: #313135;
+  --line-4: #3f3f44;
+  --plate: var(--raised);
+  --plate-2: rgb(0 0 0 / 0.22);
+  --plate-edge: none;
+  --well-edge: none;
+  --float-bg: var(--st-float);
+  --float-fill: rgb(42 42 46 / 0.86);
+  --float-blur: blur(24px) saturate(1.1);
+  --float-edge: inset 0 0 0 1px var(--edge), 0 12px 32px rgb(0 0 0 / 0.45);
+  --st-float-edge: var(--float-edge);
+  --side-bg: var(--card);
+  --side-edge: none;
+  --hf-rule-dark: transparent;
+  --hf-rule-light: var(--st-line);
+  --hf-label: var(--ink-3);
+  --hf-unlit: #323237;
+  --hf-key-ink: var(--ink-3);
+  --hf-key-face: #2a2a2e;
+  --hf-key-edge: #35353a;
+  --hf-key-lip: #35353a;
+
+  --c-080809-rgb: 21 21 23;
+  --c-141517: #1a1a1d;
+  --c-16181c: #1a1a1d;
+  --c-18191b: #1e1e21;
+  --c-1a1b1d: #1e1e21;
+  --c-1a1b1e: #232326;
+  --c-1b1c1f: #232326;
+  --c-1c1d21-rgb: 35 35 38;
+  --c-1c1f25: #232326;
+  --c-1e1f23-rgb: 35 35 38;
+  --c-222326: #232326;
+  --c-222327-rgb: 42 42 46;
+  --c-2a2b2f: #2a2a2e;
+  --c-2a2c33: #2f2f34;
+  --c-2d2e33: #2f2f34;
+  --c-34353a: #34343a;
+  --c-36373b: #34343a;
+  --c-4a4c52: #3f3f44;
+  --c-4a4d53: #3f3f44;
+  --c-4c566a: #44434f;
+
+  /* ADR 0045. Lc on --card: 88, 81, 73, 64, 48. Check a change with scripts/audit-text.ts. */
+  --ink-0: #e2e2e6;
+  --ink-1: #d6d6db;
+  --ink-2: #c9c9d0;
+  --ink-3: #b9bac2;
+  --ink-4: #9c9da7;
+  --ink-5: #9c9da7;
+  /* Keeps the dim step: body rebinds --ink-4 and --ink-5. */
+  --ink-hint: var(--ink-4);
+  --c-848a94: var(--ink-3);
+  --c-8f959f: var(--ink-hint);
+  --c-e5e9f0: var(--ink-1);
+  --c-eceff4: var(--ink-0);
+  --c-d8dee9: var(--ink-1);
+  --c-7b88a1: var(--ink-3);
+  --c-8e99b3: var(--ink-3);
+  --c-9aa3b5: var(--ink-3);
+  --c-c7ccd4: var(--ink-2);
+  --c-aeb4be: var(--ink-3);
+
+  --accent: var(--action);
+  --accent-hi: var(--action-hi);
+  --accent-ink: #17171a;
+  --accent-ink-rgb: 23 23 26;
+  --accent-soft: rgb(184 173 227 / 0.16);
+
+  /* --done neutral on purpose: finished is not a state that needs a look. */
+  --work: #92b9d6;
+  --work-rgb: 146 185 214;
+  --work-text: #92b9d6;
+  --need: #ecd993;
+  --need-rgb: 236 217 147;
+  --need-text: #ecd993;
+  --need-ink: #17171a;
+  --done: #aeafb7;
+  --done-rgb: 174 175 183;
+  --done-text: var(--ink-3);
+  --warn: #ecd993;
+  --warn-rgb: 236 217 147;
+  --warn-soft: rgb(236 217 147 / 0.12);
+  --warn-ring: rgb(236 217 147 / 0.35);
+  --err: #dda3ae;
+  --err-rgb: 221 163 174;
+  --err-text: #dda3ae;
+
+  --hf-silver: #d6d6db;
+  --hf-silver-rgb: 214 214 219;
+  --st-glow-rgb: 214 214 219;
+  --zone-0: #aeafb7;
+  --zone-1: #aeafb7;
+  --zone-2: #aeafb7;
+  --dial-scale: #898a94;
+  --dial-pointer: #92b9d6;
+
+  --c-88c0d0: #b8ade3;
+  --c-88c0d0-rgb: 184 173 227;
+  --c-8fbcbb: #b8ade3;
+  --c-b48ead: #b8ade3;
+  --c-a3be8c: #91c5ad;
+  --c-81a1c1: #c4c4cb;
+  --c-ebcb8b: #ecd993;
+  --c-d08770: #ecd993;
+  --c-da7756: #b8ade3;
+  --c-74ba68: #91c5ad;
+  --c-74ba68-rgb: 145 197 173;
+  --c-b5d19e: #91c5ad;
+  --c-d0707a: #dda3ae;
+  --c-d9564e: #dda3ae;
+  --c-d9564e-rgb: 221 163 174;
+  --c-e8828f: #dda3ae;
+  --c-3d4a3e: #252c2b;
+  --c-4a3c40: #2f272b;
+  --c-55704f: #3a5548;
+  --c-714c52: #603f47;
+}
+
+:root[data-theme="night"] .pane {
+  /* styles.css gives .pane its own --ink-2, the same as --ink-1. */
+  --ink-2: #c9c9d0;
+  --st-bg: var(--card);
+  --st-col: var(--raised);
+}
+:root[data-theme="night"] .pane.active { --st-bg: var(--card-active); --st-col: #262629; }
+
+/* Upstream sets most small text in --ink-4: under Lc 60. --ink-hint is the dim step. */
+:root[data-theme="night"] body { --ink-4: var(--ink-3); --ink-5: var(--ink-3); font-optical-sizing: auto; }
+:root[data-theme="night"] :is(input, textarea)::placeholder { color: var(--ink-hint); }
+/* Colour, not upstream's 0.4 to 0.6 opacity: that leaves a label at Lc 18. An icon alone keeps the opacity. */
+:root[data-theme="night"] :is(button, .chip, .mbar-item):is(:disabled, [aria-disabled='true']):not(.static, .icon-btn, .df-x, .rk-mv, .sg-x) {
+  --ink-0: var(--ink-hint); --ink-1: var(--ink-hint); --ink-2: var(--ink-hint); --ink-3: var(--ink-hint); --ink-4: var(--ink-hint); --ink-5: var(--ink-hint); --hf-label: var(--ink-hint);
+  opacity: 1; color: var(--ink-hint);
+}
+:root[data-theme="night"] :is(.pc-act.pk .pk-lit, .hm-chip, .rc-k.acc, .rr-btn.acc, .btn.allow, .btn.accent, .hf-keybtn.light, .peek-btn.primary, .dlg-btn.pri):is(:disabled, [aria-disabled='true']):is(button, .btn) { background: rgb(255 255 255 / 0.04); border-color: transparent; }
+:root[data-theme="night"] :is(.transcript .cdl .cln, .preview-body .ln, .preview-body .cm-lineNumbers .cm-gutterElement, :is(.transcript, .dlg, .chg-rows) .cdl:is(.add, .del) .cln) { color: var(--ink-3); }
+
+/* Upstream's --need also means "full" and "failed"; here --need is yellow, so those read --err. */
+:root[data-theme="night"] :is(.hot, .err, .bad, .danger, .fail, .del, .c, .e, .waste, .object, .against, .hit, .pk-stop, .wd-row-x, .df-fail, .ghl-err, .chg-err, .cs-diff .del, .cx-bad, .cx-rr, .vr-bad, .cn-disp-n, .cn-disputed) {
+  --need: var(--err);
+  --need-rgb: var(--err-rgb);
+  --need-text: var(--err-text);
+  --need-pale: var(--err-text);
+}
+:root[data-theme="night"] .st-ruler > i.d { background: var(--err); }
+:root[data-theme="night"] .st-ruler > i.m { background: linear-gradient(var(--err) 0 50%, var(--success) 50% 100%); }
+/* Same for --done: added lines and passed checks stay green. */
+:root[data-theme="night"] :is(.add, .ok, .fe-add, .df-pass, .df-add, .rr-add, .peek-add, .vr-ok, .ghl-ok, .chg-ok, .oc-tag.new, .st-ruler > i.a, .chg-accepted) {
+  --done: var(--success);
+  --done-rgb: var(--c-74ba68-rgb);
+  --done-text: var(--success);
+}
+:root[data-theme="night"] .cli-tool.st-ok .bullet { color: var(--done); }
+
+/* Upstream marks a selected row in --work; here --work only means working. */
+:root[data-theme="night"] :is(
+  .smenu-item, .mbar-title, .mbar-item, .mbar-menu, .set-nav, .rl-key, .strip-btn, .sc-model, .sc-row, .st-at-row, .dlg-row, .rw-pick, .change-row, .tree-row, .st-turn, .drop-zone, .qd-drop, .cbox.sc-picker
+) { --work: var(--action); --work-rgb: 184 173 227; --work-text: var(--action); }
+:root[data-theme="night"] .set-nav::after { background: var(--hf-unlit); }
+:root[data-theme="night"] .cbox.dlg.cbox-plan::after { background: var(--need); }
+
+:root[data-theme="night"] .pane { --cli: var(--code-font); --t-code: var(--ink-2); }
+:root[data-theme="night"] .pane :is(.chip, .codeblock-copy, .sc-foot, .sc-kbd, .foot-keys, .pc-foot, .mode-line, .qc-more, .follow-wait, .pnx-wait-hint, .dlg-title, .you-meta, .reply-acts) { --cli: var(--ui-font); font-family: var(--ui-font); }
+/* xterm (.term-host, .acct-signin-term, .ghl-term) reads --mono off its own element. */
+:root[data-theme="night"] :is(
+  pre, code, .inline-code, .code, .diff, .codeblock, .cdiff, .diffblock, .file-diff, .cli-out-body, .bg-out,
+  .term-host, .acct-signin-term, .ghl-term, .cm-editor, .preview-body, .chg-review, .oc-code, .cs-diff, .cs-code, .cs-prompt,
+  .srv-log, .rr-code, .rr-lines, .rr-hash, .dg-hash, .vr-json, .vr-body, .peek-term, .ask-preview-text,
+  .acm-fold-b, .goal-step output, .ctx-box
+) { --mono: var(--code-font); }
+
+:root[data-theme="night"] kbd { --mono: var(--ui-font); }
+/* line-height 1 plus overflow hidden cuts Segoe UI's descenders. :where: any real padding wins. */
+:where(:root[data-theme="night"] :is(.ellipsis, .mbar-label, .wfm-alabel, .wfm-now, .lt-first, .lt-sub, .cli-strip-arg, .peek-acct-name, .rl-uvt, .st-at-dir, .st-scus-name, .sc-model > .dim)) { padding-block: 0.18em; margin-block: -0.18em; }
+
+:root[data-theme="night"] .shell { grid-template-rows: minmax(0, 1fr); --cap-w: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px))); --cap-h: env(titlebar-area-height, 32px); --gap-top: 12px; } /* Windows keeps the first 6 to 8px for resizing: at --gap nothing is left to drag. */
+:root[data-theme="night"] .body { column-gap: var(--gap); padding: var(--gap-top) var(--gap) var(--gap) 0; --cap-over: 0px; }
+/* Auto-hidden Details: 0-wide track, its gap is the gutter; padding would show a sliver of it. */
+:root[data-theme="night"] .body.r-auto.inspecting { padding-right: 0; }
+:root[data-theme="night"] .inspector.df { border-radius: var(--r14, 14px); box-shadow: none; overflow: hidden; }
+/* In the gutter. App.tsx renders none for an auto-hidden, strip or thin column. */
+:root[data-theme="night"] .col-grip.cg-rail { left: calc(var(--rail-w) + 1.5px); }
+:root[data-theme="night"] .col-grip.cg-details { right: calc(var(--details-w) + var(--gap) - 2px); }
+:root[data-theme="night"] .rail-overlay { left: calc(84px + var(--gap)); top: var(--gap-top); bottom: var(--gap); border: 0; border-radius: var(--r14, 14px); background: var(--raised); box-shadow: var(--float-edge); overflow: hidden; }
+
+:root[data-theme="night"] .panes { padding: 0; }
+:root[data-theme="night"] .panes:has(> .pane.split) { gap: 0; background: none; }
+:root[data-theme="night"] :is(.pane, .center:not(.panes)) { border-radius: var(--r14, 14px); background: var(--st-bg); overflow: clip; }
+:root[data-theme="night"] .center:not(.panes) { --st-bg: var(--card); --st-col: var(--raised); }
+:root[data-theme="night"] .pane.split { border-radius: var(--r14, 14px); transition: background .15s var(--ease-out); }
+/* The row track is 2px inline (App.tsx), for upstream's 8px pane margin: margin + track = --gap, given back below the last row. */
+:root[data-theme="night"] .panes { --row-pad: calc(var(--gap) - 2px); }
+:root[data-theme="night"] .pane.split { margin-bottom: var(--row-pad); }
+:root[data-theme="night"] .panes:has(> .pane.split) { margin-bottom: calc(-1 * var(--row-pad)); }
+:root[data-theme="night"] .pnx-divider.v { margin-bottom: var(--row-pad); }
+:root[data-theme="night"] .pnx-divider.h { margin-top: calc(-1 * var(--row-pad)); }
+:root[data-theme="night"] .race-bar { margin: 2px 0 var(--row-pad); border: 0; border-radius: var(--r14, 14px); background: var(--card); }
+:root[data-theme="night"] .pane > .plate, :root[data-theme="night"] .center:not(.panes) > .plate { background: none; box-shadow: none; border-radius: 0; }
+:root[data-theme="night"] :is(.pane.split.active, .pane.split.waiting:not(.active)) .lane-head.pnx-head { box-shadow: none; }
+/* ::after: a ring on the pane itself is painted over by its children. */
+:root[data-theme="night"] .pane.split::after { content: ''; position: absolute; inset: 0; z-index: 20; border-radius: inherit; pointer-events: none; }
+:root[data-theme="night"] .pane.split.active::after { box-shadow: inset 0 0 0 1.5px var(--action); } /* The only mark of the focused pane, whatever its session's state. */
+:root[data-theme="night"] .pane.split.waiting:not(.active)::after { box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.22); }
+/* Upstream's 0.6 drops text in an unfocused pane under 4.5:1; the pane's ring marks the focus. */
+:root[data-theme="night"] .pane.split:not(.active) :is(.composer, .cbox, .lt-tier, .pc-strip, .pc-foot) { opacity: 1; }
+
+/* Upstream writes 2px and 3px corners as literals: the --r tokens do not reach these. */
+/* No overflow here: .modal and .modal.feat scroll, .set-win and .wl clip. */
+:root[data-theme="night"] :is(.modal, .modal.set-win, .modal.wl, .modal.feat) { border-radius: var(--r16, 16px); }
+:root[data-theme="night"] :is(
+  .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .hv-card, .peek, .sc-sheet, .qd-card, .rk-menu,
+  .toast.toast-float, .tour-card, .cn-menu, .rl-fly, .st-pin-hover, .st-turn-pop, .tx-find, .qc-pop.st-at, .qd-drop, .drop-zone, .iv-bar,
+  .cbox.dlg-box, .cbox.sc-picker, .cbox.st-rw, .transcript .you.acm,
+  .cn-card, .cn-tile, .cn-motion, .cn-stagebar, .set-page-body :is(.acct-switch, .acct-add), .acct-sheet, .srv-rack, .srv-disp, .hm-disp, .us-disp, .rc-disp, .th-pal-rack, .wd-rack, .cs-sec, .cs-prev
+) { border-radius: var(--r12, 12px); }
+:root[data-theme="night"] :is(
+  .agent-pick.agent-card,
+  .preview-head, .preview-body, .chg-hunk, .ask-preview, .st-ctx, .st-ctx-grid, .st-ctx-secs, .dlg-list, .dlg-search, .st-rw .rw-pick, .trustc .trustc-dir,
+  .transcript.agent-view .agent-head.st-ah, .wfm-rail, .wfm-rows, .wfm-detail, .sc-picker .sc-models, .tm-foot, .tm-search, .p2-well, .rr-rack, .ba-tile, .sg-card, .cx-panel, .lc-card,
+  .rl-filter, .hm-search, .feat-q, .wl-rows, .wd-prev, .wd-card, .wd-add, .acct, .acct-signin-term, .ghl-term, .acct-ro, .cs-you, .cs-prompt, .cs-now, .tx-quote, .tx-thought-b, .snip-bar, .rc-now, .cn-answer, .orc-box textarea, .goal-say textarea, .goal-dlg textarea
+) { border-radius: var(--r10, 10px); }
+:root[data-theme="night"] :is(
+  .pc-act.pk, .df-acts, .pnx-head .tabs, .seg, .rk-seg, .lt-btn, .scol-btn, .wd-shuffle, .wd-from, .toast-undo, .jump-latest, .iv-bar .ci-btn, .st-scus .scus-ok, .drop-zone span,
+  .term-tab, .term-act, .term-find, .view-back, .rl-find, .rr-in, .rr-btn, .cn-btn, .cn-seg, .cn-chair-b, .acct-switch .btn, .acct-add .btn, .acct-keys .btn, .df-acts-grid > button, .sd-foot > button, .df-talk-back,
+  .hm-cmd, .hm-chip, .wl-key, .rl-unit, .snip-bar button, .sw-wait, .rc-files
+) { border-radius: var(--r8, 8px); }
+:root[data-theme="night"] :is(
+  .hf-key, .kbd, .pc-kbd, .df-k, .rl-kbd, .peek-key, .pnx-key, .dlg-kbd, .dlg-cap, .dlg-hint, .st-at-foot kbd, .st-rw-foot kbd, .st-ah-back kbd, .st-ed-pos kbd, .set-nav-foot kbd, .tour-body .kbd, .view-back > kbd,
+  .pk-k, .pk-lit, .pnx-head .tabs button, .seg button, .rk-seg button, .smenu-item, .mbar-item, .rk-key, .rk-in, .df-x, .oc-tag, .dlg-badge, .sc-picker .sc-num, .sc-picker .sc-key,
+  .transcript .reply .codeblock-copy, .st-ah-tag, .lane-act, .dlg-check, .qc-token, .peek-n, .gh-tag, .acct-kind, .us-tab, .cn-pill, .cn-to, .cn-take, .cn-node, .cn-strip-chip, .rl-ukey, .rl-sort, .rl-pill, .rl-eng, .rl-link,
+  .hm-key, .hm-kb, .hm-fk button, .rc-k, .rr-chip, .rr-sw, .rk-mv, .term-x, .fe-key, .cs-key, .acm-tag, .acm-chips > span, .orc-chip, .orc-pill, .team-eng, .goal-badge, .sg-x, .tm-help-key, .qhead, .df-note, .scol-swatch, .wd-row-in
+) { border-radius: var(--r6, 6px); }
+
+/* Square on purpose: a radius bends the bar that marks the row. */
+:root[data-theme="night"] .tree-row { border-radius: 0; }
+:root[data-theme="night"] :is(.smenu-item:hover, .smenu-item:focus-visible, .mbar-item.hl, .mbar-item.sub-open, .rk-it:hover, .rk-it:focus-visible) { background: rgb(255 255 255 / 0.08); box-shadow: none; }
+:root[data-theme="night"] .chip-menu .mbar-item.hl { background: rgb(255 255 255 / 0.08); box-shadow: none; }
+/* Upstream clears these rows' outline: without a ring, focus looks like hover. */
+:root[data-theme="night"] :is(.smenu-item, .rk-it):focus-visible { box-shadow: inset 0 0 0 1.5px var(--action); }
+:root[data-theme="night"] .rc-now { background: var(--raised); box-shadow: none; }
+
+:root[data-theme="night"] :is(
+  .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .hv-card, .peek, .sc-sheet, .rk-menu, .toast.toast-float,
+  .tour-card, .st-pin-hover, .st-turn-pop, .tx-find, .modal, .modal.set-win, .modal.wl, .modal.feat, .rl-fly, .cn-menu, .jump-latest
+) { border-color: transparent; box-shadow: var(--float-edge); }
+:root[data-theme="night"] :is(.mbar-menu:not(.chip-menu):not(.mbar-sub), .st-pin-hover, .st-turn-pop) { background: var(--st-float); }
+
+/* data-glow="matte" (Themes.tsx) clears the readouts' glow; these write their own shadow. */
+:root[data-theme="night"] :is(
+  .hf-lamp, .hf-ladder > i, .wfm-lamp, .wfm-seg > i, .wfm-dots > i, .wfd-lamp, .wfd-ph > i, .wfd-dots > i, .df-task-lamp, .dq-here, .pc-lamp, .rc-ic i, .hm-seg i, .hm-lamp, .sw-cron, .rk-sq.on, .cx-lamp, .cx-col > i, .cx-segs > i,
+  .lc-lamp, .acct-tr i, .cs-lamp, .wd-lamp, .ho-lamp, .cn-node > i, .cn-lamp, .cn-tr-lamp, .sd-segs > i, .sd-track > i, .hv-mark, .st-pin-seg > i, .dlg-caret, .st-ctx-grid > i, .st-ctx-row > i, .edit-dot, .st-ruler > i, .st-qtab-lamp,
+  .st-qstep-seg > i, .rl-link.live i, .sw-link-bar, .acm-tag i, .wl-gut > i, .tour-gut > i
+) { box-shadow: none; }
+:root[data-theme="night"] .df-lbl > .hf-lamp:not(.off) { box-shadow: none; }
+:root[data-theme="night"] :is(
+  .dock > .composer.pc-card, .smenu-panel, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .cbox.sc-picker, .cbox.dlg.cbox-plan, .cbox.dlg.trustc, .sc-check, .preview-head, .chg-hunk, .mbar-menu.chip-menu, .toast.toast-float, .tm-foot,
+  .set-nav, .set-nav-item, .wd-rack, .th-pal-rack, .cs-sec, .acct-sheet, .acct-switch, .acct-add
+)::after { box-shadow: none; }
+:root[data-theme="night"] .peek-gutter::before { box-shadow: none; }
+:root[data-theme="night"] :is(.cs-prev, .ask-preview, .cbox.sc-picker) { box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .wl-key.lit { box-shadow: inset 0 0 0 1px var(--st-lit); }
+:root[data-theme="night"] :is(.rl-sg .sigil, .acct-mark.glow, .lg-five) { filter: none; }
+
+:root[data-theme="night"] .btn.allow { background: var(--action); border-color: var(--action); }
+:root[data-theme="night"] .btn.allow:hover:not(:disabled) { background: var(--action-hi); border-color: var(--action-hi); }
+:root[data-theme="night"] :is(.rr-btn.acc, button.rc-k.acc, .transcript .reply .md a.rr-btn.acc):not(:disabled) { background: var(--action); color: var(--accent-ink); }
+
+:root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri) { background: var(--action); border-color: var(--action); box-shadow: none; color: var(--accent-ink); }
+:root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri):hover:not(:disabled) { background: var(--action-hi); border-color: var(--action-hi); }
+:root[data-theme="night"] :is(.hf-keybtn.light, .peek-btn.primary, .pane .dlg-btn.pri) :is(.hf-key, .pc-kbd, .dlg-kbd, .peek-n) { color: var(--accent-ink); background: none; border-color: transparent; }
+
+:root[data-theme="night"] .rc-col { background: none; }
+:root[data-theme="night"] .pnx-head .tabs button[aria-selected='true'] { background: rgb(255 255 255 / 0.14); box-shadow: inset 0 0 0 1px var(--st-lit); }
+:root[data-theme="night"] :is(.dlg-field, .dlg-preview-foot, .dlg-hook-box, .cbox-about-text) { border-color: var(--st-line-3); }
+/* Suggest.tsx sets this shadow inline. */
+:root[data-theme="night"] .sg-lamp { box-shadow: none !important; }
+:root[data-theme="night"] .cs-code { border-radius: var(--r6, 6px); background: var(--st-win); }
+:root[data-theme="night"] .cs-diff > div { border-radius: var(--r4, 4px); }
+:root[data-theme="night"] :is(.cs-sw > span, .cs-keys > button):first-child { border-radius: var(--r6, 6px) 0 0 var(--r6, 6px); }
+:root[data-theme="night"] :is(.cs-sw > span, .cs-keys > button):last-child { border-radius: 0 var(--r6, 6px) var(--r6, 6px) 0; }
+:root[data-theme="night"] .wl-row .wl-act:has(> .wl-key) { padding: 0; border: 0; }
+:root[data-theme="night"] .codeblock-head :is(.codeblock-copy, .codeblock-lang) { --mono: var(--ui-font); }
+:root[data-theme="night"] :is(.lane-slot .lane-num, .hf-u) { color: var(--c-9aa3b5); }
+
+/* The darker --st-win well is for code and diffs only. */
+:root[data-theme="night"] :is(.hm-disp, .rc-disp) { background: var(--card); box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .preview-body { background: var(--card); box-shadow: none; }
+:root[data-theme="night"] .preview-body:has(.file-diff) { background: var(--st-win); }
+:root[data-theme="night"] :is(.hm-foot, .hm-search) { background: var(--st-bg); }
+:root[data-theme="night"] .hm-search { box-shadow: inset 0 0 0 1px var(--st-line-3); }
+:root[data-theme="night"] .hm-hd { border-top: 0; border-radius: var(--r8, 8px); }
+
+:root[data-theme="night"] .set-page { --st-col: var(--card-active); }
+:root[data-theme="night"] :is(.cs-sec, .cs-prev, .acct-sheet, .acct-ro, .set-page-body .acct-switch, .set-page-body .acct-add) { box-shadow: inset 0 0 0 1px var(--st-line); }
+:root[data-theme="night"] .rail { --line-1: var(--st-line); --line-2: var(--st-line); --line-3: var(--st-line); }
+:root[data-theme="night"] .fpcol-divider::after { background: var(--st-line); }
+:root[data-theme="night"] .rc-col { box-shadow: inset -1px 0 0 var(--st-line); }
+
+:root[data-theme="night"] :is(.set-page-head p, .cs-desc, .set-nav-sub, .set-page .th-glow-note, .df-v) { color: var(--ink-3); }
+
+/*
+ * ADR 0039: the instrument pieces (ADR 0023) set aside.
+ * One list per property on purpose: :is() takes its strongest member's specificity, so a short class here also beats upstream's longer selectors for it.
+ */
+:root[data-theme="night"] :is(
+  .lbl, .hf-label, .wfm-seg > span, .hv-phases, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-ph > span, .oc-tag, .oc-ch, .sc-head, .chg-cols, .dlg-tag, .pc-queue-tag, .lt-saved, .pk-g,
+  .transcript .reply .codeblock-head .codeblock-lang, .cli-ihead > .cli-kind, .doc-table th, .pc-cell.pc-acct-lit .chip-select, .peek-acct-name, .cs-k, .srv-k, .rl-uvt, .rc-mile, .hm-step, .hm-key, .rl-view button,
+  .hm-hd h2, .hm-when, .hm-eng, .hm-fk button, .us-tab, .us-heads, .us-rn, .rk-name, .rk-grp, .smenu-grp, .rr-name, .rr-btn, .rr-lab, .cx-k, .cx-ann > span, .lc-tag, .lc-lbl, .lc-k, .lc-ann > span, .gh-tag,
+  .rl-fly-head, .rl-fly-need, .wl-eyebrow, .wl-lbl, .tour-step, .feat-gname, .acct-ann span, .acct-kind, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .us-ann span, .cs-sw > span, .cs-keys > button, .th-grp, .ho-key,
+  .cn-label, .cn-btn, .cn-seg > button, .cn-node, .cn-state, .cn-pill, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-round, .cn-take, .cn-menu-h, .view-back, .rl-sort, .sw-wait, .sd-k,
+  .pc-strip .pc-cell, .mbar-title, .sc-picker .sc-title, .sc-picker .sc-effort, .st-pin-you, .st-pin-kind, .st-at-n, .st-at-g, .st-ah-tag, .st-ah-k, .st-ctx-of, .chg-sum, .chg-fold, .qtab, .qhead, .ask-notes-k,
+  .chip-menu .mbar-item:has(.mbar-led, .mbar-acct-mark) .mbar-label, .qd-drop .qd-title, .st-result-k, .set-nav-foot, .wl-key, .wl-hint, .set-nav-label, .wd-from button, .wd-shuffle, .jump-latest, .team-ev-kind, .rl-link,
+  .acm-tag, .acm-by, .st-turn-from, .goal-tag, .goal-crit-s, .goal-log li > span:first-child
+) { text-transform: var(--label-case, none); letter-spacing: normal; font-weight: 500; }
+:root[data-theme="night"] :is(
+  .lbl, .hf-label, .hf-key, .kbd, .pc-kbd, .df-k, .rl-kbd, .peek-key, .pnx-key, .dlg-kbd, .dlg-cap, .badge, .limit, .lg-name, .lg-nums, .lg-pct, .lg-initial, .lane-time, .lane-num, .lane-act, .rail-files-name, .rail-files-toggle,
+  .tabs .count, .you-meta, .you-meta .chip, .codeblock-lang, .codeblock-copy, .pick .meta, .ft-tag, .tree-unsaved-in, .change-row .tag, .changes-total, .change-row .num, .preview-head .meta, .ed-dirty, .ed-notes, .ed-compare-key,
+  .mini-row .meta, .set-nav-sub, .wd-card-foot, .hint-small, .mcp-word, .wt-nav .chip, .wfm-state, .wfm-meta, .wfm-seg > span, .wfm-segc, .wfm-pc, .wfm-sub, .wfm-now, .wfm-num, .wfm-step, .hv-key, .hv-ask, .hv-mono, .hv-k, .hv-v,
+  .hv-item, .hv-phases, .hv-foot, .toast-float, .df-where, .df-warn, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-t, .wfd-ph > span, .wfd-foot, .ci-btn, .df-lbl-v,
+  .df-talk-l, .df-talk-back, .dg-hash, .dg-note, .dq-pct, .dq-left, .dfl-none, .dol-n, .dol-files, .dn-label, :is(.df-acts-grid, .sd-foot) > button, .df-mark, .df-v, .df-x, .wl-act, .rl-follow, .rl-ex, .rl-wf-n,
+  .peek-term, .peek-tl.text, .peek-btn, .peek-n, .peek-input input, .oc-n, .oc-dir, .oc-meta, .oc-tag, .oc-why, .oc-dpath, .oc-btn, .oc-code, .oc-ch, .p2-when, .p2-nums, .p2-warn, .p2-meta, .p2-open, .sc-src, .sc-kbd, .sc-foot,
+  .qd-count, .chg-sum, .chg-layout button, .chg-fold, .chg-head .chip, .chg-fn, .chg-ok, .chg-cm-at, .chg-cm .chip, .chg-cmbar .chip, .chg-cm-n, .chg-note, .fe-trail, .fe-legend, .pnx-head .tabs .count, .race-side .chip,
+  .pane.split .pnx-time, .pane.split .pnx-step, .qc-more, .mbar-keys, .mbar-more, .dlg-tag, .dlg-hint, .dlg-keys, .dlg-btn-sm, .dlg-link, .dlg-check, .dlg-outline-h, .pc-queue-tag, .pc-queue-btn, .lt-sub, .lt-grip, .lt-age,
+  .lt-saved, .lt-btn, .pk-g, .agent-card-now, .agent-card-meta, .agent-back, .agent-pick.agent-chip, .pc-left, .pc-num, .pc-hints, .pc-hints .chip-select, .draft-note, .you-head .you-time,
+  .transcript .you.you-turn .you-meta .chip, .cli-ihead > .cli-kind, .cli-ihead > .cli-right, :is(.transcript, .dlg) .cdl .cln, .cli-strip-arg, .cli-strip-cell > :is(.cli-plus, .cli-minus), .cli-strip-t,
+  .transcript .turn-sum .hf-ro, .transcript .turn-sum .turn-done, .dlg-hint-key, .doc-table th, .pc-cell.pc-acct-lit .chip-select, .pc-acct-left, .pc-acct-pct, .peek-acct-name, .pc-acct-caret, .acct-custom, .acct-grad-sep,
+  .cs-desc, .cs-key, .cs-prev.dense .cs-prev-b, .cs-ro, .cs-tool, .cs-k, .cs-diff, .cs-code, .cs-vim, .cs-follow, .srv-k, .srv-sub, .srv-ann > span, .srv-rh span, .srv-log, .rl-uvt, .rl-unote, .rl-uempty, .rl-rkey, .rl-newproj,
+  .rc-disp i, .rc-now-h, .rc-k, .rc-mile, .rc-tm, .rc-sub, .rc-q, .sw-code, .hm-mtr, .hm-step, .hm-key, .hm-chip, .hm-ctx, .hm-note, .hm-hd h2, .hm-hv, .hm-cmd, .hm-when,
+  .hm-eng, .hm-cp, .hm-cb, .hm-ca, .hm-go, .hm-fk button, .hm-all, .hm-more, .hm-foot, .us-tab, .us-note, .us-disp i, .us-disp em, .us-ax, .us-run, .us-heads, .us-m, .us-v, .us-rn, .us-rd, .us-foot, .rl-cron,
+  .rk-name, .rk-grp, .smenu-grp, .rk-key, .rk-fold, .rk-fold-k, .rk-fold-x, .rk-seg button, .rk-note, .rr-name, .rr-n, .rr-btn, .rr-dim, .rr-lab, .rr-stat, .ba-lab, .rr-chip, .vr-quiet, .vr-url,
+  .vr-note, .vr-method, .sg-k, .sg-s, .ctx-k, .ctx-arg, .cx-k, .cx-sub, .cx-ann > span, .cx-r, .cx-scale > span, .cx-step, .cx-step .cx-t, .cx-yax, .lc-tag, .lc-sess, .lc-lbl, .lc-k, .lc-t, .lc-ann > span, .gh-tag,
+  .gh-val .mono, .gh-who small, .term-n, .rl-fly-head, .rl-fly-need, .wl-eyebrow, .wl-lbl, .wl-sub, .wl-hint, .tour-step, .feat-gname, .feat-where, .acct-rd-sub, .acct-ann span, .acct-sh-dim, .acct-id .who, .acct-kind,
+  .acct-meter, .acct-n, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .us-ann span, .us-gh span, .cs-sw > span, .cs-keys > button, .wd-rh span, .wd-sub, .wd-src, .th-ch, .set-page .th-glow-note, .th-grp, .th-card-note,
+  .th-tune-sw code, .th-tune-note, .th-disp-top b, .ghl-wait, .ghl-ok, .ghl-err, .pnx-where, .ho-key, .cn-label, .cn-acct, .cn-btn, .cn-link, .cn-mi-m, .cn-seg > button, .cn-seg.compact > button,
+  .cn-motion-meta, .cn-node, .cn-state, .cn-pill, .cn-to, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-strip-chip, .cn-round, .cn-take, .cn-menu-h, .cn-dt-points .cn-point code, .cn-chair-m, .cn-dt-guide code,
+  .view-back, .view-back > kbd, .team-role, .team-note-n, .pal-group, .pal-keys, .rl-sort, .rl-pill, .rl-pill b, .rl-eng, .sw-wait, .sd-k, .sd-r, .pc-strip .pc-cell, .mbar-title,
+  .wd-count, .rl-key-n, .sc-picker .sc-title, .sc-picker .sc-num, .sc-picker .sc-model > .dim, .sc-picker .sc-effort, .sc-picker .sc-key, .st-pin-you, .st-pin-kind, .st-pin-arg, .st-pin-time, .st-pin-n, .st-pin-index, .st-pin-hh,
+  .st-pin-hf, .st-pin-hh > .chip, .st-turn-n, .st-turn-f, .tx-find-n, .tx-quote, .reply-acts > .chip, .tx-thought-h, .transcript .you.you-turn .you-head .you-time, .sc-head, .sc-sheet .sc-arg, .st-at-n, .st-at-g, .st-at-dir,
+  .st-at-foot, .st-at-foot kbd, .dlg-tab, .dlg-box .dlg-foot, .st-rw-n, .st-rw-t, .st-rw-foot, .st-rw-foot kbd, .st-ah-tag, .st-ah-st, .st-ah-k, .st-ah-v, .st-ah-back kbd, .st-ctx-model, .st-ctx-of, .st-ctx-tok, .st-ctx-share,
+  .st-ctx-hint, .st-ctx-more, .st-ed-pos, .st-ed-v, .st-ed-pos kbd, .chg-cols, .chg-where, .qtab, .st-qstep-n, .qhead, .ask-preview-cut, .ask-notes-k, .chip-menu .mbar-item:has(.mbar-led, .mbar-acct-mark) .mbar-label,
+  .toast-undo, .qd-drop .qd-title, .drop-zone span, .iv-dim, .tm-foot, .tm-row > .dim, .tm-help-key, .st-result-k, .st-result .hf-ro, .st-result .ro, .set-nav-n, .set-nav-foot, .set-nav-foot kbd, .wl-key, .set-nav-label,
+  .wd-from button, .wd-shuffle, .jump-latest, .team-eng, .team-caps, .team-caps b, .team-ev-at, .team-ev-kind, .team-ev-line, .team-ev-who, .team-ev-sum, .team-ev-more, .rl-link, .acm-tag, .acm-by, .acm-acts .chip, .acm-at,
+  .acm-chips > span, .acm-fold-h, .acm-fold-b pre, .st-turn-from, .orc-counts, .orc-note-of, .orc-role, .orc-step, .orc-chip, .orc-chip button, .orc-pill, .orc-sent, .goal-tag, .goal-n, .goal-word, .goal-crit-s,
+  .goal-log li > span:first-child, .goal-list small, .goal-switch small, .goal-log time, .goal-badge, .goal-branch-n code, .goal-dim, .goal-crit-in > span, .goal-switch code, .goal-switch .df-onoff, .std-note
+) { font-size: 12px; }
+:root[data-theme="night"] :is(.lane-act, .ft-tag, .rl-ex, .peek-n, .rl-eng, .team-eng, .rl-link) { line-height: 16px; }
+
+/* Upstream types these in lower case or in capitals and lets CSS case them. ::first-letter needs a block: spans become inline-block, at zero specificity so any real display wins. */
+:where(:root[data-theme="night"] :is(.hf-label, .lbl, .rl-follow, .dlg-tag, .st-pin-kind, .st-result-k, .st-ah-k, .acct-kind, .goal-tag, .goal-badge, .goal-crit-s, .team-ev-kind, .acm-tag, .acm-by, .oc-tag, .hm-when, .hm-eng, .ask-notes-k, .st-ctx-of, .st-at-n, .chg-sum, .cs-k, .rr-lab, .lc-tag, .tour-step, .wl-hint, .wl-lbl, .df-pass, .df-fail, .us-title, .ba-lab)) { display: inline-block; }
+:root[data-theme="night"] :is(
+  .lbl, .hf-label, .wfm-seg > span, .hv-phases, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-ph > span, .oc-tag, .oc-ch, .sc-head, .chg-cols, .dlg-tag, .pc-queue-tag, .lt-saved, .pk-g,
+  .doc-table th, .cs-k, .srv-k, .rc-mile, .hm-step, .hm-key, .hm-hd h2, .hm-when, .hm-eng, .hm-fk button, .us-heads, .smenu-grp, .rr-lab, .cx-ann > span, .lc-tag, .lc-lbl, .lc-k, .rl-fly-need, .wl-eyebrow,
+  .wl-lbl, .tour-step, .feat-gname, .acct-kind, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .cs-sw > span, .cs-keys > button, .th-grp, .ho-key, .view-back, .rl-sort, .sw-wait, .sd-k, .sc-picker .sc-title,
+  .sc-picker .sc-effort, .st-pin-kind, .st-at-n, .st-at-g, .st-ah-k, .st-ctx-of, .chg-sum, .chg-fold, .ask-notes-k, .qd-drop .qd-title, .st-result-k, .set-nav-foot, .wl-key, .wl-hint, .set-nav-label, .wd-from button, .wd-shuffle,
+  .jump-latest, .team-ev-kind, .rl-link, .acm-tag, .acm-by, .goal-tag, .goal-crit-s, .goal-log li > span:first-child,
+  .mbar-title, .goal-badge, .us-disp i, .us-note, .cx-reads .cx-k, .cx-blk > .cx-k, .cx-mtr:not(.sub) > .cx-k, .lc-lbl > span
+)::first-letter { text-transform: uppercase; }
+/* All capitals in the source. MCP (.acr) stays. */
+:root[data-theme="night"] :is(
+  .dlg-badge .hf-label:not(.acr), .dlg-tag, .dlg-outline-h, .rc-disp i, .rc-now-h > span:not(.sw-wave), .rc-k, .ba-lab, .goal-badges > .goal-badge, .df-pass, .df-fail, .orc-head > .us-title,
+  :is(.rr-choices, .rr-cmd, .rr-server, .rr-check, .rr-commits, .rr-live) :is(.rr-row, .rr-acts) > .rr-btn
+) { --label-case: lowercase; text-transform: lowercase; letter-spacing: normal; }
+:root[data-theme="night"] :is(
+  .dlg-badge .hf-label:not(.acr), .dlg-tag, .dlg-outline-h, .rc-disp i, .rc-now-h > span:not(.sw-wave), .rc-k, .ba-lab, .goal-badges > .goal-badge, .df-pass, .df-fail, .orc-head > .us-title,
+  :is(.rr-choices, .rr-cmd, .rr-server, .rr-check, .rr-commits, .rr-live) :is(.rr-row, .rr-acts) > .rr-btn
+)::first-letter { text-transform: uppercase; }
+:root[data-theme="night"] :is(.srv-ann > span, .rl-unit.folded .rl-unote, .rc-now-h, .rc-k, .rc-mile .rc-ct, .cx-yax, .us-disp i, .us-note, .dlg-outline-h, .rr-sort, .ba-lab, .vr-method, .hm-go, .hm-all, .hm-key > span, .sg-k, .rl-keys .pk-g, .team-eng, .goal-badge, .rk-key, .sw-code, .view-back > kbd, .df-lbl .hf-label, .df-lbl > .lbl, .pc-strip .pc-cell .hf-label, .you-head .hf-label) { letter-spacing: normal; }
+:root[data-theme="night"] :is(.trustc .trustc-dir, .ask-preview, .iv-dim, .dlg .cmenu-rule)::before { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; }
+
+:root[data-theme="night"] .cs-sw > span { display: inline-block; line-height: 24px; } /* ::first-letter does nothing in a flex box */
+
+:root[data-theme="night"] .hf-u { font-size: 1em; font-weight: inherit; color: inherit; }
+/* Vfd has no text node: its aria-label is the only copy of the number. */
+:root[data-theme="night"] .vfd { display: inline-block; height: auto; font: 600 1em/1.15 var(--ui-font); font-variant-numeric: tabular-nums; }
+:root[data-theme="night"] .vfd > * { display: none; }
+:root[data-theme="night"] .vfd::before { content: attr(aria-label); }
+:root[data-theme="night"] :is(.cx-reads, .acct-rd, .srv-rd, .us-fig, .us-cost, .lc-big) { font-size: 20px; }
+:root[data-theme="night"] .pc-strip .vfd { font-size: 12px; }
+
+/* Rows of cells upstream: no gap inside one rounded clip makes the bar. */
+:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .sd-track, .dq-segs, .lc-segs, .cx-segs, .hm-seg, .acct-tr) { gap: 0; height: 4px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.08); }
+:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .sd-track, .dq-segs, .lc-segs, .cx-segs, .hm-seg) > i { height: 100%; max-width: none; border-radius: 0; background: none; box-shadow: none; }
+:root[data-theme="night"] :is(.hf-ladder, .dq-segs) > i { width: 5px; }
+:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .lc-segs) > :is(i.on, i.g), :root[data-theme="night"] .dq-segs > i[class], :root[data-theme="night"] .cx-segs > :is(.z0, .z1, .z2), :root[data-theme="night"] .sd-track > i.d, :root[data-theme="night"] .hm-seg > i.l { background: var(--ink-2); }
+:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .lc-segs).warm > :is(i.on, i.g), :root[data-theme="night"] .dq-segs.warm > i[class], :root[data-theme="night"] .hm-seg > i.w { background: var(--warn); }
+:root[data-theme="night"] :is(.hf-ladder, .sd-segs, .lc-segs).hot > :is(i.on, i.g), :root[data-theme="night"] .cx-segs > i.hot, :root[data-theme="night"] .dq-segs.hot > i[class], :root[data-theme="night"] .hm-seg > i.c { background: var(--err); }
+:root[data-theme="night"] .sd-segs > i.pace { background: linear-gradient(var(--ink-0), var(--ink-0)) center / 2px 100% no-repeat; }
+:root[data-theme="night"] .sd-segs > i.on.pace { background: linear-gradient(var(--card), var(--card)) center / 2px 100% no-repeat, var(--ink-2); }
+:root[data-theme="night"] .acct-tr i { background: var(--ink-2); border-radius: 2px; }
+:root[data-theme="night"] .acct-meter.warm .acct-tr i { background: var(--warn); }
+:root[data-theme="night"] .acct-meter.hot .acct-tr i { background: var(--err); }
+:root[data-theme="night"] :is(.acct-meter, .acct-rd, .us-fig, .p2-meta > span, .pc-acct-pct, .cx-reads > div, .lc-big).warm, :root[data-theme="night"] :is(.acct-ann, .us-ann) span.warm, :root[data-theme="night"] :is(.pc-ctx, .pc-five).warm .pc-num, :root[data-theme="night"] .hm-mtr :is(b, .hm-wk).w { color: var(--warn); }
+:root[data-theme="night"] :is(.pc-acct-pct, .cx-reads > div, .lc-big).hot, :root[data-theme="night"] :is(.pc-ctx, .pc-five).hot .pc-num { color: var(--err); }
+:root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder > i.on { background: var(--ink-2) !important; } /* upstream paints these in the account colour, with !important */
+:root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder.warm > i.on { background: var(--warn) !important; }
+:root[data-theme="night"] :is(.pc-acct-lit, .peek-acct) .hf-ladder.hot > i.on { background: var(--err) !important; }
+:root[data-theme="night"] .rr-dots { height: 4px; border-radius: 2px; overflow: hidden; }
+:root[data-theme="night"] .rr-dots rect { y: 0; width: 5px; height: 4px; }
+:root[data-theme="night"] .us-graph rect[width="3"][height="2"] { height: 3px; }
+:root[data-theme="night"] .us-row rect { y: 1px; width: 5px; height: 4px; }
+:root[data-theme="night"] .cx-col { gap: 0; border-radius: 2px 2px 0 0; overflow: hidden; }
+:root[data-theme="night"] .cx-col > i { height: 3.75px; }
+:root[data-theme="night"] .cx-col > i:not([class]) { background: none; }
+:root[data-theme="night"] :is(.wfm-seg, .wfd-ph) > i, :root[data-theme="night"] :is(.rl-wf-seg, .wf-card-bar, .st-qstep-seg, .tour-pips) > i { height: 4px; border-radius: 2px; }
+:root[data-theme="night"] .st-pin-seg { display: none; }
+:root[data-theme="night"] .cx-scale { display: none; }
+:root[data-theme="night"] .sd-meter { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 8px; }
+:root[data-theme="night"] .sd-r { min-width: 62px; font-weight: 500; }
+/* Unlit lamps go; the row keeps its height so a turn does not move the column. */
+:root[data-theme="night"] .cx-ann { justify-content: flex-start; gap: 4px 12px; min-height: 16px; padding: 0; box-shadow: none; }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann) > span:not(.on, .err) { display: none; }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann, .lc-ann, .acct-ann, .us-ann) > span { color: var(--ink-4); line-height: 16px; text-shadow: none; }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann, .lc-ann, .acct-ann, .us-ann) > span.on { color: var(--ink-2); }
+:root[data-theme="night"] .cx-ann > span.v { color: var(--work-text); }
+:root[data-theme="night"] :is(.cx-ann, .srv-ann, .acct-ann, .us-ann) > span:is(.err, .hot) { color: var(--err); }
+:root[data-theme="night"] :is(.lc-ann > span, .lc-lbl > span).warn { color: var(--warn); text-shadow: none; }
+
+
+:root[data-theme="night"] :is(
+  .hf-key, .kbd, .pc-kbd, .df-k, .rl-kbd, .peek-key, .pnx-key, .dlg-kbd, .dlg-cap, .dlg-hint, .st-at-foot kbd, .st-rw-foot kbd, .st-ah-back kbd, .st-ed-pos kbd, .set-nav-foot kbd, .view-back > kbd,
+  .sc-picker .sc-num, .sc-picker .sc-key, .cs-key, .rk-key, .tm-help-key, .peek-n, .hm-kb, .sc-kbd
+) { border: 0; background: rgb(255 255 255 / 0.035); box-shadow: none; color: var(--ink-3); font: 400 12px/18px var(--ui-font); padding: 0 6px; }
+:root[data-theme="night"] :is(.dlg-hint > .hf-key, .mbar-keys > .hf-key) { padding: 0; background: none; }
+:root[data-theme="night"] .dlg .cmenu-row.editing .txt::after { border: 0; background: rgb(255 255 255 / 0.035); color: var(--ink-3); font: 400 12px/18px var(--ui-font); padding: 0 6px; border-radius: var(--r6, 6px); }
+:root[data-theme="night"] :is(.hf-keybtn, .df-btn, .peek-btn, .dlg-btn):not(.light, .primary, .pri) { border-color: transparent; background: rgb(255 255 255 / 0.07); box-shadow: none; }
+:root[data-theme="night"] :is(.hf-keybtn, .df-btn, .peek-btn, .dlg-btn):not(.light, .primary, .pri):hover:not(:disabled) { background: rgb(255 255 255 / 0.13); color: var(--ink-0); }
+
+/* Upstream runs a surface's name down a 24px gutter with a lamp on top. Gone where the surface names itself anyway. */
+:root[data-theme="night"] :is(
+  .dock > .composer.pc-card, .cbox.sc-picker, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .preview-head, .chg-hunk, .mbar-menu.chip-menu, .toast.toast-float, .iv-bar, .tm-foot, .set-nav, .cs-sec, .wd-rack, .th-pal-rack,
+  .acct-sheet, .set-page-body .acct-switch, .set-page-body .acct-add, .rail-strip, .srv-rack, .cx-panel, .lc-card
+)::before { content: none; }
+:root[data-theme="night"] :is(
+  .dock > .composer.pc-card, .smenu-panel, .cbox.sc-picker, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .preview-head, .chg-hunk, .mbar-menu.chip-menu, .toast.toast-float, .tm-foot, .set-nav, .cs-sec, .wd-rack, .th-pal-rack,
+  .acct-sheet, .set-page-body .acct-switch, .set-page-body .acct-add
+)::after { content: none; }
+:root[data-theme="night"] :is(.peek-gutter, .srv-rvt, .srv-rlamp, .us-vt, .us-lamp, .cx-vt, .cx-lamp, .lc-vt, .lc-lamp, .sg-gut, .wl-gut, .tour-gut, .st-ah-g, .you-head .hf-label, .rr-rack:is(.rr-cmd, .rr-named) > .rr-gut) { display: none; }
+:root[data-theme="night"] .transcript .you.you-turn::before { content: none; }
+:root[data-theme="night"] .dock > :is(.composer.pc-card, .pc-strip, .lt-tier, .qc-pop.st-at) { margin-left: 0; }
+:root[data-theme="night"] :is(.cbox.sc-picker, .cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .tour-card) { padding-left: 14px; }
+:root[data-theme="night"] :is(.cbox.dlg, .cbox.dlg-box, .cbox.st-rw, .cs-sec, .wd-rack, .th-pal-rack, .acct-sheet, .set-page-body .acct-switch, .set-page-body .acct-add, .preview-head, .chg-hunk, .tm-foot, .iv-bar, .set-nav, .cbox.sc-picker, .transcript .you.you-turn, .us-rack) { background-image: none; }
+:root[data-theme="night"] :is(.cs-sec, .wd-rack, .th-pal-rack, .acct-sheet, .chg-hunk, .srv-rack, .modal.wl, .set-nav) { padding-left: 0; }
+:root[data-theme="night"] :is(.set-page-body .acct-switch, .set-page-body .acct-add) { padding-left: 14px; }
+:root[data-theme="night"] :is(.preview-head, .tm-foot, .iv-bar, .toast.toast-float) { padding-left: 12px; }
+:root[data-theme="night"] .us-rack { padding-left: 4px; }
+:root[data-theme="night"] :is(.cx-panel, .lc-card) { padding-left: 14px; }
+:root[data-theme="night"] :is(.chg-fold, .chg-cols) { margin-left: 0; }
+:root[data-theme="night"] :is(.tm-foot, .cs-sec, .transcript .you.you-turn, .rl-unit, .us-rack) { min-height: 0; }
+:root[data-theme="night"] .transcript.agent-view .agent-head.st-ah { grid-template-columns: minmax(0, 1fr) auto auto; }
+:root[data-theme="night"] .set-nav-head { display: block; padding: 10px 16px 10px 12px; }
+
+/* These names are nowhere else on their surface: a heading in place of the gutter. */
+:root[data-theme="night"] .rl-unit { padding: 4px 0; border-radius: 0; background: none; }
+:root[data-theme="night"] .rl-unit:not(.rl-drop) { box-shadow: none; }
+:root[data-theme="night"] .rl-well > .lane + .lane { border-top-color: transparent; }
+:root[data-theme="night"] :is(.rl-unit:not(.tinted) .rl-uvt) { color: var(--proj, var(--ink-3)); }
+:root[data-theme="night"] .rl-unit > .rl-ugut { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 25px; padding: 0 48px 0 12px; }
+:root[data-theme="night"] .rl-unit > .rl-ugut > .hf-lamp { position: static; }
+:root[data-theme="night"] .rl-unit .rl-uvt { position: static; writing-mode: horizontal-tb; max-width: none; max-height: none; min-width: 0; line-height: 18px; }
+:root[data-theme="night"] .rl-unit .rl-ukey { left: auto; right: 8px; top: 6px; bottom: auto; width: 20px; height: 20px; }
+:root[data-theme="night"] .rl-unit .rl-unotes { position: absolute; right: 32px; top: 8px; line-height: 18px; }
+/* Folded, the status sits beside the fold button, not in it: ::after keeps the whole line clickable. */
+:root[data-theme="night"] .rl-unit.folded { display: flex; align-items: center; height: 33px; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut { position: static; flex: 1 1 0; width: auto; min-width: 0; padding-right: 8px; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut::after { content: ''; position: absolute; inset: 0; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut:hover { background: none; }
+:root[data-theme="night"] .rl-unit.folded > .rl-ugut:hover::after { background: rgb(var(--tint-rgb) / 0.04); }
+:root[data-theme="night"] .rl-unit.folded .rl-ubody { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 12px; }
+:root[data-theme="night"] .rl-unit.folded :is(.rl-unote, .rl-unotes) { position: static; max-width: none; line-height: 18px; }
+:root[data-theme="night"] .rl-unit .rl-uempty { padding: 4px 12px 8px; }
+:root[data-theme="night"] .smenu-panel::before, :root[data-theme="night"] .hv-card[data-gutter]::before { position: static; display: block; writing-mode: horizontal-tb; overflow: hidden; text-overflow: ellipsis; font: 500 12px/18px var(--ui-font); letter-spacing: normal; text-transform: none; color: var(--ink-4); }
+/* The panel takes .smenu-in's measured height: the heading's room is padding there. */
+:root[data-theme="night"] .smenu-panel::before { position: absolute; left: 12px; right: 12px; top: 9px; }
+:root[data-theme="night"] .smenu-in { padding: 28px 0 0; }
+:root[data-theme="night"] .hv-card { padding: 10px 12px; }
+:root[data-theme="night"] .hv-card[data-gutter] .hv-head { display: none; }
+:root[data-theme="night"] .peek { padding-left: 12px; }
+:root[data-theme="night"] .peek .peek-lamp { display: inline-block; }
+:root[data-theme="night"] :is(.rk-menu, .rr-rack) { flex-direction: column; }
+:root[data-theme="night"] :is(.rk-gut, .rr-gut) { display: flex; align-items: center; gap: 8px; width: auto; padding: 9px 12px 2px; box-shadow: none; }
+:root[data-theme="night"] :is(.rk-lamp, .rr-lamp) { position: static; box-shadow: none !important; } /* the glow is inline */
+:root[data-theme="night"] :is(.rk-name, .rr-name) { position: static; writing-mode: horizontal-tb; line-height: 18px; }
+:root[data-theme="night"] .mbar-menu.chip-menu[data-gutter] { padding-left: 0; }
+
+/* Room upstream leaves for the tuning dial, which Composer.tsx does not mount here. */
+:root[data-theme="night"] .dock > :is(.composer.pc-card.pc-work:not(.pc-tiered), .lt-tier) { margin-top: 0; }
+/* Upstream runs the rail's wave across five to seven cells; ADR 0024's mark is two. */
+:root[data-theme="night"] .st-glyph.sw-wave { max-width: 17px; }
+
+/* Upstream drops the hover fade to 0s and lights a press at once. Scale is for buttons: a list row that shrinks looks broken. */
+:root[data-theme="night"] :is(
+  .btn, .icon-btn, .lane, .strip-item, .strip-btn, .ds-tile, .df-row, .df-btn, .df-x, .df-meter, .df-count, .df-lbl, .smenu-item, .rk-it, .scol-btn, .scus-more, .mbar-title, .mbar-item, .tabs button, .seg button, .needs-btn, .pick, .agent-pick, .chip,
+  .hf-keybtn, .peek-btn, .dlg-btn, .rr-btn, .wl-key, .hm-key, .pk-k, .pk-lit, .lt-btn, .pc-cell, .set-nav-item, .sd-foot > button, .df-acts-grid > button, .cmenu-row, .change-row, .tree-row, .sc-row, .jump-latest, .view-back
+) { transition: background-color 0.18s var(--ease-out), color 0.18s var(--ease-out), border-color 0.18s var(--ease-out), scale 0.18s var(--ease-out); }
+/* Reduced motion drops the transition, not the scale: it would jump. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme="night"] :is(
+    .btn, .icon-btn, .strip-btn, .df-btn, .df-x, .scol-btn, .tabs button, .seg button, .needs-btn, .chip, .hf-keybtn, .peek-btn, .dlg-btn, .rr-btn, .wl-key, .hm-key, .pk-lit, .lt-btn, .sd-foot > button, .df-acts-grid > button, .jump-latest, .view-back
+  ):active:not(:disabled, [aria-disabled='true']) { scale: 0.97; }
+}
+
+:root[data-theme="night"] :is(
+  .smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .peek, .rk-menu, .rf-menu, .rl-fly, .cn-menu, .sc-sheet, .cx-panel, .tour-card, .toast.toast-float, .tx-find, .st-turn-pop, .modal, .modal.wl, .modal.feat, .modal.pal, .modal.set-win
+) { border-color: transparent; border-radius: var(--r14, 14px); background: var(--float-fill); box-shadow: var(--float-edge); backdrop-filter: var(--float-blur); }
+:root[data-theme="night"] :is(.hv-card, .lc-card, .st-pin-hover, .scol-tip) { border-color: transparent; border-radius: var(--r10, 10px); background: var(--float-fill); box-shadow: var(--float-edge); backdrop-filter: var(--float-blur); }
+:root[data-theme="night"] :is(.modal, .modal.wl, .modal.feat, .modal.pal, .modal.set-win) { border-radius: var(--r16, 16px); }
+:root[data-theme="night"] .set-nav { background: rgb(0 0 0 / 0.14); box-shadow: none; }
+/* scale, not transform: upstream centres some of these with transform. */
+@keyframes cl-pop { from { opacity: 0; scale: 0.96; } }
+@keyframes cl-fade { from { opacity: 0; } }
+:root[data-theme="night"] :is(.smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .peek, .rl-fly, .rf-menu, .cn-menu, .hv-card, .lc-card, .cx-panel, .st-turn-pop, .st-pin-hover, .tx-find, .toast.toast-float, .modal) { animation: cl-pop var(--spring-small-t) var(--spring-small); }
+/* RackMenu measures its box as it opens. */
+:root[data-theme="night"] :is(.rk-menu, .modal-bg) { animation: cl-fade 0.18s var(--ease-out); }
+:root[data-theme="night"] .modal :is(.acct-sheet, .acct-switch, .acct-add, .cs-sec, .wd-rack) { background-color: rgb(0 0 0 / 0.16); }
+
+:root[data-theme="night"] .cmenu.off { opacity: 1; }
+:root[data-theme="night"] .pc-strip .pc-cell > :not(.pc-lamp, svg) { line-height: 16px; }
+:root[data-theme="night"] .peek-acct { border-radius: var(--r6, 6px); }
+:root[data-theme="night"] .set-nav-item::after { content: none; }
+:root[data-theme="night"] .acct-row { grid-template-columns: 14px 14px minmax(130px, 1fr) 78px 100px 100px 54px 122px; row-gap: 3px; }
+/* The description takes the row under the meters, to the end. */
+:root[data-theme="night"] .acct-row > .acct-id { display: contents; }
+:root[data-theme="night"] .acct-row > * { grid-row: 1; }
+:root[data-theme="night"] .acct-row > :is(.acct-mark, .acct-sq) { grid-row: 1 / 3; }
+:root[data-theme="night"] .acct-id > :first-child { grid-column: 3; grid-row: 1; justify-self: start; }
+:root[data-theme="night"] .acct-id > .name-edit { justify-self: stretch; min-width: 0; }
+:root[data-theme="night"] .acct-id > .who { grid-column: 3 / -1; grid-row: 2; }
+:root[data-theme="night"] :is(.chg-fold, .chg-where, .chg-sum) { font-family: var(--ui-font); }
+/* A turning point is not a state. */
+:root[data-theme="night"] .rc-disp b { color: var(--ink-1); font-size: 16px; font-weight: 600; text-shadow: none; }
+:root[data-theme="night"] .rc-it.turn { box-shadow: inset 2px 0 0 var(--line-4); background: none; }
+:root[data-theme="night"] .rc-it.turn .rc-ic i { background: var(--ink-3); }
+:root[data-theme="night"] .mbar-item:has(.mbar-keys > kbd) .mbar-label::after { border-bottom-color: transparent; }
+:root[data-theme="night"] .pnx-word { line-height: 16px; }
+:root[data-theme="night"] .pk-k { gap: 1px; }
+:root[data-theme="night"] .qtab:not(.on) { color: var(--ink-4); }
+:root[data-theme="night"] .cbox.st-rw > .cbox-sub { margin-top: 0; }
+:root[data-theme="night"] .dlg-batch-row .dlg-wait { display: flex; }
+:root[data-theme="night"] .dlg-wait > .hf-label:empty { display: none; }
+
+/* Uncommitted work and a chosen mode are facts, not states that need you. */
+:root[data-theme="night"] .df-warn-t { color: var(--ink-2); }
+:root[data-theme="night"] .df-sec-git > .df-lbl > .hf-lamp.warn { color: var(--ink-3); }
+:root[data-theme="night"] .hm-mode:not(.mode-bypassPermissions) b { color: var(--ink-0); }
+
+:root[data-theme="night"] .cx-k { line-height: 16px; }
+:root[data-theme="night"] .srv-rack.outside { opacity: 1; }
+:root[data-theme="night"] .rk-it:has(.gh-who) { height: auto; min-height: 40px; }
+:root[data-theme="night"] :is(.orc-team, .orc-scroll > .goal-card) { border-radius: var(--r10, 10px); }
+:root[data-theme="night"] .cx-panel { max-height: calc(100vh - 16px); overflow-y: auto; }
+:root[data-theme="night"] .cx-mtr { padding: 1px 0; }
+:root[data-theme="night"] .pal-label { line-height: 18px; }
+
+:root[data-theme="night"] .sc-sheet .sc-row + .sc-row:not(.sc-sel) { box-shadow: none; }
+:root[data-theme="night"] :is(.sd-k, .lc-lbl, .cx-mtr:not(.sub, .hot) > .cx-k, .dlg-keys, .dlg-box .dlg-foot, .sc-foot, .sc-picker .sc-foot, .hm-foot, .st-at-foot, .st-rw-foot, .st-ed-pos, .tm-foot, .set-nav-foot, .agent-back.st-ah-back, .foot-keys, .wl-hint) { color: var(--ink-3); }
+:root[data-theme="night"] :is(.cs-sw > span.lit, .cs-keys > button.on, .wd-from button.on, .seg button.on, .rk-seg button[aria-checked='true']) { background: rgb(255 255 255 / 0.13); box-shadow: none; color: var(--ink-0); text-shadow: none; }
+
+:root[data-theme="night"] .pane {
+  --prompt-fill: #2a2a2e;
+  --r8-out: 21px;
+  --r8-well: var(--st-win);
+  --r8-well-edge: none;
+  --t-diff-add-word: rgb(var(--c-74ba68-rgb) / 0.06);
+  --t-diff-del-word: rgb(var(--err-rgb) / 0.14);
+}
+
+:root[data-theme="night"] .transcript > * + * { margin-top: 14px; }
+:root[data-theme="night"] .transcript > * + .you { margin-top: 30px; }
+:root[data-theme="night"] .transcript > .you.you-turn + * { margin-top: 16px; }
+:root[data-theme="night"] .transcript > :is(.cli-tool, .cli-group, .cli-group-open) + :is(.cli-tool, .cli-group, .cli-group-open, .turn-sum) { margin-top: 2px; }
+/* studio.css hangs these off a line down the left with five :not()s, which only !important beats: set --in-m, --in-p instead of a margin. */
+:root[data-theme="night"] .transcript > :is(
+  .reply, .cli-tool, .cli-group, .cli-group-open, .cli-out, .cli-more, .turn-sum, .sys-line, .compact-line, .sc-out, .qc-shell-entry, .recap, .st-result, .unseen-rule,
+  .hm, .tx-resuming, .ac-line, .retry-row, .pnx-wait-hint, .bg-out, .wfm-head, .wfm-bar, .wfm-dots, .wfm-main, .wfm-detail, .wf-keys
+) { margin-left: var(--in-m, 0px) !important; padding-left: var(--in-p, 0px) !important; }
+:root[data-theme="night"] .transcript > :is(
+  .reply, .cli-tool, .cli-group, .cli-group-open, .cli-out, .cli-more, .turn-sum, .sys-line, .compact-line, .sc-out, .qc-shell-entry, .recap, .st-result, .unseen-rule,
+  .hm, .tx-resuming, .ac-line, .retry-row, .pnx-wait-hint, .bg-out, .wfm-head, .wfm-bar, .wfm-dots, .wfm-main, .wfm-detail, .wf-keys
+)::before { display: none !important; }
+:root[data-theme="night"] .transcript > .wfm-detail { --in-p: 14px; }
+:root[data-theme="night"] .transcript > .cli-tool.cli-click { --in-m: -8px; --in-p: 8px; border-radius: var(--r8, 8px); }
+
+/* The row stays full width (hover, jump, content-visibility measure it); the bubble is its text. */
+:root[data-theme="night"] .transcript .you.you-turn { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; background: none; box-shadow: none; border-radius: 0; }
+:root[data-theme="night"] .transcript .you.you-turn .you-line { grid-area: 1 / 1 / 2 / 3; justify-self: end; box-sizing: border-box; max-width: min(85%, 760px); padding: 10px 16px 11px; border-radius: var(--r18, 18px) var(--r18, 18px) var(--r6, 6px) var(--r18, 18px); background: var(--prompt-fill); }
+:root[data-theme="night"] .transcript .you.you-turn .you-text { max-width: 84ch; font: 400 15px/1.55 var(--font); color: var(--ink-0); }
+:root[data-theme="night"] .transcript .you.you-turn .qc-you-imgs { grid-area: 2 / 1 / 3 / 3; justify-self: end; margin: 2px 0 0; }
+:root[data-theme="night"] .transcript .you.you-turn .you-meta { position: static; grid-area: 3 / 1 / 4 / 2; justify-self: end; min-height: 20px; padding: 0; background: none; }
+:root[data-theme="night"] .transcript .you.you-turn .you-head .you-time { grid-area: 3 / 2 / 4 / 3; align-self: center; height: auto; padding: 0 6px 0 0; box-shadow: none; font-weight: 400; color: var(--ink-4); }
+
+@container pnx (min-width: 1400px) {
+  :root[data-theme="night"] .transcript .you.you-turn { grid-template-columns: auto minmax(0, 1fr); }
+  :root[data-theme="night"] .transcript .you.you-turn .you-line { justify-self: start; border-radius: var(--r18, 18px) var(--r18, 18px) var(--r18, 18px) var(--r6, 6px); }
+  :root[data-theme="night"] .transcript .you.you-turn :is(.qc-you-imgs, .you-meta) { justify-self: start; }
+  :root[data-theme="night"] .transcript .you.you-turn .you-meta { grid-column: 2; }
+  :root[data-theme="night"] .transcript .you.you-turn .you-head .you-time { grid-column: 1; padding: 0 0 0 6px; }
+}
+
+:root[data-theme="night"] .sticky-prompt.st-pin { height: 36px; margin: 6px 14px 8px; padding-left: 14px; border: 0; border-radius: var(--r12, 12px); background: var(--prompt-fill); overflow: hidden; }
+:root[data-theme="night"] .sticky-prompt.st-pin:hover { background: #303035; }
+:root[data-theme="night"] :is(.st-pin-r, .st-pin-index) { box-shadow: none; }
+:root[data-theme="night"] .st-pin-index:focus-visible { border-radius: var(--r12, 12px); box-shadow: inset 0 0 0 2px var(--action); }
+:root[data-theme="night"] .st-pin-prompt { font-weight: 500; }
+:root[data-theme="night"] :is(.st-pin-kind, .st-pin-time, .st-pin-index) { font-weight: 400; color: var(--ink-3); }
+:root[data-theme="night"] .st-pin-you { color: var(--ink-3); }
+:root[data-theme="night"] .st-pin-arg { color: var(--ink-3); }
+:root[data-theme="night"] :is(.st-pin-hover, .st-turn-pop) { top: 46px; }
+:root[data-theme="night"] .tx-find.low { top: 50px; }
+/* Clears a band under the pill: rows showed through beside it. */
+@container pnx (min-height: 440px) {
+  :root[data-theme="night"] .transcript-wrap:has(> .jump-latest) > .transcript.fade-bottom { mask-image: linear-gradient(to top, transparent 42px, #000 74px); }
+}
+:root[data-theme="night"] .st-pin ~ .transcript { border-top: 1px solid var(--st-line-3); }
+
+:root[data-theme="night"] .transcript .reply .md { font: 400 15px/1.6 var(--font); color: var(--ink-0); }
+/* 84ch: about 100 characters, a 0 is wider than an average letter. Never on ul, ol or blockquote, nor an item that holds a block: code and tables in them would narrow too. */
+:root[data-theme="night"] .transcript .reply .md :is(p, h1, h2, h3, h4, h5, h6, li:not(:has(.codeblock, .diffblock, .rr-rack, table))) { max-width: 84ch; }
+:root[data-theme="night"] .transcript .reply .md :is(b, strong) { font-weight: 500 !important; } /* styles.css: 600 !important */
+:root[data-theme="night"] .transcript .reply .md :is(p, ul, ol, blockquote) { margin-bottom: 12px; }
+:root[data-theme="night"] .transcript .reply .md li > :is(p, ul, ol) { margin-bottom: 4px; }
+:root[data-theme="night"] .transcript .reply .md li + li { margin-top: 4px; }
+:root[data-theme="night"] .transcript .reply .md :is(h1, h2, h3, h4, h5, h6) { margin: 20px 0 6px; }
+:root[data-theme="night"] .transcript .reply .md > :first-child { margin-top: 0; }
+:root[data-theme="night"] .transcript .reply .md > :last-child { margin-bottom: 0; }
+:root[data-theme="night"] .cli-dense .transcript .reply .md { font-size: 14px; line-height: 1.5; }
+:root[data-theme="night"] .cli-dense .transcript .you.you-turn .you-text { font-size: 14px; line-height: 1.5; }
+/* Ink, not upstream's 0.55 opacity: that takes the reply's code under 4.5:1 too. */
+:root[data-theme="night"] .reply.reply-mid { opacity: 1; }
+:root[data-theme="night"] .transcript .reply.reply-mid:not(:hover) .md { color: var(--ink-1); }
+:root[data-theme="night"] .transcript .reply.reply-mid:not(:hover) .md :is(b, strong, h1, h2, h3, h4, h5, h6) { color: var(--ink-1); }
+:root[data-theme="night"] .st-result { margin: 18px 0 8px; }
+:root[data-theme="night"] .st-result-rule { background: var(--st-line); }
+:root[data-theme="night"] :is(.st-result-k, .st-result .hf-ro, .st-result .ro) { color: var(--r8-ink4); font-weight: 400; text-shadow: none; }
+
+:root[data-theme="night"] .cli-ihead { flex-wrap: wrap; row-gap: 0; padding: 4px 0; font-size: 12.5px; line-height: 18px; }
+:root[data-theme="night"] .transcript > .cli-tool > .cli-ihead > .bullet, :root[data-theme="night"] .cli-ihead > .bullet { position: static; width: 12px; height: 18px; }
+:root[data-theme="night"] .cli-ihead > .bullet > .hf-lamp, :root[data-theme="night"] .transcript > .cli-tool > .cli-ihead > .bullet > .hf-lamp { width: 6px; height: 6px; box-shadow: none; }
+:root[data-theme="night"] .cli-ihead .hf-lamp.done { background: #5f6069; }
+:root[data-theme="night"] .cli-ihead > .cli-kind { min-width: 0; font: 500 13px/18px var(--ui-font); color: var(--ink-2); }
+/* Below 16ch the argument would wrap letter by letter: the readout takes a row of its own first. */
+:root[data-theme="night"] .cli-ihead > .cli-call { flex: 1 1 16ch; }
+:root[data-theme="night"] .cli-ihead > .cli-right { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* rtl puts the ellipsis at the start; <bdi> keeps the path itself left to right. */
+:root[data-theme="night"] .cli-ihead > .cli-path { direction: rtl; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .cli-well { margin: 4px 0 8px; padding: 9px 14px; border-radius: var(--r12, 12px); }
+/* useCols folds output at this width: both sides of .cli-well's padding. */
+:root[data-theme="night"] .transcript .cols-probe .cli-out-body { margin-right: 28px; }
+:root[data-theme="night"] .cli-open:not(:hover) { background: none; }
+:root[data-theme="night"] .ctx-line > .cli-out-body { padding: 0; background: none; box-shadow: none; color: var(--r8-ink4); font-family: var(--ui-font); }
+:root[data-theme="night"] .ctx-k { font-weight: 500; color: var(--warn); text-shadow: none; }
+:root[data-theme="night"] .ctx-line.waste .ctx-k { color: var(--err); text-shadow: none; }
+:root[data-theme="night"] .ctx-arg { font-weight: 400; color: var(--ink-2); }
+
+:root[data-theme="night"] .cli-strip, :root[data-theme="night"] .cli-group:hover > .cli-strip { height: 26px; border-radius: 0; background: none; box-shadow: none; }
+:root[data-theme="night"] .cli-strip-lead { gap: 9px; padding: 0 9px 0 0; color: var(--ink-3); }
+:root[data-theme="night"] .cli-strip-lead > svg { width: 12px; }
+:root[data-theme="night"] .cli-strip-lead > .hf-lamp { order: 1; }
+:root[data-theme="night"] .cli-strip-lead > .hf-lamp.done { display: none; }
+:root[data-theme="night"] .cli-strip-cell { gap: 5px; padding: 0 14px 0 0; }
+:root[data-theme="night"] .cli-strip-cell + .cli-strip-cell::before { content: none; }
+:root[data-theme="night"] .cli-strip-cell > .hf-label { font-size: 13px; color: var(--ink-3); }
+:root[data-theme="night"] .cli-strip-cell > :is(.cli-strip-n, .cli-strip-arg) { font-weight: 400; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+:root[data-theme="night"] .cli-strip-cell > .cli-strip-arg { font-size: 12.5px; }
+:root[data-theme="night"] .cli-strip-t { color: var(--r8-ink4); font-weight: 400; font-variant-numeric: tabular-nums; }
+:root[data-theme="night"] .cli-group:hover > .cli-strip :is(.hf-label, .cli-strip-n, .cli-strip-arg, .cli-strip-lead) { color: var(--ink-1); }
+:root[data-theme="night"] .cli-group:focus-visible > .cli-strip { outline: 1.5px solid var(--action); outline-offset: 2px; border-radius: var(--r6, 6px); }
+:root[data-theme="night"] .cli-group-calls::before { left: 5.5px; border-left-color: var(--st-line); }
+
+:root[data-theme="night"] .transcript .reply .codeblock { margin: 6px 0 16px; padding: 46px 16px 14px; border-radius: var(--r12, 12px); background: var(--st-win); box-shadow: none; font-size: 13px; line-height: 1.6; }
+:root[data-theme="night"] .transcript .reply .codeblock-head { height: 34px; padding: 0 10px 0 16px; box-shadow: inset 0 -1px 0 var(--st-line-2); }
+:root[data-theme="night"] .transcript .reply .codeblock-head .codeblock-lang { font-size: 12px; color: var(--ink-4); }
+:root[data-theme="night"] .transcript .reply .codeblock-copy { border-color: transparent; font: 400 12px/18px var(--ui-font); padding: 1px 7px; color: var(--ink-3); }
+:root[data-theme="night"] .transcript .reply .codeblock-copy:hover { border-color: transparent; background: rgb(255 255 255 / 0.07); color: var(--ink-0); }
+:root[data-theme="night"] .transcript .reply .codeblock-views .codeblock-copy.on { border-color: transparent; background: rgb(255 255 255 / 0.1); color: var(--ink-0); }
+:root[data-theme="night"] .transcript .reply .rr-rack .codeblock { margin: 0; background: none; }
+:root[data-theme="night"] .transcript .diffblock > .cdiff { margin: 0 -16px; }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdiff { margin: 4px 0 8px; padding: 8px 0; border-radius: var(--r12, 12px); background: var(--st-win); box-shadow: none; line-height: 21px; }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdl :is(.cln, .sg) { line-height: 21px; }
+:root[data-theme="night"] :is(.transcript, .dlg, .chg-review) :is(.cdl, .chg-cell).del .tx { color: #cfc0c4; }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdl.add { background: rgb(var(--c-74ba68-rgb) / 0.13); }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdl.del { background: rgb(var(--err-rgb) / 0.13); }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdl.add .sg { color: var(--success); }
+:root[data-theme="night"] :is(.transcript, .dlg) .cdl.del .sg { color: var(--err); }
+/* The line carries the change: a stronger fill takes the syntax colours under 4.5:1. */
+:root[data-theme="night"] :is(.cdl, .chg-cell).add .w { box-shadow: inset 0 -2px 0 rgb(var(--c-74ba68-rgb) / 0.75); }
+:root[data-theme="night"] :is(.cdl, .chg-cell).del .w { box-shadow: inset 0 -2px 0 rgb(var(--err-rgb) / 0.75); }
+:root[data-theme="night"] .cdiff.dimmed .cdl > * { opacity: 1; }
+
+/* Upstream's pnx is the whole pane: beside an open file the chat is narrower and .pc-strip's cells overlap. size: for cqh below. */
+:root[data-theme="night"] .fpcol-chat { container: pnx / size; }
+/* 52px: .st-pin and its margins. The caps below keep .pc-strip and Send in the part of the dock that shows. */
+:root[data-theme="night"] .transcript-wrap { min-height: 52px; }
+:root[data-theme="night"] .dock { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+/* .sc-sheet opens upwards, out of the dock. */
+:root[data-theme="night"] .dock:has(.sc-sheet) { overflow: visible; }
+:root[data-theme="night"] .dock > * { flex: none; }
+:root[data-theme="night"] .composer textarea { max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
+:root[data-theme="night"] .composer.qc-grown textarea { min-height: min(9em, max(48px, calc(100cqh - 300px))); max-height: max(48px, min(40vh, calc(100cqh - 300px))); }
+:root[data-theme="night"] .composer.qc-folded textarea { max-height: 1.5em; }
+:root[data-theme="night"] .pc-queues { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: max(28px, calc(100cqh - 480px)); margin-left: -8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+:root[data-theme="night"] .pc-queues > .pc-queue { flex: none; margin-left: 0; }
+:root[data-theme="night"] .lt-list { max-height: max(36px, min(196px, calc(100cqh - 400px))); }
+:root[data-theme="night"] .dock > .qc-pop.st-at { max-height: max(72px, calc(100cqh - 380px)); overflow-y: auto; }
+:root[data-theme="night"] .dock > .agent-panel { max-height: max(120px, calc(100cqh - 340px)); padding-bottom: 14px; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(to top, transparent, #000 14px); }
+/* No height for a whole agent card here: pills in one row, scrolled sideways. */
+@container pnx (max-height: 440px) {
+  :root[data-theme="night"] .dock > .agent-panel { display: flex; flex-direction: row; align-items: center; gap: 6px; max-height: none; padding: 0; overflow: auto hidden; mask-image: linear-gradient(to left, transparent, #000 24px); }
+  :root[data-theme="night"] .agent-panel > :is(.agent-cards, .agent-chips) { flex: none; display: flex; flex-wrap: nowrap; gap: 6px; margin: 0; }
+  :root[data-theme="night"] .agent-panel > .agent-panel-head { flex: none; order: 1; margin: 0 24px 0 0; }
+  :root[data-theme="night"] .agent-panel > .agent-panel-head > :is(.hf-label, .hf-rule), :root[data-theme="night"] .agent-pick.agent-card > :is(.agent-card-now, .agent-card-meta, .wf-card-bar) { display: none; }
+  :root[data-theme="night"] .agent-pick.agent-card { flex-direction: row; align-items: center; gap: 8px; max-width: 280px; height: 24px; padding: 0 10px 0 9px; border-radius: var(--r12, 12px); }
+  :root[data-theme="night"] .agent-card-task { margin: 0; }
+}
+@container pnx (max-height: 320px) {
+  :root[data-theme="night"] .spin-sub:has(.spin-tip) { display: none; }
+}
+@container pnx (max-height: 270px) {
+  :root[data-theme="night"] .sticky-prompt.st-pin { display: none; }
+}
+
+:root[data-theme="night"] .pane .cbox.dlg {
+  --ask-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z'/%3E%3Cpath d='M8.8 12l2.2 2.2 4.2-4.4'/%3E%3C/svg%3E");
+  gap: 9px; padding: 13px 16px 12px; scroll-margin-bottom: 20px; border-radius: var(--r16, 16px); outline: 0; background: var(--raised); box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.22);
+}
+:root[data-theme="night"] .pane .cbox.dlg.cbox-ask { --ask-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.7'/%3E%3Cpath d='M12 16.6v.1'/%3E%3C/svg%3E"); }
+:root[data-theme="night"] .pane .cbox.dlg.cbox-plan { --ask-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='3.5' width='15' height='17' rx='3'/%3E%3Cpath d='M8.5 8.5h7M8.5 12h7M8.5 15.5h4'/%3E%3C/svg%3E"); }
+:root[data-theme="night"] .cbox.dlg .dlg-head { margin: 0; padding: 0; border: 0; gap: 6px 10px; }
+:root[data-theme="night"] .cbox.dlg .dlg-head::before { content: ''; flex: none; width: 19px; height: 19px; background: var(--need); mask: var(--ask-mark) center / contain no-repeat; }
+:root[data-theme="night"] .pane .cbox.dlg .dlg-title { font: 600 15px/1.4 var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .pane .cbox.dlg .dlg-head .cbox-title { font-weight: 600 !important; } /* styles.css: .dock .cbox-title, 400 !important */
+:root[data-theme="night"] .pane .cbox.dlg .cbox-from { font-weight: 400; color: var(--ink-3); }
+/* The name is a bare text node and takes no flex rules: the folder gets the order and only the room left. */
+:root[data-theme="night"] .pane .cbox.dlg .dlg-target { display: flex; align-items: baseline; gap: 10px; font-size: 13px; line-height: 21px; color: var(--ink-0); white-space: normal; overflow-wrap: anywhere; }
+:root[data-theme="night"] .pane .cbox.dlg .dlg-target > .dim { order: 1; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-3); }
+:root[data-theme="night"] .dlg-badge { padding: 0; box-shadow: none; }
+:root[data-theme="night"] .dlg-head > .dlg-badge { order: 1; }
+:root[data-theme="night"] .dlg-head > .dlg-fill { order: 2; }
+:root[data-theme="night"] .dlg-head > :is(.more, .dlg-wait) { order: 3; }
+:root[data-theme="night"] .dlg-badge .hf-label { color: var(--ink-3); text-shadow: none; }
+:root[data-theme="night"] .dlg-badge.warn { padding: 1px 8px; border-radius: var(--r10, 10px); background: rgb(var(--need-rgb) / 0.12); }
+:root[data-theme="night"] .dlg-badge.warn .hf-label { color: var(--need); }
+:root[data-theme="night"] .dlg-wait { font-weight: 400; color: var(--ink-3); }
+:root[data-theme="night"] .dlg-wait .hf-label { font-weight: 400; color: var(--ink-3); }
+:root[data-theme="night"] .pane .cbox.dlg .dlg-why { font-size: 13.5px; color: var(--ink-2); }
+:root[data-theme="night"] .pane .cbox.dlg :is(.cbox-q, .cmenu-row) { font-size: 14px; }
+:root[data-theme="night"] :is(.cbox.dlg > .cbox-inner, .dlg-batch-detail .cbox-inner) { padding: 10px 14px; border: 0; border-radius: var(--r12, 12px); background: var(--st-win); }
+:root[data-theme="night"] .dlg .cbox-inner:has(> .cdiff) { padding: 0; background: none; }
+:root[data-theme="night"] .dlg .cbox-inner > .cdiff { margin: 0; }
+:root[data-theme="night"] .dlg .cmenu { gap: 4px; border-radius: 0; box-shadow: none; }
+:root[data-theme="night"] .dlg .cmenu-row { min-height: 32px; padding: 5px 10px; border-radius: var(--r10, 10px); background: rgb(255 255 255 / 0.03); }
+:root[data-theme="night"] .dlg .cmenu-row + .cmenu-row { box-shadow: none; }
+:root[data-theme="night"] .dlg .cmenu-row:hover { background: rgb(255 255 255 / 0.06); }
+:root[data-theme="night"] .dlg .cmenu-row.on, :root[data-theme="night"] .dlg .cmenu-row + .cmenu-row.on { background: rgb(184 173 227 / 0.22); box-shadow: inset 0 0 0 1.5px var(--action); }
+:root[data-theme="night"] .dlg .cmenu-row:focus-visible { outline: 1.5px solid var(--action); outline-offset: 1px; border-radius: var(--r10, 10px); }
+:root[data-theme="night"] .dlg .cmenu-row .dlg-cap { min-width: 22px; height: 20px; background: rgb(255 255 255 / 0.07); }
+:root[data-theme="night"] .dlg .cmenu-row.on .dlg-cap { background: var(--action); color: var(--accent-ink); }
+:root[data-theme="night"] .dlg-batch-rows { border: 0; border-radius: var(--r12, 12px); background: rgb(255 255 255 / 0.03); }
+:root[data-theme="night"] .dlg-batch-row { min-height: 36px; }
+:root[data-theme="night"] .dlg-batch-row > .dlg-badge { min-width: 34px; }
+:root[data-theme="night"] .dlg-batch-row.on { background: rgb(184 173 227 / 0.22); }
+:root[data-theme="night"] .dlg-batch-row.on :is(.dim, .hf-ro, .dlg-badge:not(.warn) .hf-label) { color: var(--ink-1); }
+:root[data-theme="night"] .dlg-batch-row.on .dlg-link { color: var(--action-hi); }
+:root[data-theme="night"] .dlg-check.on { background: var(--action); border-color: var(--action); color: var(--accent-ink); }
+:root[data-theme="night"] .dlg-docbar { border: 0; border-radius: var(--r14, 14px); background: #2a2a2e; box-shadow: inset 0 0 0 1px rgb(var(--need-rgb) / 0.22), 0 -10px 24px rgb(0 0 0 / 0.35); }
+
+:root[data-theme="night"] :is(.composer.pc-card, .composer.pc-card.pc-work) { padding: 14px 10px 8px 18px; border-radius: var(--r20, 20px) var(--r20, 20px) 0 0; background: var(--raised); box-shadow: none; }
+:root[data-theme="night"] :is(.pc-strip, .pc-strip.pc-work) { height: var(--strip-h); padding: 0 8px 4px; border-radius: 0 0 var(--r20, 20px) var(--r20, 20px); background: var(--raised); box-shadow: none; }
+:root[data-theme="night"] :is(.lt-tier, button.lt-tier.lt-closed, .lt-head) { border-radius: var(--r20, 20px) var(--r20, 20px) 0 0; }
+:root[data-theme="night"] :is(.lt-tier, button.lt-tier.lt-closed) { border: 0; background: var(--raised); box-shadow: inset 0 -1px 0 var(--st-line); }
+:root[data-theme="night"] .dock { --strip-h: 40px; }
+:root[data-theme="night"] .dock > .composer.pc-card::after { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: calc(-1 * var(--strip-h)); z-index: 1; width: auto; height: auto; border-radius: var(--r20, 20px); background: none; box-shadow: inset 0 0 0 1px var(--st-line-2); pointer-events: none; transition: box-shadow 0.2s var(--ease-out); }
+:root[data-theme="night"] .composer.pc-card.pc-tiered { border-radius: 0; }
+:root[data-theme="night"] .dock > .composer.pc-card.pc-tiered::after { border-radius: 0 0 var(--r20, 20px) var(--r20, 20px); clip-path: inset(1px 0 0); }
+:root[data-theme="night"] .dock > .lt-tier { --ring: var(--st-line-2); position: relative; }
+:root[data-theme="night"] .dock > .lt-tier:has(+ .pc-work) { --ring: rgb(var(--work-rgb) / 0.3); }
+:root[data-theme="night"] .dock > .lt-tier:has(+ .composer:focus-within) { --ring: rgb(184 173 227 / 0.6); }
+:root[data-theme="night"] .dock > .lt-tier::after { content: ''; position: absolute; inset: 0 0 -2px; border-radius: var(--r20, 20px) var(--r20, 20px) 0 0; box-shadow: inset 0 0 0 1px var(--ring); clip-path: inset(0 0 2px); pointer-events: none; }
+:root[data-theme="night"] .dock > .composer.pc-card.pc-work::after { background: none; box-shadow: inset 0 0 0 1px rgb(var(--work-rgb) / 0.3); }
+:root[data-theme="night"] .dock > .composer.pc-card.qc-shell::after { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--qc-bash) 60%, transparent); }
+:root[data-theme="night"] .dock > .composer.pc-card:not(.qc-shell):focus-within::after { box-shadow: inset 0 0 0 1px rgb(184 173 227 / 0.6); }
+:root[data-theme="night"] .pc-strip .pc-cell { border-radius: var(--r8, 8px); text-shadow: none; font-weight: 400; color: var(--ink-2); }
+:root[data-theme="night"] .dock > .pc-strip :is(.pc-cell, .pc-cell *):not(.pc-lamp, .acct-mark, svg, svg *) { font-size: 13px !important; } /* the 12px list above outranks any selector here */
+:root[data-theme="night"] .pc-strip .pc-cell.pc-ib > svg { width: 16px; height: 16px; }
+@container pnx (max-width: 480px) {
+  :root[data-theme="night"] .dock > .pc-strip :is(.pc-cell, .pc-cell *):not(.pc-lamp, .acct-mark, svg, svg *) { font-size: 12px !important; }
+  :root[data-theme="night"] .dock > .pc-strip .pc-cell.pc-cell { gap: 5px; padding: 0 5px; }
+}
+:root[data-theme="night"] .pc-strip .pc-cell + .pc-cell::before { content: none; }
+:root[data-theme="night"] .pc-strip > .pc-cell.pc-acct.pc-acct-lit { margin: 0; padding: 0 10px; border: 0; border-radius: var(--r8, 8px); background: none; box-shadow: none; }
+:root[data-theme="night"] .pc-strip > .pc-cell.pc-acct.pc-acct-lit:hover { background: rgb(255 255 255 / 0.05); }
+:root[data-theme="night"] .pc-act.pk:not(.rl-keys) { height: 34px; padding: 0; border-radius: 0; box-shadow: none; }
+:root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-k { border-radius: var(--r10, 10px); }
+:root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-k + .pk-k::before { content: none; }
+:root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit { height: 32px; margin-left: 6px; padding: 0 14px; border-radius: var(--r16, 16px); background: rgb(255 255 255 / 0.05); }
+:root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit.on { background: var(--action); box-shadow: none; color: var(--accent-ink); }
+:root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit.on:hover { background: var(--action-hi); }
+/* The keys alone are wider than the card here: Send stood outside it. */
+@container pnx (max-width: 300px) {
+  :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-k { min-width: 24px; padding: 0 5px; }
+  :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-g { display: none; }
+  :root[data-theme="night"] .pc-act.pk:not(.rl-keys) .pk-lit { margin-left: 2px; padding: 0 9px; }
+}
+
+:root[data-theme="night"] .hm { scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: transparent transparent; gap: 22px; }
+:root[data-theme="night"] .hm:hover { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+/* 10px: its scrollbar, outside the column, or the cards end short of the prompt card. */
+:root[data-theme="night"] .transcript > .hm { --in-m: max(0px, calc((100% - 880px) / 2)); width: calc(min(880px, 100%) + 10px); }
+:root[data-theme="night"] .fpcol-chat:has(.hm) > .dock { padding-inline: max(28px, calc((100% - 880px) / 2 - 7px)) max(42px, calc((100% - 880px) / 2 + 7px)); }
+:root[data-theme="night"] .hm-disp { margin: 12px 0 0; padding: 10px; border-radius: var(--r16, 16px); background: var(--raised); box-shadow: none; }
+:root[data-theme="night"] .hm-mtr { height: 30px; border-radius: var(--r8, 8px); font-weight: 400; font-size: 13px; color: var(--ink-1); }
+:root[data-theme="night"] :is(.hm-rst, .hm-mtr .hm-wk:not(.w, .c)) { color: var(--ink-2); }
+:root[data-theme="night"] .hm-mtr.on { background: rgb(255 255 255 / 0.06); box-shadow: none; }
+:root[data-theme="night"] .hm-mtr.on .hm-mn { font-weight: 600; color: var(--ink-0); }
+:root[data-theme="night"] .hm-key > span:last-child:not(.hm-lamp):not(.hm-dot) { color: var(--ink-2); }
+:root[data-theme="night"] .hm-set { margin-top: 8px; padding: 10px 6px 2px; border-top-color: var(--st-line); }
+:root[data-theme="night"] .hm-hd { height: auto; padding: 0 4px; background: none; }
+:root[data-theme="night"] .hm-hd h2 { font: 600 15px/20px var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .hm-hd > .hm-lamp:not(.on) { display: none; }
+:root[data-theme="night"] .hm-hv { font-weight: 400; color: var(--ink-2); }
+:root[data-theme="night"] .hm-ub { padding: 10px 0 0; }
+:root[data-theme="night"] .hm-keys { gap: 8px; }
+:root[data-theme="night"] .hm-key { height: 28px; padding: 0 10px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.08); box-shadow: none; font: 400 12.5px/1 var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .hm-chip { height: 34px; padding: 0 13px; border-radius: var(--r10, 10px); background: rgb(255 255 255 / 0.08); box-shadow: none; font: 500 13px/1 var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .hm-dot { background: var(--proj, #6b6c75); }
+:root[data-theme="night"] .hm-chip.cmd { font-family: var(--ui-font); }
+:root[data-theme="night"] .hm-chip.add { background: none; box-shadow: inset 0 0 0 1px var(--st-lit); }
+:root[data-theme="night"] :is(.hm-key, .hm-chip):hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+:root[data-theme="night"] :is(.hm-chip.sel, .hm-key.sel, .hm-key.lit) { background: rgb(184 173 227 / 0.15); box-shadow: inset 0 0 0 1px rgb(184 173 227 / 0.5); color: var(--ink-0); }
+:root[data-theme="night"] .hm-search { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--r12, 12px); background: var(--raised); box-shadow: none; }
+:root[data-theme="night"] .hm-search:focus-within { box-shadow: inset 0 0 0 1px rgb(184 173 227 / 0.6); }
+:root[data-theme="night"] .hm-search input { font: 400 13px/20px var(--ui-font); }
+:root[data-theme="night"] .hm-crow { padding: 9px 8px; border-bottom-color: var(--st-line-2); }
+:root[data-theme="night"] .hm-crow.on { background: rgb(255 255 255 / 0.05); box-shadow: none; border-radius: var(--r8, 8px); }
+:root[data-theme="night"] .hm-go { font-weight: 400; letter-spacing: normal; }
+:root[data-theme="night"] .hm-foot { padding: 8px 4px; background: var(--st-bg); }
+:root[data-theme="night"] .pane .spin-sub { padding-left: 28px; font-size: 12.5px; }
+:root[data-theme="night"] .pane .spin-sub .elbow, :root[data-theme="night"] .spin-tip .hf-label::after { display: none; }
+:root[data-theme="night"] .spin-tip { display: inline; } /* flex: clipped with no ellipsis */
+:root[data-theme="night"] .spin-tip .hf-label { margin-right: 8px; }
+:root[data-theme="night"] .transcript > .cli-out { --in-p: 21px; }
+:root[data-theme="night"] .transcript > .cli-out.sys .elbow { display: none; }
+/* Sticky counts from inside the scroller's 18px padding; the -20px shadow hides text scrolling through the 6px left above. */
+:root[data-theme="night"] .transcript.agent-view .agent-head.st-ah { top: -12px; border-radius: var(--r14, 14px); background: var(--prompt-fill); box-shadow: 0 -20px 0 var(--st-bg), 0 8px 20px rgb(0 0 0 / 0.3); }
+:root[data-theme="night"] .follow-line { padding: 10px 12px 10px 18px; border: 0; border-radius: var(--r20, 20px); background: var(--raised); box-shadow: inset 0 0 0 1px var(--st-line-2); }
+:root[data-theme="night"] .follow-line:has(.follow-busy) { box-shadow: inset 0 0 0 1px rgb(var(--work-rgb) / 0.3); }
+:root[data-theme="night"] .follow-line .follow-continue { border-color: transparent; background: var(--action); box-shadow: none; }
+:root[data-theme="night"] .follow-line .follow-continue .follow-key { color: var(--accent-ink); }
+:root[data-theme="night"] :is(.rr-dim, .pnx-wait-hint) { opacity: 1; color: var(--ink-3); }
+:root[data-theme="night"] .dlg .cmenu.off .cmenu-row:not(.on) .dlg-cap { color: var(--ink-1); }
+:root[data-theme="night"] .st-qstep-seg > i.on { background: var(--ink-2); }
+:root[data-theme="night"] .ask-preview { padding-top: 42px; box-shadow: none; border-radius: var(--r12, 12px); }
+:root[data-theme="night"] .transcript .draft-card { border-radius: var(--r14, 14px); outline: 0; background: var(--raised); box-shadow: inset 0 0 0 1px var(--st-line-2); }
+:root[data-theme="night"] .transcript .draft-body { border-radius: var(--r10, 10px); }
+:root[data-theme="night"] .qc-pop.st-at { overflow: hidden; border-radius: var(--r14, 14px); background: var(--raised); }
+:root[data-theme="night"] .st-at-g { --label-case: capitalize; }
+:root[data-theme="night"] .dlg .cmenu-row.editing .cmenu-input:not(.cmenu-inline) { border-radius: var(--r8, 8px); }
+
+/* Window edges (ADR 0042). A drag region swallows every mouse event and maximizes on a double-click: never on a pane header. */
+:root[data-theme="night"] .win-drag { position: absolute; inset: 0 0 auto; height: var(--gap-top); -webkit-app-region: drag; }
+/* The empty band beside min / max / close, over Details. */
+:root[data-theme="night"] .win-drag > i { position: absolute; right: 0; top: 0; width: 0; height: var(--cap-h); -webkit-app-region: drag; }
+:root[data-theme="night"] .body.inspecting:not(.r-auto) > .win-drag > i { width: calc(var(--details-w) + var(--gap)); }
+:root[data-theme="night"] .body.inspecting.thin:not(.r-auto) > .win-drag > i { width: calc(var(--strip-r) + var(--gap)); }
+:root[data-theme="night"] .body > .df-tab > * { padding-top: calc(var(--cap-h) - var(--gap-top)); }
+:root[data-theme="night"] .body.inspecting.thin { --cap-over: calc(var(--cap-w) + 4px - var(--strip-r) - 2 * var(--gap)); }
+:root[data-theme="night"] .body.r-auto { --cap-over: calc(var(--cap-w) + 4px - var(--gap)); }
+:root[data-theme="night"] .body.inspecting.thin { grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--strip-r); }
+:root[data-theme="night"] .body.strip.inspecting.thin { grid-template-columns: 84px minmax(0, 1fr) var(--strip-r); }
+:root[data-theme="night"] .body.l-auto.inspecting.thin { grid-template-columns: 0 minmax(0, 1fr) var(--strip-r); }
+/* A border: the header's padding differs between one pane and several. */
+:root[data-theme="night"] .pane > .lane-head.pnx-head { border-right: var(--corner, 0px) solid transparent; }
+:root[data-theme="night"] .body:is(.thin, .r-auto) > .center:not(.panes) { padding-top: calc(var(--cap-h) - var(--gap-top)); }
+
+/* Window tabs (ADR 0043). The header is one line; what does not fit in .pnx-info wraps out of sight, so its order is its priority. */
+:root[data-theme="night"] .pane .lane-head.pnx-head { height: 40px; min-height: 0; padding: 0 6px; gap: 2px; }
+/* Empty header that is never a tab or a button. */
+:root[data-theme="night"] .pnx-pad { flex: 1 0 28px; align-self: stretch; }
+:root[data-theme="night"] .pnx-info { flex: 1000 0 110px; min-width: 0; height: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: 10px; margin-right: 8px; overflow: clip; font: 400 12px/20px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .pnx-info > .pnx-now { display: contents; }
+:root[data-theme="night"] .pnx-info :is(.pnx-word, .pnx-time) { line-height: 20px; }
+:root[data-theme="night"] .pnx-info .pnx-step { flex: 1 1 120px; max-width: max-content; padding-block: 0; line-height: 20px; }
+:root[data-theme="night"] .pnx-where { flex: 0 1 auto; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .pnx-where > .dirty-dot { display: inline-block; width: 5px; height: 5px; margin-left: 6px; vertical-align: middle; }
+:root[data-theme="night"] .pnx-head .pnx-act { flex: none; width: 28px; height: 28px; border-radius: var(--r7, 7px); }
+:root[data-theme="night"] .pnx-head .tabs { height: 28px; }
+:root[data-theme="night"] .pnx-head .tabs button > svg { display: none; }
+
+/* Collapsed tabs: the fill is the tab in view, the ring is its state, the dot is needs-you. Keep the three apart. */
+/* A width, not a flex-basis: a size container has no content size, so the strip around it would shrink to the minimum. */
+:root[data-theme="night"] .wt { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 60px; }
+:root[data-theme="night"] .wt-list { flex: 0 1 auto; display: flex; gap: 2px; min-width: 32px; overflow: auto hidden; scrollbar-width: none; animation: wt-more linear both; animation-timeline: scroll(self inline); }
+/* Tabs past the edge: a scroll timeline is inactive, and the fade gone, while they all fit. */
+@keyframes wt-more {
+  from { mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
+  to { mask-image: linear-gradient(90deg, transparent, #000 20px); }
+}
+:root[data-theme="night"] .wt-tab { flex: 0 8 auto; width: 240px; display: flex; align-items: center; min-width: 32px; height: 28px; border-radius: var(--r8, 8px); container: wt / inline-size; color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .wt-tab.on { flex-shrink: 1; min-width: clamp(46px, calc(100% - (var(--n) - 1) * 34px), 160px); background: var(--st-float); }
+:root[data-theme="night"] .wt-tab:not(.on):hover { background: var(--st-hover); }
+:root[data-theme="night"] .pane.active .wt-tab.on { background: rgb(255 255 255 / 0.14); color: var(--ink-0); }
+:root[data-theme="night"] .wt-tab.renaming { flex-shrink: 0; width: 200px; padding: 0 10px; }
+:root[data-theme="night"] .wt-tab > .head-rename { margin: 0; font: 500 13px/20px var(--ui-font); }
+:root[data-theme="night"] .wt-name { position: relative; flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 6px 0 9px; border-radius: inherit; font: 500 13px/20px var(--ui-font); color: inherit; }
+:root[data-theme="night"] .wt-name:active { transform: none; }
+:root[data-theme="night"] .wt-name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: var(--ring, 0 0) var(--ring-c, transparent); }
+:root[data-theme="night"] :is(.wt-is-working, .wt-is-compacting, .wt-is-background) { --ring-c: var(--work); }
+:root[data-theme="night"] :is(.wt-is-working, .wt-is-compacting, .wt-is-background) > .wt-name::after { animation: breathe 2.4s ease-in-out infinite; }
+:root[data-theme="night"] .wt-is-waiting { --ring-c: var(--need); }
+:root[data-theme="night"] .wt-is-limit { --ring-c: rgb(var(--warn-rgb) / 0.4); }
+:root[data-theme="night"] .wt-is-error { --ring-c: var(--err); }
+:root[data-theme="night"] .wt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .wt-name > .rl-swatch { margin: 0; }
+:root[data-theme="night"] .wt-name > .sw-wave { flex: none; }
+:root[data-theme="night"] .wt-name:has(> :is(.wt-ask, .sw-wave)) > .rl-swatch:has(> svg) { display: none; }
+:root[data-theme="night"] .wt-ask { flex: none; width: 14px; height: 14px; color: var(--need); }
+:root[data-theme="night"] .wt-code { display: none; font: 500 12px/1 var(--ui-font); }
+:root[data-theme="night"] .wt-name > .rl-swarn { display: none; }
+:root[data-theme="night"] .wt-x { flex: none; display: none; place-items: center; width: 18px; height: 18px; margin-right: 5px; border-radius: var(--r5, 5px); color: var(--ink-4); }
+:root[data-theme="night"] :is(.wt-tab.on, .wt-tab:hover) > .wt-x { display: grid; }
+:root[data-theme="night"] .wt-x:hover { background: rgb(255 255 255 / 0.12); color: var(--ink-0); }
+:root[data-theme="night"] .wt-add { flex: none; width: 26px; height: 26px; border-radius: var(--r7, 7px); color: var(--ink-4); }
+:root[data-theme="night"] .wt-name:focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
+:root[data-theme="night"] .wt-menu { max-height: min(420px, 60vh); overflow-y: auto; }
+:root[data-theme="night"] .wt-menu .rk-it { width: 100%; }
+:root[data-theme="night"] .rk-it:disabled { pointer-events: none; }
+:root[data-theme="night"] .wt-foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--st-line-3); }
+:root[data-theme="night"] .wt-foot > .rk-it { width: 100%; }
+:root[data-theme="night"] .wt-menu .rl-swatch { width: 14px; margin: 0; }
+@container wt (max-width: 172px) {
+  :root[data-theme="night"] .wt-tab.on:not(:hover) > .wt-x { display: none; }
+}
+/* The tab in view gives up its mark for a ring before its name, and its name last; collapsed it still has two letters. */
+@container wt (max-width: 130px) {
+  :root[data-theme="night"] .wt-tab.on > .wt-name > :is(.wt-ask, .sw-wave) { display: none; }
+  :root[data-theme="night"] .wt-tab.on > .wt-name > .rl-swarn { display: block; }
+  :root[data-theme="night"] .wt-tab.on > .wt-name { --ring: inset 0 0 0 1.5px; }
+}
+@container wt (max-width: 88px) {
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { --ring: inset 0 0 0 1.5px; }
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name > .rl-swarn { display: block; }
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { justify-content: center; padding: 0; }
+  :root[data-theme="night"] .wt-tab:not(.on) :is(.wt-text, .wt-ask, .sw-wave, .rl-swatch:has(+ .bare)) { display: none; }
+  :root[data-theme="night"] .wt-tab > .wt-x.wt-x { display: none; }
+  :root[data-theme="night"] .wt-tab:not(.on) .wt-code.bare { display: block; }
+}
+@container wt (max-width: 72px) {
+  :root[data-theme="night"] .wt-tab.on > .wt-name { justify-content: center; gap: 2px; padding: 0; }
+  :root[data-theme="night"] .wt-tab.on :is(.wt-text, .rl-swatch:has(+ .bare)) { display: none; }
+  :root[data-theme="night"] .wt-tab.on .wt-code { display: block; }
+}
+/* Several tabs need the room sooner than one. */
+@container (max-width: 900px) {
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .tabs button > svg { display: block; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .tabs .pnx-tw { display: none; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .tabs button { display: flex; align-items: center; gap: 5px; padding: 0 var(--view-pad, 8px); }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .pnx-info { flex: 1000 1 0; }
+}
+@container (max-width: 700px) {
+  :root[data-theme="night"] .pnx-head .tabs button > svg { display: block; }
+  :root[data-theme="night"] .pnx-head .tabs .pnx-tw { display: none; }
+  :root[data-theme="night"] .pnx-head .tabs button { display: flex; align-items: center; gap: 5px; padding: 0 var(--view-pad, 8px); }
+}
+@container (max-width: 560px) {
+  :root[data-theme="night"] .pnx-info { display: none; }
+}
+/* Split and Close window are at the foot of the + menu too. */
+@container (max-width: 400px) {
+  :root[data-theme="night"] .pnx-head .tabs { --view-pad: 6px; }
+  :root[data-theme="night"] .pnx-head :is(.pnx-act, .pnx-sep):not(:focus-visible) { display: none; }
+}
+@container (max-width: 300px) {
+  :root[data-theme="night"] .pnx-head .tabs { --view-pad: 4px; }
+}
+
+:root[data-theme="night"] .pnx-drop, :root[data-theme="night"] .pnx-swap { left: 0; right: 0; width: auto; border-radius: var(--r14, 14px); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--action); }
+:root[data-theme="night"] .drop-zone.pnx-swap { top: auto; bottom: 8px; height: calc(28% - 8px); }
+:root[data-theme="night"] .drop-zone:is(.pnx-drop, .pnx-swap).off { background: rgb(184 173 227 / 0.06); box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-theme="night"] .pnx-drop:has(+ .pnx-swap) { grid-template-rows: 72% 28%; }
+
+/* Details (ADR 0044): one surface, hairlines between sections, a raised card only for what needs you. */
+:root[data-theme="night"] .inspector.df { position: relative; padding-inline: 14px 10px; }
+:root[data-theme="night"] .inspector.df > .df-head { padding: 2px 0 10px; gap: 2px; }
+/* The toggle's centre is 32px from the window's edge in both forms: a second click undoes the first. */
+:root[data-theme="night"] .dt-toggle { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r7, 7px); color: var(--ink-4); }
+:root[data-theme="night"] .dt-toggle:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .inspector.df > .dt-toggle { position: absolute; z-index: 1; right: 10px; top: calc(var(--cap-h) - var(--gap-top)); }
+:root[data-theme="night"] .inspector.df:has(> .dt-toggle) > .df-head > :first-child { padding-right: 34px; }
+:root[data-theme="night"] .inspector.df .df-name { display: flex; align-items: center; min-width: 0; height: 28px; font: 600 15px/28px var(--ui-font); letter-spacing: normal; }
+:root[data-theme="night"] .df-name > .rl-swatch { margin-right: 6px; }
+:root[data-theme="night"] .inspector.df .df-sub { align-items: center; min-height: 26px; }
+:root[data-theme="night"] .df-sub > .df-where { flex: 1; min-width: 0; color: var(--ink-3); }
+:root[data-theme="night"] .inspector.df .df-acts { box-shadow: none; gap: 2px; }
+:root[data-theme="night"] .inspector.df .df-acts .df-btn { width: 26px; height: 26px; border: 0; border-radius: var(--r7, 7px); background: none; box-shadow: none; color: var(--ink-4); }
+:root[data-theme="night"] .inspector.df .df-acts .df-btn:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .inspector.df .df-list { margin: 0 -10px 0 -14px; padding: 0 0 10px; scrollbar-gutter: stable; }
+:root[data-theme="night"] .inspector.df:not(.cn-details) .df-list > :is(.now, .df-sec) { margin: 0; padding-inline: 14px 6px; }
+
+:root[data-theme="night"] .now-sec { padding: 10px 0 11px; border-top: 1px solid var(--st-line); }
+:root[data-theme="night"] .now-l { margin: 0 0 3px; font: 500 12px/16px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .now-big { font: 600 16px/22px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-0); white-space: nowrap; }
+:root[data-theme="night"] .now-big.now-diff { font-size: 18px; line-height: 24px; }
+:root[data-theme="night"] :is(.now-a, .now-n) { flex: none; font: 400 12px/18px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-4); white-space: nowrap; }
+:root[data-theme="night"] .now-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-theme="night"] .now-row { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* Rows reach 6px past the text on both sides, so a hover has room and the text keeps its edge. The list's own padding must be 6px or more: past it a scrollIntoView shifts the column sideways. */
+:root[data-theme="night"] .now-b { box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; margin-inline: -6px; padding: 3px 6px; border-radius: var(--r7, 7px); font: 400 13px/18px var(--ui-font); text-align: left; color: var(--ink-1); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .now-b:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] :is(.now-b, .dt-toggle, .dr-b, .now-x, .inspector.df .df-btn, .inspector.df .df-lbl):focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
+:root[data-theme="night"] .now-fold { flex: 1; width: calc(100% + 12px); padding-block: 0; }
+:root[data-theme="night"] .now-fold > .now-chev { flex: none; margin-left: auto; color: var(--ink-4); transition: transform 0.2s var(--ease-out); }
+:root[data-theme="night"] .now-fold[aria-expanded="true"] > .now-chev { transform: rotate(90deg); }
+:root[data-theme="night"] .now-more { padding-block: 2px; font-size: 12px; color: var(--ink-4); }
+:root[data-theme="night"] .now-x { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r6, 6px); color: var(--ink-4); }
+:root[data-theme="night"] .now-x:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .now-hov { opacity: 0; transition: opacity 0.18s var(--ease-out); }
+:root[data-theme="night"] :is(.now-row:hover, .now-row:focus-within) > .now-hov { opacity: 1; }
+
+:root[data-theme="night"] .now-needs { margin: 2px 0 10px; padding: 9px 10px 8px; border-radius: var(--r12, 12px); background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge); }
+:root[data-theme="night"] .now-needs .df-row { gap: 8px; padding: 5px 6px; margin-left: -6px; border-radius: var(--r7, 7px); }
+:root[data-theme="night"] .now-needs .df-row .df-main { font: 400 13px/18px var(--ui-font); }
+:root[data-theme="night"] .now-needs .df-row.need { background: none; color: var(--need); }
+:root[data-theme="night"] .now-needs .df-row:hover:not(:disabled) { background: var(--st-hover); }
+:root[data-theme="night"] .now-needs .df-row.bad :is(.df-ic, .df-main) { color: var(--err); }
+:root[data-theme="night"] .now > .sg-card { margin: 0 0 10px; }
+
+:root[data-theme="night"] .now-note { margin: 0; font: 400 12px/18px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .now-step { margin: 1px 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 400 13px/18px var(--ui-font); color: var(--ink-2); overflow-wrap: anywhere; }
+:root[data-theme="night"] .now-bar { display: flex; gap: 3px; height: 4px; margin-top: 8px; }
+:root[data-theme="night"] .now-bar.many { gap: 1px; }
+:root[data-theme="night"] .now-bar > i { flex: 1; min-width: 0; border-radius: 2px; background: rgb(255 255 255 / 0.1); }
+:root[data-theme="night"] .now-bar > i.done { background: var(--done); }
+:root[data-theme="night"] .now-bar > i.current { background: none; box-shadow: inset 0 0 0 1px var(--work); }
+:root[data-theme="night"] .now-steps { max-height: 246px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+:root[data-theme="night"] .now-steps > li { display: flex; align-items: center; gap: 8px; min-height: 24px; font: 400 13px/18px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .now-steps > li.current { color: var(--ink-0); }
+:root[data-theme="night"] .now-steps > li.done { color: var(--ink-4); }
+:root[data-theme="night"] .now-mark { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 11px; height: 11px; }
+:root[data-theme="night"] li:not(.done) > .now-mark { border: 1.5px solid var(--hf-unlit); border-radius: 50%; }
+:root[data-theme="night"] li.current > .now-mark { border-color: var(--work); }
+:root[data-theme="night"] .now-steps > li.current { align-items: flex-start; padding-block: 3px; }
+:root[data-theme="night"] .now-steps > li.current > .now-mark { margin-top: 4px; }
+:root[data-theme="night"] .now-steps > li.current > .now-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+
+:root[data-theme="night"] .now-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--done); }
+:root[data-theme="night"] .now-dot:is(.working, .starting) { background: var(--work); }
+:root[data-theme="night"] .now-agent { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; margin-right: 0; padding-right: 0; }
+/* Stop takes the time's place, so times line up. */
+:root[data-theme="night"] .now-agent + .now-hov { position: absolute; right: 0; top: 2px; background: var(--card); }
+:root[data-theme="night"] .now-row:is(:hover, :focus-within):has(> .now-agent + .now-hov) > .now-agent > .now-n { visibility: hidden; }
+:root[data-theme="night"] .now-agent > .now-t { font-weight: 500; }
+:root[data-theme="night"] .now-agent > .now-d { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .now-file { width: calc(100% + 12px); padding-block: 2px; }
+:root[data-theme="night"] .now-file > .now-t { flex: 1; }
+:root[data-theme="night"] .now-dir { color: var(--ink-4); }
+:root[data-theme="night"] .now-srv { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding-block: 0; font: 400 13px/24px var(--ui-font); color: var(--ink-1); }
+:root[data-theme="night"] .now-port { flex: none; margin-inline: 0 -6px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+:root[data-theme="night"] .now-port:hover { text-decoration: underline; text-underline-offset: 2px; }
+:root[data-theme="night"] .now .srv-open.in-df { padding: 4px 0 6px; }
+
+:root[data-theme="night"] .now-usage .sd-meter { display: grid; width: calc(100% + 12px); min-height: 22px; padding: 2px 6px; }
+:root[data-theme="night"] .now-usage .sd-r { min-width: 36px; font-size: 12px; }
+:root[data-theme="night"] .now-usage .sd-foot { margin-top: 8px; }
+
+/* What has little room slides its new parts in; the rows below move at once. */
+@keyframes now-in { from { opacity: 0; transform: translateY(-4px); } }
+:root[data-theme="night"] .now-in { animation: now-in 0.2s var(--ease-out); }
+@keyframes now-lit { from { background-color: rgb(184 173 227 / 0.18); } }
+:root[data-theme="night"] .now-lit { animation: now-lit 0.9s var(--ease-out); }
+
+:root[data-theme="night"] .df-more { margin: 12px 6px 0 14px; padding: 10px 0 2px; border-top: 1px solid var(--st-line); }
+:root[data-theme="night"] .df-more:last-child { display: none; }
+:root[data-theme="night"] .inspector.df:not(.cn-details) .df-sec:not(.df-folded) { padding-bottom: 6px; }
+:root[data-theme="night"] .inspector.df:not(.cn-details) .df-lbl { border-top: 0; }
+:root[data-theme="night"] .inspector.df .df-lbl { height: 28px; padding: 0 6px 0 0; font-size: 12px; }
+:root[data-theme="night"] .inspector.df .df-lbl > .hf-label { font: 500 12px/16px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .inspector.df button.df-lbl:hover { background: none; }
+:root[data-theme="night"] .inspector.df button.df-lbl:hover > :is(.hf-label, svg) { color: var(--ink-0); }
+:root[data-theme="night"] .inspector.df .df-lbl > svg { flex: none; color: var(--ink-4); }
+:root[data-theme="night"] .inspector.df .df-lbl-v { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 12px/16px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .inspector.df:not(.cn-details) :is(.df-sec > .df-well, .df-own) { padding: 0 0 8px; }
+:root[data-theme="night"] .df-sec-git > .df-well .df-row { padding-inline: 0 2px; }
+:root[data-theme="night"] .cn-details .df-list > .df-sec { padding-inline: 4px; }
+:root[data-theme="night"] .inspector.cn-details .df-lbl { padding: 0 10px; }
+
+/* The slim strip. Over .plate (z-index 101 in a pane), or a pane's text shows through the closing edge. */
+:root[data-theme="night"] .details-rail { position: relative; z-index: 102; align-items: center; padding: calc(var(--cap-h) - var(--gap-top)) 0 6px; overflow: visible; background: none; box-shadow: none; }
+:root[data-theme="night"] .details-rail::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 auto; width: var(--details-w); border-radius: var(--r14, 14px); background: var(--card); clip-path: inset(0 0 0 calc(100% - var(--strip-r)) round 14px); pointer-events: none; }
+:root[data-theme="night"] .dr-list { flex: 0 1 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; margin-top: 6px; padding: 6px 0; overflow: hidden auto; scrollbar-width: none; }
+:root[data-theme="night"] .dr-b { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 42px; min-height: 44px; padding: 5px 0; border-radius: var(--r8, 8px); color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .dr-b:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .dr-n { font: 500 12px/14px var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-1); }
+:root[data-theme="night"] .dr-n:is(.df-add, :has(> .df-del)) { letter-spacing: -0.02em; }
+:root[data-theme="night"] .dr-n.df-add { color: var(--success); }
+:root[data-theme="night"] .dr-b.need, :root[data-theme="night"] .dr-b.need > .dr-n { color: var(--need); }
+:root[data-theme="night"] .dr-b.need { background: rgb(var(--need-rgb) / 0.12); }
+:root[data-theme="night"] .dr-b.bad, :root[data-theme="night"] .dr-b.bad > .dr-n { color: var(--err); }
+:root[data-theme="night"] .dr-b.bad { background: rgb(var(--err-rgb) / 0.12); }
+:root[data-theme="night"] .dr-cap { display: block; font: 400 12px/14px var(--ui-font); text-align: center; color: var(--ink-3); }
+:root[data-theme="night"] .dr-b.warm > .dr-n { color: var(--warn); }
+:root[data-theme="night"] .dr-b.hot > .dr-n { color: var(--err); }
+:root[data-theme="night"] .dr-ring > circle { stroke: rgb(255 255 255 / 0.12); }
+:root[data-theme="night"] .dr-ring > circle + circle { stroke: var(--ink-2); }
+:root[data-theme="night"] .dr-ring.warm > circle + circle { stroke: var(--warn); }
+:root[data-theme="night"] .dr-ring.hot > circle + circle { stroke: var(--err); }
+
+/* The windows take the room in one layout; only the card's edge moves, by clip-path. A transition on the grid columns would lay out every transcript on each frame. */
+@keyframes dt-open { from { clip-path: inset(0 0 0 calc(100% - var(--strip-r)) round 14px); } to { clip-path: inset(0 round 14px); } }
+@keyframes dt-shut { from { clip-path: inset(0 round 14px); } }
+:root[data-theme="night"] .body.dt-moved:not(.r-auto) .inspector.df { animation: dt-open 0.22s var(--ease-out); }
+:root[data-theme="night"] .body.dt-moved .details-rail::before { animation: dt-shut 0.22s var(--ease-out); }
+
+/* The rail lies on the canvas, not on a card. */
+:root[data-theme="night"] .body > .rail { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; margin-top: calc(-1 * var(--gap-top)); }
+:root[data-theme="night"] .body.l-auto > .rail { margin-top: 0; border-radius: 0 var(--r14, 14px) var(--r14, 14px) 0; background: var(--st-bg); }
+/* Upstream sets the peek classes (peekSide in App.tsx) with no rule for them: without this a compact rail never slides out. */
+:root[data-theme="night"] .body.l-auto:is(.l-peek, .l-tour, :has(> .rail :is(:focus-visible, [aria-haspopup][aria-expanded='true']))) > .rail,
+:root[data-theme="night"] .mbar.keyed ~ .body.l-auto > .rail,
+:root[data-theme="night"] .body.r-auto:is(.r-peek, .r-tour, :has(> .df-tab :focus-visible)) > .df-tab > * { transform: none; box-shadow: var(--float-edge); }
+:root[data-theme="night"] .body:is(.l-tour, .r-tour) :is(.rail, .df-tab > *) { transition: none; }
+:root[data-theme="night"] .edge-hot.l.needs::after { content: ''; position: absolute; left: 0; top: calc(50% - 40px); width: 3px; height: 80px; border-radius: 0 3px 3px 0; background: var(--need); }
+:root[data-theme="night"] .l-peek > .edge-hot.l.needs::after { content: none; }
+:root[data-theme="night"] .rail :is(.icon-btn, .rl-find, .rl-new, .rl-nav > button, .rl-tools > .rl-key, .ru-row, .lane.rl-row, .strip-item.rl-sg):focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
+
+:root[data-theme="night"] .ru { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 88px; container: ru / inline-size; padding: 0 6px 6px 10px; -webkit-app-region: drag; user-select: none; }
+:root[data-theme="night"] .ru button { -webkit-app-region: no-drag; }
+:root[data-theme="night"] .ru-head { flex: none; height: 44px; padding: 8px 6px 0 8px; font-size: 12px; color: var(--ink-4); }
+:root[data-theme="night"] :is(.ru-head, .ru-row) { display: grid; grid-template-columns: minmax(0, 1fr) 68px 58px; align-items: center; column-gap: 10px; }
+:root[data-theme="night"] .ru-keys { display: flex; gap: 2px; margin-left: -6px; }
+:root[data-theme="night"] .ru .icon-btn { width: 26px; height: 26px; border-radius: var(--r7, 7px); color: var(--ink-3); }
+:root[data-theme="night"] .ru .icon-btn:hover { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .ru-rows { min-height: 0; max-height: 250px; overflow: hidden auto; }
+:root[data-theme="night"] .ru-rows::-webkit-scrollbar { width: 4px; }
+:root[data-theme="night"] .ru-rows::-webkit-scrollbar-thumb { border-width: 0; }
+:root[data-theme="night"] .ru-row { width: 100%; padding: 6px 6px 7px 8px; border-radius: var(--r8, 8px); font: 400 13px/16px var(--ui-font); color: var(--ink-1); text-align: left; transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .ru-row:hover { background: var(--st-hover); }
+:root[data-theme="night"] .ru-who { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-3); }
+:root[data-theme="night"] .ru-who .acct-mark { flex: none; }
+:root[data-theme="night"] .ru-row.cur { background: rgb(255 255 255 / 0.05); }
+:root[data-theme="night"] .ru-row.cur .ru-who { color: var(--ink-0); font-weight: 500; }
+:root[data-theme="night"] .ru-cell { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+:root[data-theme="night"] .ru-cell b { font-weight: 500; color: var(--ink-0); }
+:root[data-theme="night"] .ru-cell small { font-size: 12px; color: var(--ink-4); text-align: right; white-space: nowrap; }
+:root[data-theme="night"] .ru-cell.none { color: var(--ink-4); }
+:root[data-theme="night"] .ru-cell > i { grid-column: 1 / -1; height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.1); }
+:root[data-theme="night"] .ru-cell > i::after { content: ''; display: block; width: var(--v); height: 100%; border-radius: 2px; background: var(--ink-3); }
+:root[data-theme="night"] .ru-cell > i.none { background: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+:root[data-theme="night"] .ru-cell.warm > i::after { background: var(--warn); }
+:root[data-theme="night"] .ru-cell.hot > i::after { background: var(--err); }
+:root[data-theme="night"] :is(.ru-cell.warm > b, .ru-top.warm) { color: var(--warn); }
+:root[data-theme="night"] :is(.ru-cell.hot > b, .ru-top.hot) { color: var(--err); }
+:root[data-theme="night"] .ru-strip .ru-head { display: flex; padding: 8px 0 0; }
+:root[data-theme="night"] .ru-strip .ru-keys { flex: 1; margin: 0; justify-content: space-between; }
+:root[data-theme="night"] .ru-strip .ru-row { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 52px; margin: 0 auto; padding: 5px 0 4px; }
+:root[data-theme="night"] .ru-strip .ru-who { gap: 4px; font-size: 12px; line-height: 14px; }
+:root[data-theme="night"] .ru-strip .ru-name { text-transform: capitalize; }
+:root[data-theme="night"] .ru-strip .ru-cell { display: block; width: 36px; }
+:root[data-theme="night"] .ru-strip .ru-cell > i { display: block; }
+:root[data-theme="night"] .ru-top { font-size: 12px; line-height: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+@container ru (max-width: 249px) {
+  :root[data-theme="night"] .ru:not(.ru-strip) :is(.ru-head, .ru-row) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 4px; }
+  :root[data-theme="night"] .ru:not(.ru-strip) :is(.ru-keys, .ru-who) { grid-column: 1 / -1; }
+  :root[data-theme="night"] .ru:not(.ru-strip) .ru-head { height: auto; }
+}
+
+:root[data-theme="night"] .rl-new { flex: none; display: flex; align-items: center; gap: 10px; height: 34px; margin: 2px 6px 6px 10px; padding: 0 10px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.06); font: 500 13.5px/1 var(--ui-font); color: var(--ink-0); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .rl-new:hover { background: rgb(255 255 255 / 0.11); }
+:root[data-theme="night"] .rail-strip .rl-new { justify-content: center; padding: 0; }
+:root[data-theme="night"] .rail .needs-btn { flex: none; max-width: none; height: 32px; margin: 0 6px 6px 10px; padding: 0 10px; gap: 10px; border-radius: var(--r8, 8px); box-shadow: none; background: rgb(var(--need-rgb) / 0.12); color: var(--need); font: 500 13px/1 var(--ui-font); }
+:root[data-theme="night"] .rail .needs-btn:hover { background: rgb(var(--need-rgb) / 0.2); color: var(--need); }
+:root[data-theme="night"] .rail .needs-btn > .ellipsis { flex: 1; min-width: 0; text-align: left; }
+
+:root[data-theme="night"] .rail-head.rl-head { padding: 6px 8px 4px 20px; gap: 4px; }
+:root[data-theme="night"] .rl-title { font: 500 12px/18px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .rl-find { width: 24px; height: 24px; }
+:root[data-theme="night"] .rl-view { padding: 0; border: 0; background: none; box-shadow: none; }
+:root[data-theme="night"] .rl-view button { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; color: var(--ink-4); }
+:root[data-theme="night"] .rl-view button:hover { color: var(--ink-0); }
+:root[data-theme="night"] .rl-view button.on { background: rgb(255 255 255 / 0.09); box-shadow: none; color: var(--ink-0); }
+
+:root[data-theme="night"] .rail .rail-sessions { min-height: 150px; }
+:root[data-theme="night"] .rail .rail-sessions:not(.with-files) { flex: 1 1 0; }
+:root[data-theme="night"] .rail .rail-files { min-height: 72px; }
+:root[data-theme="night"] .rail .rl-scroll { padding: 0 0 6px 10px; gap: 0; scrollbar-gutter: stable; scroll-padding-block: 4px; }
+:root[data-theme="night"] .rail .rl-scroll::-webkit-scrollbar { width: 6px; }
+:root[data-theme="night"] .rail .rl-scroll::-webkit-scrollbar-thumb { border-width: 1px; }
+:root[data-theme="night"] .rail .rl-well.rl-flat { margin: 0; }
+:root[data-theme="night"] .rail .rl-well { box-shadow: none; gap: 1px; }
+:root[data-theme="night"] .rail .rl-well > .lane.rl-row { padding: 5px 10px; border: 0; border-radius: var(--r8, 8px); box-shadow: none; background: none; }
+:root[data-theme="night"] .rail .rl-well > .lane.rl-row.rl-worker { padding-left: 28px; }
+:root[data-theme="night"] .rail .rl-well > .lane.rl-row:is(:hover, .peeking, .menu) { background: var(--st-hover); }
+:root[data-theme="night"] .rail .rl-well > .lane.rl-row.shown:not(.on) { background: rgb(255 255 255 / 0.035); }
+:root[data-theme="night"] .rail .rl-well > .lane.rl-row.on { background: rgb(255 255 255 / 0.09); }
+:root[data-theme="night"] .rail .rl-row .lane-row { gap: 6px; }
+:root[data-theme="night"] .rail .rl-row .lane-name { font: 400 13.5px/18px var(--ui-font); color: var(--ink-1); }
+:root[data-theme="night"] .rail .rl-row.unread .lane-name { font-weight: 600; color: var(--ink-0); }
+:root[data-theme="night"] .rail .rl-row.on .lane-name { color: var(--ink-0); }
+:root[data-theme="night"] .rl-swatch { flex: none; display: grid; place-items: center; width: 16px; height: 18px; margin-right: 4px; font-size: 12px; line-height: 18px; color: var(--ink-4); }
+:root[data-theme="night"] .rl-swatch > i { width: 11px; height: 11px; border-radius: 3px; background: var(--tab); }
+/* Beside an emoji, which has taken the swatch, the tab colour keeps upstream's bar at the edge. */
+:root[data-theme="night"] .rail :is(.rl-well > .lane.rl-row, .strip-item.sw-row.rl-sg)::before { content: none; }
+:root[data-theme="night"] .rail :is(.rl-well > .lane.rl-row, .strip-item.sw-row.rl-sg).tabbed:not(:has(.rl-swatch > i))::before { content: ''; display: block; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--tab); }
+:root[data-theme="night"] .rl-end { flex: none; display: flex; align-items: center; justify-content: flex-end; min-width: 18px; margin-left: auto; }
+:root[data-theme="night"] .rail .rl-end .lane-time { display: block; font: 400 12px/18px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .rl-ask { width: 15px; height: 15px; color: var(--need); }
+:root[data-theme="night"] .rail .rl-row .lane-slot { position: absolute; right: 8px; top: 6px; margin: 0; }
+:root[data-theme="night"] .rail .rl-row:is(:hover, :focus-within) .rl-end { visibility: hidden; }
+:root[data-theme="night"] .rail .rl-row .lane-split { background: none; }
+:root[data-theme="night"] .rail .rl-ex { margin-top: 1px; padding-left: 26px; }
+:root[data-theme="night"] .rail .rl-wf { padding-left: 26px; }
+
+/* A project's rows say their own state; its lamp is for the folded line. */
+:root[data-theme="night"] .rl-unit:not(.folded) > .rl-ugut > .hf-lamp { display: none; }
+:root[data-theme="night"] .rail .rl-unit { padding: 5px 0 1px; background: none; }
+:root[data-theme="night"] .rail .rl-unit > .rl-ugut { height: 21px; padding-left: 10px; border-radius: var(--r8, 8px); }
+:root[data-theme="night"] .rail .rl-unit .rl-uvt { font-weight: 400; line-height: 16px; }
+:root[data-theme="night"] .rail .rl-unit:not(.tinted) .rl-uvt { color: var(--ink-4); }
+:root[data-theme="night"] .rail .rl-unit .rl-ukey { top: 5px; }
+:root[data-theme="night"] .rail .rl-unit .rl-uempty { padding: 2px 10px 6px; }
+:root[data-theme="night"] .rail .rl-newproj.rl-rkey { margin: 6px 0 4px; padding: 7px 10px; border-radius: var(--r8, 8px); box-shadow: none; }
+:root[data-theme="night"] .rail .rl-newproj.rl-rkey:hover { background: var(--st-hover); }
+
+:root[data-theme="night"] .rail .rail-foot.rl-foot { gap: 0; margin: auto 6px 0 10px; padding: 6px 0 8px; border: 0; border-top: 1px solid var(--st-line); }
+:root[data-theme="night"] .rl-tools { display: flex; gap: 2px; margin-bottom: 2px; }
+:root[data-theme="night"] .rl-tools > .pk-k.rl-key { flex-direction: row; gap: 6px; min-width: 0; height: 30px; padding: 0 9px 0 10px; border-radius: var(--r8, 8px); color: var(--ink-3); }
+:root[data-theme="night"] .rl-tools > .pk-k.rl-key::before { content: none; }
+:root[data-theme="night"] .rl-tools > .pk-k.rl-key.on { background: rgb(255 255 255 / 0.09); box-shadow: none; color: var(--ink-0); }
+:root[data-theme="night"] .rl-tools .pk-g { font: 400 12.5px/1 var(--ui-font); color: inherit; }
+:root[data-theme="night"] .rl-tools .rl-key-top:has(> .hf-lamp.off:only-child) { display: none; }
+:root[data-theme="night"] .rl-nav { flex: none; display: flex; flex-direction: column; }
+:root[data-theme="night"] .rl-nav > button { display: flex; align-items: center; gap: 10px; height: 31px; padding: 0 10px; border-radius: var(--r8, 8px); font: 400 13.5px/1 var(--ui-font); color: var(--ink-3); transition: background-color 0.18s var(--ease-out), color 0.18s var(--ease-out); }
+:root[data-theme="night"] .rl-nav > button:is(:hover, [aria-expanded='true']) { background: var(--st-hover); color: var(--ink-0); }
+:root[data-theme="night"] .rl-nav > button > svg { flex: none; width: 15px; height: 15px; }
+:root[data-theme="night"] .rl-layout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px 8px 8px; }
+:root[data-theme="night"] .rl-layout > button { display: grid; justify-items: center; gap: 6px; padding: 10px 0 8px; border-radius: var(--r8, 8px); font: 500 12px/1 var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .rl-layout > button > svg { width: 24px; height: 24px; }
+:root[data-theme="night"] .rl-layout > button:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); color: var(--ink-0); }
+:root[data-theme="night"] .rl-layout > button[aria-checked='true'] { background: var(--accent-soft); color: var(--action-hi); }
+:root[data-theme="night"] .rl-layout > button:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--action); }
+
+:root[data-theme="night"] .rail.rail-strip { align-items: stretch; padding: 0 0 8px; }
+:root[data-theme="night"] .sw-sessions { flex: 1 1 0; min-height: 118px; display: flex; flex-direction: column; }
+:root[data-theme="night"] .rail-strip .strip-list { flex: 0 1 auto; align-items: center; gap: 4px; padding: 2px 0 4px; scrollbar-gutter: stable both-edges; }
+:root[data-theme="night"] .rail-strip .strip-list::-webkit-scrollbar { width: 4px; }
+:root[data-theme="night"] .rail-strip .strip-list::-webkit-scrollbar-thumb { border-width: 0; }
+:root[data-theme="night"] .rail-strip .strip-list > * { flex: none; }
+:root[data-theme="night"] .rail-strip :is(.rl-new, .sw-wait, .strip-btn, .rl-nav > button) { position: relative; display: grid; place-items: center; align-self: center; width: 36px; height: 32px; margin: 0; padding: 0; border-radius: var(--r8, 8px); box-shadow: none; }
+:root[data-theme="night"] .rail.rail-strip :is(.rl-new, .sw-wait) { flex: none; margin-bottom: 6px; }
+:root[data-theme="night"] .rail-strip .sw-wait { background: rgb(var(--need-rgb) / 0.12); color: var(--need); }
+:root[data-theme="night"] .rail-strip .strip-btn { color: var(--ink-3); }
+:root[data-theme="night"] .rail-strip .strip-btn > svg { width: 15px; height: 15px; }
+:root[data-theme="night"] .rail-strip .strip-btn.on { background: rgb(255 255 255 / 0.09); }
+:root[data-theme="night"] .sw-badge { position: absolute; right: 1px; top: 1px; min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--st-float); font: 500 12px/14px var(--ui-font); text-align: center; color: var(--ink-1); }
+:root[data-theme="night"] .sw-badge.err { color: var(--err); }
+:root[data-theme="night"] :is(.sw-badge.warn, .sw-wait > .sw-badge) { color: var(--need); }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg { justify-content: center; width: 36px; height: 34px; padding: 0; border-radius: var(--r8, 8px); box-shadow: none; background: none; }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg:is(:hover, .peeking, .menu) { background: var(--st-hover); }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.shown:not(.on) { background: rgb(255 255 255 / 0.035); box-shadow: none; }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.on { background: rgb(255 255 255 / 0.12); box-shadow: none; }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg:is(.rl-is-working, .rl-is-compacting, .rl-is-background)[data-lane] { box-shadow: inset 0 0 0 1.5px rgb(var(--work-rgb) / 0.6); }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.rl-is-waiting[data-lane] { box-shadow: inset 0 0 0 1.5px var(--need); }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.rl-is-limit[data-lane] { box-shadow: inset 0 0 0 1.5px rgb(var(--warn-rgb) / 0.4); }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.rl-is-error[data-lane] { box-shadow: inset 0 0 0 1.5px var(--err); }
+:root[data-theme="night"] .rail-strip .rl-swatch { width: auto; margin: 0; font-size: 14px; }
+:root[data-theme="night"] .rail-strip .rl-swatch > i { width: 13px; height: 13px; }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg .sw-code { width: auto; font: 500 12.5px/18px var(--ui-font); letter-spacing: normal; color: var(--ink-2); }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.on .sw-code { color: var(--ink-0); }
+:root[data-theme="night"] .rail-strip .strip-item .rl-pin { position: absolute; left: 3px; top: 3px; }
+:root[data-theme="night"] .sw-foot { flex: none; display: grid; justify-items: center; gap: 2px; margin: 0 12px; padding-top: 6px; border-top: 1px solid var(--st-line); }
+:root[data-theme="night"] .rail-strip .rl-nav { display: contents; }
+:root[data-theme="night"] .rail-strip .rl-word { display: none; }
+/* A short window: two columns, so the sessions keep some height. */
+@media (max-height: 900px) {
+  :root[data-theme="night"] .sw-foot { grid-template-columns: 1fr 1fr; margin: 0 6px; }
+  :root[data-theme="night"] .sw-foot:has(> .sw-team) .rl-menu { grid-column: 1 / -1; }
+}
+
+/* The Menu key's list. No transform, filter or backdrop-filter: each would make .mbar-menu's fixed position count from this box. */
+:root[data-theme="night"] .mbar { display: none; }
+:root[data-theme="night"] .mbar.active { position: fixed; z-index: 1000; display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 148px; padding: 5px; border-radius: var(--r12, 12px); background: var(--st-float); box-shadow: var(--float-edge); animation: cl-fade 0.14s var(--ease-out); }
+:root[data-theme="night"] .mbar-title { display: flex; align-items: center; height: 30px; padding: 0 10px; border-radius: var(--r7, 7px); font: 400 13px/1 var(--ui-font); color: var(--ink-1); }
+:root[data-theme="night"] .mbar-title::after { content: '\203a'; margin-left: auto; color: var(--ink-4); }
+:root[data-theme="night"] :is(.mbar-title:hover, .mbar.active .mbar-title:focus, .mbar-title.open) { background: rgb(255 255 255 / 0.08); box-shadow: none; color: var(--ink-0); outline: none; }
+:root[data-theme="night"] .mbar > .mbar-menu { position: fixed; margin-top: 0; max-height: calc(100vh - 20px); overflow-y: auto; }
+
+:root[data-theme="night"] :is(.dlg-doc-body, .pane .cbox.dlg .cbox-inner.plan) .md { font: 400 14px/1.55 var(--font); color: var(--ink-0); }
+:root[data-theme="night"] :is(.preview-body, .chg-review) :is(.cdl, .chg-cell, .code-line) { line-height: 21px; }
+:root[data-theme="night"] :is(.preview-body, .chg-review) .code-line { font-size: 13px; }
+/* Fills lighter than --st-float: --ink-3 is under Lc 60 there. */
+:root[data-theme="night"] :is(.dlg-cap, .dlg-hint-key, .tabs button[aria-selected='true'], .tree-row.on, .st-ah-back, .mbar-title.open, .mbar-item.hl, .rk-it:hover, .cmenu-row.on, .dlg-batch-row.on, .dlg-btn:not(.pri), .sc-row:is(.sc-sel, :hover), .plan .cmenu-row) { --ink-3: var(--ink-2); --ink-4: var(--ink-2); --ink-5: var(--ink-2); }
+:root[data-theme="night"] .pane .cbox.dlg .cmenu-row .txt { color: var(--ink-1); }
+:root[data-theme="night"] .pane .cbox.dlg .cmenu-row.on .txt { color: var(--ink-0); }
+:root[data-theme="night"] .dlg .cmenu.off .cmenu-row.on { background: rgb(184 173 227 / 0.12); box-shadow: inset 0 0 0 1.5px rgb(184 173 227 / 0.6); }
+:root[data-theme="night"] .cmenu-row .desc { font-size: 13px; line-height: 18px; }
+/* Upstream fades these; the rows stay readable, a settled hunk is as dim as a disabled button. */
+:root[data-theme="night"] :is(.pc-status.cli-statusline, .st-ctx-row.dim) { opacity: 1; }
+:root[data-theme="night"] :is(.chg-reverted, .chg-accepted) .chg-rows { opacity: 0.8; }
+:root[data-theme="night"] .wd-prev-tx.transcript, :root[data-theme="night"] .wd-prev-tx .spin-line { font-size: 13.5px; }
+:root[data-theme="night"] .reply.narr .md > p:last-child::after { font-size: 13px; }
+/* 600 is for one-line titles. */
+:root[data-theme="night"] :is(.pc-act.pk .pk-lit, .pnx-head .tabs button, .pnx-tw, .rl-key-n, .pc-acct-pct, .sg-card .sg-k, .rc-disp i, .rc-now-h, .rc-now-h > span, .rc-ms i, .rc-k) { font-weight: 500; }
+/* 14px and up reads at Lc 75: --ink-1 at the dimmest. */
+:root[data-theme="night"] .sg-x, :root[data-theme="night"] .transcript .reply .md ul > li::before, :root[data-theme="night"] .dlg-doc-body .md li::before, :root[data-theme="night"] :is(.transcript .reply, .dlg-doc-body, .cbox-inner.plan) .md ol > li::marker { color: var(--ink-1); }
+/* Upstream halves the shortcut again inside the disabled item. */
+:root[data-theme="night"] .mbar-item[aria-disabled='true'] .mbar-keys { opacity: 1; }
+:root[data-theme="night"] .mbar-item[aria-disabled='true'] :is(.mbar-keys, .mbar-keys > .hf-key) { color: var(--ink-hint); }
+/* Upstream's literal whites, Lc 100 and over. */
+:root[data-theme="night"] :is(.rc-disp b.w, .cn-title, .cn-motion-q, .cn-tile-nm b, .cn-trace-head, .cn-card.you, .cn-card-head b, .cn-card-hl, .cn-mi.on, .cn-chair-b b, .cn-setup-t, .cn-chipx:hover, .cn-strip-chip:hover, .cn-mi:hover:not(:disabled), .cn-btn:hover:not(:disabled)) { color: var(--ink-0); }
+:root[data-theme="night"] :is(.hf-ro, .hf-u, .count, .badge, .sw-badge, .lane-time, .now-t, .df-lbl-v, .pc-num, .pc-acct-pct, .pc-acct-left, .st-pin-time, .st-pin-n, .st-pin-index, .agent-card-meta, .spin-line, .sd-r, .chg-sum, .chg-cols, .you-time, .hm-mtr, .rl-unote, .rl-unotes) { font-variant-numeric: tabular-nums; }

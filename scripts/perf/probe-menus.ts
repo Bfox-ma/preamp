@@ -41,7 +41,7 @@ async function main() {
     await rightClick('.rail-foot', 0.5, 0.2);
     await shot('3-rail');
     await escape();
-    await rightClick('.df-foot', 0.6, 0.5);
+    await rightClick('.df-head', 0.3, 0.3);
     await shot('4-details');
     console.log('menus seen:', await ev(`document.querySelectorAll('.rk-menu, .smenu-panel').length`));
   } finally {

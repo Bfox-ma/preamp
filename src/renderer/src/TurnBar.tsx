@@ -37,8 +37,9 @@ export function useUserScroll(el: HTMLElement | null, on: boolean, fn: () => voi
 function useEscape(on: boolean, close: () => void) {
   const cb = useRef(close);
   cb.current = close;
+  const paused = useContext(TickPause);
   useEffect(() => {
-    if (!on) return;
+    if (!on || paused) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
@@ -47,7 +48,7 @@ function useEscape(on: boolean, close: () => void) {
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [on]);
+  }, [on, paused]);
 }
 
 export const StickyPrompt = React.memo(function StickyPrompt({ text, now, last, eid, entries, busy, startedAt, scroll, onJump, onLeave }: {
@@ -124,7 +125,7 @@ export const StickyPrompt = React.memo(function StickyPrompt({ text, now, last, 
                         <i key={i} className={step?.status === 'running' && i === Math.min(n, SEGS) - 1 ? 'r' : undefined} />
                       ))}
                     </span>
-                    <span className="st-pin-n">{n}</span>
+                    <span className="st-pin-n">{n} {n === 1 ? 'tool' : 'tools'}</span>
                   </span>
                 )}
               </>
