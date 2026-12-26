@@ -50,7 +50,7 @@ or decoration. Ceiling: 90.
 - `--ink-4` and `--ink-5` are the dim value at `:root` only: `body` points both at `--ink-3`, because upstream writes small text with them. Use `--ink-hint` for the dim step.
 - A disabled button, chip or menu item turns the inks inside it into `--ink-hint` and has no opacity of its own. Not covered: a disabled input, an icon-only button, and a child upstream fades or colours itself (as `.mbar-keys` was): give those `opacity: 1` and `--ink-hint` by name.
 - After a change to a colour, a size or a fill under text: `npx tsx scripts/audit-text.ts [view...]` ([what it covers](systems/demo-and-screenshots.md#the-text-audit)).
-- Sizes: replies 15px / 1.6 and prompts 400 15px / 1.55 (both 14px / 1.5 when dense), plans 14px / 1.55, code 13px / 1.6, diff text 12.5px on a 21px line, tool rows 12.5 to 13px, labels 12px. Prose stops at `64ch`, about 76 characters: on paragraphs, headings and list items, never on a list or quote. An item that holds code or a table is not capped, only its paragraphs are.
+- Sizes: replies 15px / 1.6 and prompts 400 15px / 1.55 (both 14px / 1.5 when dense), plans 14px / 1.55, code 13px / 1.6, diff text 12.5px on a 21px line, tool rows 12.5 to 13px, labels 12px. Prose stops at `84ch`, about 100 characters: on paragraphs, headings and list items, never on a list or quote. An item that holds code or a table is not capped, only its paragraphs are.
 - A diff's text stays at upstream's 12.5px with normal letter spacing: larger letters would move where its lines wrap, and tighter spacing costs legibility.
 
 ## Fonts
