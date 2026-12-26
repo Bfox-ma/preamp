@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -13,7 +14,11 @@ async function until(what: string, ok: () => boolean) {
 }
 /** No call for longer than GAP: what comes next is of a new event. */
 async function quiet(calls: () => number) {
-  for (let n = -1; n !== calls(); await wait(GAP * 2)) n = calls();
+  const end = Date.now() + 10_000;
+  for (let n = -1; n !== calls(); await wait(GAP * 2)) {
+    assert.ok(Date.now() < end, 'never quiet');
+    n = calls();
+  }
 }
 function watched(t: TestContext, { make = true } = {}) {
   const top = mkdtempSync(join(tmpdir(), 'convwatch-'));
@@ -52,18 +57,28 @@ test('a new, a replaced and a deleted transcript are heard; one that grows is no
   await heard('deleted', () => rmSync(f));
 });
 
-test('a steady stream does not hold the call off, and the last event has one after it', async (t) => {
+test('the cadence under a steady stream, on a clock and events of the test', (t) => {
+  let event = (_type: string, _name: string) => {};
+  const real = fs.watch;
+  fs.watch = ((_dir: string, _opts: object, on: typeof event) => ((event = on), { on() {}, unref() {}, close() {} })) as unknown as typeof fs.watch;
+  syncBuiltinESMExports();
+  t.after(() => ((fs.watch = real), syncBuiltinESMExports()));
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e6 });
+  const at: number[] = [];
+  const w = watchConversations(tmpdir(), () => at.push(Date.now() - 1e6), { settle: 40, gap: GAP, retry: 1e6 });
+  for (let ms = 0; ms < 700; ms += 10, t.mock.timers.tick(10)) event('rename', 'p\\a.jsonl');
+  assert.deepEqual(at, [40, 190, 340, 490, 640], 'settle after the first event, then every gap');
+  for (let ms = 0; ms < 2000; ms += 10) t.mock.timers.tick(10);
+  assert.deepEqual(at.slice(5), [790], 'one after the last event, and no more');
+  w.close();
+});
+
+test('a real stream: the last event has a call after it', async (t) => {
   const w = watched(t);
   await wait(60);
-  let i = 0;
-  const from = Date.now();
-  await until('a second call while the stream goes on', () => {
-    writeFileSync(join(w.project, `s${i++}.jsonl`), '');
-    return w.calls() >= 2 && Date.now() - from >= 700;
-  });
+  for (let i = 0; i < 40; i++, await wait(10)) writeFileSync(join(w.project, `s${i}.jsonl`), '');
+  writeFileSync(join(w.project, 'last.jsonl'), '');
   const during = w.calls();
-  const most = Math.ceil((Date.now() - from) / GAP) + 1;
-  assert.ok(during <= most, `${during} calls, at most ${most}`);
   await until('one after the last event', () => w.calls() > during);
 });
 
