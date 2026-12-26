@@ -2,7 +2,7 @@
 
 What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
 [ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md),
-[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md), [ADR 0044](decisions/0044-details-now-block.md), [ADR 0045](decisions/0045-text-tones-by-contrast.md), [ADR 0046](decisions/0046-sidebar-recents-and-projects.md), [ADR 0047](decisions/0047-focus-mode-and-quiet-windows.md) and [ADR 0048](decisions/0048-context-meters-per-ai.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md), [ADR 0044](decisions/0044-details-now-block.md), [ADR 0045](decisions/0045-text-tones-by-contrast.md), [ADR 0046](decisions/0046-sidebar-recents-and-projects.md), [ADR 0047](decisions/0047-focus-mode-and-quiet-windows.md), [ADR 0048](decisions/0048-context-meters-per-ai.md) and [ADR 0051](decisions/0051-one-motion-system.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
 
 | What | Where |
 |---|---|
@@ -83,7 +83,7 @@ tool rows use `--cli`, which is `--code-font`.
 - Its rows are 32px, 46px with an ask, its headings 30px: `closedRoom()` (`src/core/recents.ts`) counts on these. Names 14px in `--ink-1`. A closed conversation's name is 13.5px in `--ink-3`: at 14px that tone is under ADR 0045's floor.
 - Its colours are states only: bell yellow, check green, stopped rose. The one exception is a tab colour you picked: a square, or the tint of a letter in the strip, never a dot.
 - The Tide (`.am`) shows exactly one wavelength: its box is one wide (`--w`, 14px; 12px in the strip), the svg two, moved by one in 2.4s. Its path and its gradient (`tide()`, `TideDefs`) have the same length: change one and the loop jumps.
-- `sb-open` clips the sidebar as it opens; the grid's columns never animate. `.sb-moved` keeps it off the first paint. A folder opens by `grid-template-rows` (`.sb-fold`).
+- `sb-open` clips the sidebar as it opens (in the window spring); the grid's columns never animate. `.sb-moved` keeps it off the first paint. A folder opens by `grid-template-rows` (`.sb-fold`).
 
 ## Window header and tabs
 
@@ -94,7 +94,7 @@ tool rows use `--cli`, which is `--code-font`.
 - `.pnx-swap`'s height is the rest of `SWAP_FROM` (`src/core/panes.ts`): change both.
 - `.pnx-pad` keeps 28px of the header free of tabs and buttons at every width. `.pnx-info` wraps what does not fit out of sight: DOM order is the priority.
 - `.mts` never shrinks; its container queries drop parts instead, the tab in view's percent never (the order: ADR 0048; tab names before bars). A part added to the header takes its room from the tabs: run `scripts/perf/probe-meters.ts`.
-- The popover opens in `--spring-small` and leaves as a copy that fades in 120ms (`SidePopover`): React has removed the card itself by then.
+- The popover, like the usage and project cards, leaves as a copy that fades (`SidePopover`): React has removed the card itself by then.
 - Nothing in the header may appear or change width when a window gets the focus: a second click would land on it.
 
 ## Windows without the keyboard and cards
@@ -104,7 +104,7 @@ tool rows use `--cli`, which is `--code-font`.
 - `.still` is a window without the keyboard, and one being pressed until the button is let go; `.carded` is one that shows a card. Rules for "not focused" that move something use `.still`, not `:not(.active)`.
 - `[data-moving]` and `--hold` are set by `PaneGrid` for the time of a move.
 - A card: 15px for the one thing it says, 13px for an agent and what it does, the well at the size of code (13px / 1.6, at most 40% of the card, it scrolls), 12px for the state line and the foot; colour on the state's word and a full context only. Its bar is Details' `.now-bar` at 3px.
-- Durations are the tokens': windows `--spring` / `--spring-t`, prompt 150ms and tabs 200ms (`TAB_MS` must be longer) with `--ease-out`. Cards do not fade: the first frame would be an empty window.
+- `TAB_MS` must be longer than a tab's motion. Cards do not fade: the first frame would be an empty window.
 
 ## Details
 
@@ -128,6 +128,44 @@ tool rows use `--cli`, which is `--code-font`.
 - `.fpcol-chat` is the `pnx` container for what is in it: the narrow-pane rules follow the chat's own width, not the pane's. It is a size container, so what
   grows in the dock (draft, queue, Later, `@` list, agents) is capped in `cqh`; the transcript gives way down to 52px, then the dock scrolls. Something new that grows
   there needs a cap too, or a short pane has to scroll to reach the prompt.
+
+## Motion
+
+[ADR 0051](decisions/0051-one-motion-system.md). Tokens at the top of `custom.css`; from code, `motion()` and `arrive()` in `src/renderer/src/instant.ts`, which read them.
+
+| Token | Value | For |
+|---|---|---|
+| `--spring` / `--spring-t` | 262ms, overshoots 0.8% | windows and columns |
+| `--spring-small` / `--spring-small-t` | 253ms, overshoots 3% | what pops |
+| `--ease-out` | a curve | every fade, everything that closes |
+| `--fade-t` | 180ms | an entrance without a pop |
+| `--shut-t` | 120ms | closing |
+
+| What | Opens | Closes |
+|---|---|---|
+| Menus, dialogs, toast, find, hover and preview cards, the browse sheet | pop | at once |
+| Right-click menus (`RackMenu` measures its box), the More list, a dialog's dim, the sheet's scrim | fade | at once |
+| Usage, project and context popovers | pop | a copy fades, `--shut-t` |
+| Windows changing layout, focus mode | width, height and place, window spring; a window that is new fades in | the same |
+| A summary card | at once | at once |
+| Details, the sidebar | the edge by `clip-path`, window spring | `--shut-t` |
+| The sidebar over the windows (from its strip, or compact) | slides, `--fade-t` | `--shut-t` |
+| The prompt area | its row, 150ms `--ease-out` | `--shut-t` |
+| A tab | its width, 200ms `--ease-out` | `--shut-t` |
+| A folder in the sidebar | its row, `--fade-t` | `--shut-t` |
+| A section you opened in Details | slides 4px, `--fade-t` | at once |
+| A queued row, the draft pencil | fade, when it comes while you are there | at once |
+| Compact at 80% | pop, when the meter gets there while you look | at once |
+| Drop zones | fade, `--shut-t` | at once |
+| Hover, press, a state's colour | 180ms `--ease-out` | the same |
+| The `/` menu, permission, plan and question boxes, suggestions, a tab in view's content | at once | at once |
+
+- Nothing over 280ms. Endless ones (the Tide, a blinking bullet) are listed by name in `scripts/audit-motion.ts`.
+- **Reduced motion**: nothing runs, not even a fade. CSS is stopped by the rule in `styles.css`; `motion()` returns nothing.
+- Nothing moves at launch, while typing, or because a list is drawn again. A CSS animation runs again each time a kept pane is shown: what arrives in a pane uses `arrive()`.
+- A box with an approval in it never moves. Compact pops only as it arrives, inside the 450ms in which it takes no press (`useAnswerGuard()`).
+- Upstream's own fades keep their time and get `--ease-out` from one list after the hover list. A new one joins it.
+- After a change to anything that moves: `npx tsx scripts/audit-motion.ts` ([what it covers](systems/demo-and-screenshots.md#the-motion-audit)).
 
 ## Rules
 

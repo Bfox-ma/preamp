@@ -71,6 +71,7 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | `scripts/readme-shots.sh` | every image in `docs/readme/` for the README: demo screenshots, then `make-readme-art.py` (Git Bash, after a build; `PYTHON` with Pillow) |
 | `scripts/make-readme-art.py` | draws `docs/readme/banner.svg` (the animated faceplate) and, from a shots folder, `palettes.png` |
 | `scripts/audit-text.ts` | text contrast and size (ADR 0045), over CDP; exits 1 on a violation: [The text audit](#the-text-audit) |
+| `scripts/audit-motion.ts` | what moves, for how long and on which curve, with real input over CDP; exits 1 on a violation; `--frames <dir>` writes strips: [The motion audit](#the-motion-audit) |
 | `scripts/check-files.ts` | editor save path, no Claude ([files-and-editor](files-and-editor.md)) |
 | `scripts/smoke-core.ts` | resume the latest conversation in a folder, stream a reply, steer mid-turn (real SDK) |
 | `scripts/check-rewind.ts` | file checkpoints, rewind files, rewind chat, steering (real SDK; pass an empty temp folder) |
@@ -86,7 +87,7 @@ needs a screen, add a view name read by `App` (`initial` from the `view` query) 
 | `scripts/perf/startup.ts` | startup phases (ready, window, page load, rail interactive) and memory; `--profile` for main's CPU from its first line |
 | `scripts/perf/probe-audit.ts` | Ctrl+1-9 and Alt+1-3 switch latency, heap / DOM / listener counts across many switches (`--leak <tab>`) |
 | `scripts/perf/probe-stream.ts` | fake SDK text deltas into demo sessions (no Claude, no tokens): CPU, pushes, keystrokes while streaming |
-| `scripts/perf/probe-windows.ts` | windows without the keyboard and focus mode with real clicks and keys (ADR 0047): where the first character lands, drafts, carets, reading places, what a press may answer, drops, reduced motion; `--motion <dir>` writes frames of both transitions, `--only 3` runs one part, `--app <dir>` tries another build. The window is off-screen, so its frame times say nothing about a screen's |
+| `scripts/perf/probe-windows.ts` | windows without the keyboard and focus mode with real clicks and keys (ADR 0047): where the first character lands, drafts, carets, reading places, what a press may answer, drops, reduced motion; `--only 3` runs one part, `--app <dir>` tries another build. The window is off-screen, so its frame times say nothing about a screen's |
 | `scripts/perf/probe-meters.ts` | context meters (ADR 0048) with real clicks and keys: the popover, where the keyboard goes, which session Compact reaches, what a narrow header keeps, which presses on Compact count, the wrap-up of a working session: its row, Cancel, Stop, its card (ADR 0049), where Continue on another agent opens; `--shots <dir>` writes stills, `--only 2` runs one part |
 | `scripts/perf/probe-skills.ts` | the `/` sheet and the Skills key (ADR 0050) with real clicks and keys: groups, picks that do not send, where the keyboard goes, the sheet inside the app window at three sizes in four windows and in focus mode, the start screen, a Codex session. One probe at a time: two started together can take each other's port |
 | `scripts/perf/driver.ts` | the clicks and keys of probe-windows, probe-meters and probe-skills |
@@ -107,6 +108,17 @@ lines each window shows. It opens no real folder (`openRepo: false` in `scripts/
 - **Counted**: text at least partly inside the window and every scroller around it, `::before` and `::after` text, list markers, field values, placeholders that show.
 - **Not seen**: canvas text (the terminals), states no view shows (hover, focus), a fill drawn by a pseudo-element behind text, `counter()` in generated content,
   `::first-letter` and `::selection` colours. Generated text and markers have no box of their own: their place is the element's box, or the gutter beside the item. An endless pulse is judged at rest.
+
+## The motion audit
+
+`npx tsx scripts/audit-motion.ts [--report-only] [--app <dir>] [--only <view,view>]`, after a build ([the rules](../custom-look.md#motion)). For each view it loads the
+page once with a recorder in it (first paint), then does the steps of `VIEWS` with real keys and clicks, then all of them again with reduced motion emulated.
+
+- **Fails on**: a time over 280ms, an easing that is no token of `custom.css`, a move at first paint or on a step marked `still` (typing, waiting), a step marked `moves` that moved nothing, a step that could not be done, and anything at all, computed transitions included, under reduced motion.
+- **Not a move**: colours, borders and shadows. They may fade at first paint and while typing, but their time and curve are checked.
+- **Exempt**: endless animations listed in `LOOPS`, and scroll-driven ones.
+- **Not seen**: smoothness (the window is off-screen), smooth scrolling, a state no step opens. A new thing that moves needs a step.
+- `--frames <dir> [--only <strip,strip>]` writes five PNGs of each strip in `STRIPS`, held at 0, 20, 45, 70 and 100%, and `frames.json`.
 
 ## Key symbols
 - `src/main/demo.ts`: `seedDemo()`, `demoAgentTicker()`, `demoConversations()`, `reopenDemo()`

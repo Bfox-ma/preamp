@@ -367,7 +367,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 ## Verify
 - Panes: `bash scripts/shots.sh <dir> main split stacked grid` (one pane with the live header; side by side;
   top / bottom; the 2x2 grid with focus on a working session, so the waiting one shows its dimmed box).
-- Focus mode and windows without the keyboard: `bash scripts/shots.sh <dir> focus-tl focus-tr focus-bl focus-br focus-2 focus-3 focus-rest quiet quiet-marks`, and `npx tsx scripts/perf/probe-windows.ts [--motion <dir>]` for the input (clicks, keys, carets, scroll places, answers, reduced motion).
+- Focus mode and windows without the keyboard: `bash scripts/shots.sh <dir> focus-tl focus-tr focus-bl focus-br focus-2 focus-3 focus-rest quiet quiet-marks`, and `npx tsx scripts/perf/probe-windows.ts` for the input (clicks, keys, carets, scroll places, answers, reduced motion).
 - `bash scripts/shots.sh <dir> main split blank inspector narrow narrow-files session-menu session-menu-colors session-colors session-custom`
   (the last four open the right-click menu, the menu then Change tab color, the colour flyout and the custom picker on the Harbor demo session). The snapshot
   window is 1600x1000 cut down to the display, or exactly the size `QUILL_SNAP_SIZE` gives, which may exceed the display (full rail); `narrow` and `narrow-files` (renderer-only views) force strip
