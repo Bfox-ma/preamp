@@ -2614,7 +2614,7 @@ export const Pane = React.memo(function Pane({
               {edited.length > 0 && (
                 <div className="changes-total st-chg-sum" title="Lines changed vs last commit (includes earlier edits)">
                     <span><span className="hf-label">files</span><span className="st-chg-n">{edited.length}</span></span>
-                    {edited.some((p) => stats[p.toLowerCase()]) && (
+                    {edited.some((p) => stats[p.toLowerCase()] && stats[p.toLowerCase()].status !== 'same') && (
                       <>
                         <span><span className="hf-label">added</span><span className="st-chg-n ok">{edited.reduce((n, p) => n + (stats[p.toLowerCase()]?.add ?? 0), 0)}</span></span>
                         <span><span className="hf-label">removed</span><span className="st-chg-n err">{edited.reduce((n, p) => n + (stats[p.toLowerCase()]?.del ?? 0), 0)}</span></span>
@@ -2640,7 +2640,7 @@ export const Pane = React.memo(function Pane({
                       <span className="edit-dot" aria-hidden="true" />
                     )}
                     {me?.conflicts.some((c) => c.file.replace(/\\/g, '/').toLowerCase().endsWith(p.toLowerCase())) && <span className="badge warn">{Icon.warn(10)} overlap</span>}
-                    {st && (
+                    {st && st.status !== 'same' && (
                       <span className="num">
                         {st.binary ? (
                           'binary'

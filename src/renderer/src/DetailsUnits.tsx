@@ -67,8 +67,6 @@ export function useGitInfo(s: WireState, edited: number, on: boolean) {
   };
   return { info: active ? info : null, op, note, act };
 }
-/** '\u21912 \u21931' (either part left out at 0); '' when in sync or local. */
-export const syncText = (g: LaneGitInfo | null): string => (g ? [g.ahead > 0 && `\u2191${g.ahead}`, g.behind > 0 && `\u2193${g.behind}`].filter(Boolean).join(' ') : '');
 
 // ---------------------------------------------------------------- scripts
 

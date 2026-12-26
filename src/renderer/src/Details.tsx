@@ -2,7 +2,7 @@ import { GhAvatar, GhTag, GithubGroup, ghFor, ghKey } from './GitHub';
 import { RackMenu } from './RackMenu';
 import { openContext } from './Context';
 import { whenText } from '../../core/cron';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Ico, type IconName } from './icons';
 import { focusSession, openConversation } from './instant';
 import { openAgentIn, useTick, useViewingAgent } from './Agents';
@@ -22,7 +22,7 @@ import { openChangeIn, OPINION_EVENT, TASK_EVENT, openMcpIn, tilde, modelLabel, 
 import { RENAME_EVENT, Swatch } from './SessionList';
 import { rowText } from '../../core/rowname';
 import { limitAccounts, type Limits } from './Accounts';
-import { FilesUnit, LimitsUnit, NotesUnit, OutlineUnit, syncText, useGitInfo, useScripts } from './DetailsUnits';
+import { FilesUnit, LimitsUnit, NotesUnit, OutlineUnit, useGitInfo, useScripts } from './DetailsUnits';
 import { treeWords } from '../../core/gitinfo';
 import { userTurnsOf } from '../../core/turns';
 import { TeamUnit } from './Team';
@@ -164,6 +164,7 @@ type DfRow = {
 };
 type DfExtra = { label: string; title: string; onClick: () => void; tone?: 'bad' };
 const SCRIPTS_CAP = 8;
+const REVEAL_FOR = 3000;
 type LampTone = 'working' | 'waiting' | 'done' | 'error' | 'warn' | 'off';
 /** A unit's head: its name, and while folded its state and readout (open, the rows say them). The whole bar folds and unfolds it. */
 function UnitHead({ id, folded, lamp = 'off', read }: { id: DetailsUnit; folded: boolean; lamp?: LampTone; read?: React.ReactNode }) {
@@ -173,7 +174,7 @@ function UnitHead({ id, folded, lamp = 'off', read }: { id: DetailsUnit; folded:
       <span className="hf-label">{name}</span>
       {folded && lamp !== 'off' && <span className={`hf-lamp ${lamp}`} aria-hidden="true" />}
       <span className="hf-rule" />
-      {folded && read !== undefined && read !== '' && <span className="df-lbl-v">{read}</span>}
+      {folded && read !== undefined && read !== '' && <span className="df-lbl-v" title={typeof read === 'string' ? read : undefined}>{read}</span>}
       <Ico n={folded ? 'chevron-right' : 'chevron-down'} size={11} />
     </button>
   );
@@ -215,34 +216,42 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   useEffect(() => {
     window.quill.sessionInfo(s.laneId).then((i) => setMemory(i?.memory ?? []), () => setMemory([]));
   }, [s.laneId, s.cwd]);
-  /** To a Now section, a unit (unfolded first) or a row: from the strip, or a row of Needs you. */
-  const reveal = (group: string, focus = false) => {
-    const unit = DETAILS_UNITS.find((u) => u === group) ?? rows.find((r) => r.id === group)?.sec;
-    if (unit && unit !== 'wait' && rack.folds.includes(unit)) toggleDetailsFold(unit);
-    requestAnimationFrame(() => {
-      const el = list.current?.querySelector<HTMLElement>(`[data-now="${group}"], [data-drow="${group}"], [data-unit="${group}"]`);
-      if (!el) return;
-      el.scrollIntoView({ block: 'nearest' });
-      el.classList.remove('now-lit');
-      void el.offsetWidth;
-      el.classList.add('now-lit');
-      if (focus) (el.matches('button:not(:disabled)') ? el : el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
-    });
+  /** What to go to: a Now section, a unit or a row. Kept until it is drawn: a failed check is known a moment after the
+   *  column mounts. Dropped after REVEAL_FOR, or it would jump there out of nowhere later. */
+  const wanted = useRef<{ group: string; focus?: boolean; until: number }>(undefined);
+  const [, retry] = useReducer((n: number) => n + 1, 0);
+  const reveal = (group: string, focus?: boolean) => {
+    wanted.current = { group, focus, until: Date.now() + REVEAL_FOR };
+    retry();
   };
-  const revealNow = useRef(reveal);
-  revealNow.current = reveal;
   useEffect(() => {
     const go = () => {
       const { group, focus } = detailsNext;
       if (!group) return;
       detailsNext.group = undefined;
       detailsNext.focus = false;
-      revealNow.current(group, focus);
+      reveal(group, focus);
     };
     go();
     window.addEventListener(REVEAL_EVENT, go);
     return () => window.removeEventListener(REVEAL_EVENT, go);
   }, []);
+  useEffect(() => {
+    const w = wanted.current;
+    if (!w) return;
+    if (Date.now() > w.until) return void (wanted.current = undefined);
+    const unit = DETAILS_UNITS.find((u) => u === w.group) ?? rows.find((r) => r.id === w.group)?.sec;
+    // Unfolding draws again, and this runs again.
+    if (unit && unit !== 'wait' && rack.folds.includes(unit)) return toggleDetailsFold(unit);
+    const el = list.current?.querySelector<HTMLElement>(`[data-now="${w.group}"], [data-drow="${w.group}"], [data-unit="${w.group}"]`);
+    if (!el) return;
+    wanted.current = undefined;
+    el.scrollIntoView({ block: 'nearest' });
+    el.classList.remove('now-lit');
+    void el.offsetWidth;
+    el.classList.add('now-lit');
+    if (w.focus) (el.matches('button:not(:disabled)') ? el : el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
+  });
   // Another session: its own lists start closed.
   const shownLane = useRef(s.laneId);
   useEffect(() => {
@@ -329,19 +338,22 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     });
   }
 
-  // Problems of the session's own making: promoted here, listed in their own sections too.
-  for (const x of data.now.servers) {
-    if (x.state !== 'crashed') continue;
+  // A crash is said here only; a failed check in its own unit too.
+  for (const x of data.now.crashed) {
+    const on = srvOpen === x.id;
     rows.push({
       id: `down:${x.id}`,
       sec: 'wait',
       icon: 'server',
       tone: 'bad',
       label: `${x.name} crashed`,
-      value: `:${x.port}`,
-      title: `${x.name} exited with code ${me?.crashed?.find((c) => c.server === x.id)?.code ?? '?'}\nShow its output, Restart`,
-      run: () => (setSrvOpen(x.id), reveal('servers')),
+      value: `exit ${me?.crashed?.find((c) => c.server === x.id)?.code}`,
+      title: `${x.name} on :${x.port}\n${on ? 'Hide' : 'Show'} its output, Restart, Dismiss`,
+      open: on,
+      run: () => setSrvOpen(on ? undefined : x.id),
     });
+    if (on)
+      rows.push({ id: `srv:${x.id}`, sec: 'wait', label: '', block: <div className="srv-open in-df now-in"><ServerLog id={x.id} live={false} /><ServerKeys laneId={s.laneId} id={x.id} url={`http://localhost:${x.port}`} exited /></div> });
   }
   const checkSec = shows('scripts') ? 'scripts' : 'work';
   if (check.cmd && last && !last.ok && !checking)
@@ -514,7 +526,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
 
   // Work: what the Now block leaves out. A server that ended without crashing keeps its output, Restart and Dismiss here.
   for (const c of me?.crashed ?? []) {
-    if (data.now.servers.some((x) => x.id === c.server)) continue;
+    if (data.now.crashed.some((x) => x.id === c.server)) continue;
     const on = srvOpen === c.server;
     rows.push({
       id: `ended:${c.server}`,
@@ -828,7 +840,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   const live = shells.length + runs.filter((r) => r.status === 'running').length;
   /** Each unit's lamp (state only) and its readout on the head. */
   const heads: Partial<Record<DetailsUnit, { lamp?: LampTone; read?: React.ReactNode }>> = {
-    git: { lamp: g && (g.changed + g.untracked > 0 || g.behind > 0) ? 'warn' : 'off', read: syncText(g) || (g && g.changed + g.untracked > 0 ? g.changed + g.untracked : undefined) },
+    git: { read: g && ([g.ahead > 0 && `${g.ahead} to push`, g.behind > 0 && `${g.behind} to pull`, g.changed > 0 ? `${g.changed} modified` : g.untracked > 0 && `${g.untracked} untracked`].filter(Boolean).join(' \u00b7 ') || 'Clean') },
     work: { lamp: live ? 'working' : 'off', read: live ? `${live} running` : undefined },
     scripts: { lamp: checking ? 'working' : last && !last.ok ? 'error' : 'off', read: runnable.length || undefined },
     outline: { read: turns.length || undefined },
@@ -961,6 +973,8 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
           onServer={setSrvOpen}
           usage={rack.display === 'off' ? undefined : { lim, slim: rack.display === 'slim', keys: contextKeys }}
         />
+        {/* CSS hides it when no unit follows. */}
+        <h3 className="now-l df-more">More</h3>
         {rack.order.filter((u) => !rack.hidden.includes(u) && !IN_NOW.includes(u)).map((sec) => {
           const folded = rack.folds.includes(sec);
           const mine = shown.filter((r) => r.sec === sec);

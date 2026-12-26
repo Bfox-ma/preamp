@@ -1045,10 +1045,9 @@
 :root[data-theme="night"] .inspector.df:not(.cn-details) .df-list > :is(.now, .df-sec) { margin: 0; padding-inline: 14px 6px; }
 
 :root[data-theme="night"] .now-sec { padding: 10px 0 11px; border-top: 1px solid var(--st-line); }
-:root[data-theme="night"] .now-l { margin: 0 0 3px; font: 500 12px/16px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .now-l { margin: 0 0 3px; font: 500 12px/16px var(--ui-font); color: var(--ink-3); }
 :root[data-theme="night"] .now-big { font: 600 16px/22px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-0); white-space: nowrap; }
 :root[data-theme="night"] .now-big.now-diff { font-size: 18px; line-height: 24px; }
-:root[data-theme="night"] :is(.now-big, .now-n).bad { color: var(--err); }
 :root[data-theme="night"] :is(.now-a, .now-n) { flex: none; font: 400 12px/18px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-4); white-space: nowrap; }
 :root[data-theme="night"] .now-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-theme="night"] .now-row { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1073,6 +1072,7 @@
 :root[data-theme="night"] .now-needs .df-row.bad :is(.df-ic, .df-main) { color: var(--err); }
 :root[data-theme="night"] .now > .sg-card { margin: 0 0 10px; }
 
+:root[data-theme="night"] .now-note { margin: 0; font: 400 12px/18px var(--ui-font); color: var(--ink-4); }
 :root[data-theme="night"] .now-step { margin: 1px 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 400 13px/18px var(--ui-font); color: var(--ink-2); overflow-wrap: anywhere; }
 :root[data-theme="night"] .now-bar { display: flex; gap: 3px; height: 4px; margin-top: 8px; }
 :root[data-theme="night"] .now-bar.many { gap: 1px; }
@@ -1080,20 +1080,23 @@
 :root[data-theme="night"] .now-bar > i.done { background: var(--done); }
 :root[data-theme="night"] .now-bar > i.current { background: none; box-shadow: inset 0 0 0 1px var(--work); }
 :root[data-theme="night"] .now-steps { max-height: 246px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
-:root[data-theme="night"] .now-steps > li { display: flex; align-items: center; gap: 8px; height: 24px; font: 400 13px/18px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .now-steps > li { display: flex; align-items: center; gap: 8px; min-height: 24px; font: 400 13px/18px var(--ui-font); color: var(--ink-3); }
 :root[data-theme="night"] .now-steps > li.current { color: var(--ink-0); }
 :root[data-theme="night"] .now-steps > li.done { color: var(--ink-4); }
 :root[data-theme="night"] .now-mark { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 11px; height: 11px; }
 :root[data-theme="night"] li:not(.done) > .now-mark { border: 1.5px solid var(--hf-unlit); border-radius: 50%; }
 :root[data-theme="night"] li.current > .now-mark { border-color: var(--work); }
+:root[data-theme="night"] .now-steps > li.current { align-items: flex-start; padding-block: 3px; }
+:root[data-theme="night"] .now-steps > li.current > .now-mark { margin-top: 4px; }
+:root[data-theme="night"] .now-steps > li.current > .now-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 
 :root[data-theme="night"] .now-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--done); }
 :root[data-theme="night"] .now-dot:is(.working, .starting) { background: var(--work); }
-:root[data-theme="night"] .now-dot.crashed { background: var(--err); }
 :root[data-theme="night"] .now-agent { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; margin-right: 0; padding-right: 0; }
 /* Stop takes the time's place, so times line up. */
 :root[data-theme="night"] .now-agent + .now-hov { position: absolute; right: 0; top: 2px; background: var(--card); }
 :root[data-theme="night"] .now-row:is(:hover, :focus-within):has(> .now-agent + .now-hov) > .now-agent > .now-n { visibility: hidden; }
+:root[data-theme="night"] .now-agent > .now-t { font-weight: 500; }
 :root[data-theme="night"] .now-agent > .now-d { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--ui-font); color: var(--ink-4); }
 :root[data-theme="night"] .now-file { width: calc(100% + 12px); padding-block: 2px; }
 :root[data-theme="night"] .now-file > .now-t { flex: 1; }
@@ -1104,6 +1107,7 @@
 :root[data-theme="night"] .now .srv-open.in-df { padding: 4px 0 6px; }
 
 :root[data-theme="night"] .now-usage .sd-meter { display: grid; width: calc(100% + 12px); min-height: 22px; padding: 2px 6px; }
+:root[data-theme="night"] .now-usage .sd-r { min-width: 36px; font-size: 12px; }
 :root[data-theme="night"] .now-usage .sd-foot { margin-top: 8px; }
 
 /* What has little room slides its new parts in; the rows below move at once. */
@@ -1112,12 +1116,16 @@
 @keyframes now-lit { from { background-color: rgb(184 173 227 / 0.18); } }
 :root[data-theme="night"] .now-lit { animation: now-lit 0.9s var(--ease-out); }
 
-:root[data-theme="night"] .inspector.df .df-lbl { height: 32px; padding: 0 6px 0 0; font-size: 12px; }
+:root[data-theme="night"] .df-more { margin: 12px 6px 0 14px; padding: 10px 0 2px; border-top: 1px solid var(--st-line); }
+:root[data-theme="night"] .df-more:last-child { display: none; }
+:root[data-theme="night"] .inspector.df:not(.cn-details) .df-sec:not(.df-folded) { padding-bottom: 6px; }
+:root[data-theme="night"] .inspector.df:not(.cn-details) .df-lbl { border-top: 0; }
+:root[data-theme="night"] .inspector.df .df-lbl { height: 28px; padding: 0 6px 0 0; font-size: 12px; }
 :root[data-theme="night"] .inspector.df .df-lbl > .hf-label { font: 500 12px/16px var(--ui-font); color: var(--ink-3); }
 :root[data-theme="night"] .inspector.df button.df-lbl:hover { background: none; }
 :root[data-theme="night"] .inspector.df button.df-lbl:hover > :is(.hf-label, svg) { color: var(--ink-0); }
 :root[data-theme="night"] .inspector.df .df-lbl > svg { flex: none; color: var(--ink-4); }
-:root[data-theme="night"] .inspector.df .df-lbl-v { font: 400 12px/16px var(--ui-font); color: var(--ink-4); }
+:root[data-theme="night"] .inspector.df .df-lbl-v { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 12px/16px var(--ui-font); color: var(--ink-4); }
 :root[data-theme="night"] .inspector.df:not(.cn-details) :is(.df-sec > .df-well, .df-own) { padding: 0 0 8px; }
 :root[data-theme="night"] .df-sec-git > .df-well .df-row { padding-inline: 0 2px; }
 :root[data-theme="night"] .cn-details .df-list > .df-sec { padding-inline: 4px; }
@@ -1130,11 +1138,13 @@
 :root[data-theme="night"] .dr-b { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 42px; min-height: 44px; padding: 5px 0; border-radius: var(--r8, 8px); color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] .dr-b:hover { background: var(--st-hover); color: var(--ink-0); }
 :root[data-theme="night"] .dr-n { font: 500 12px/14px var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-1); }
-:root[data-theme="night"] .dr-n:is(.df-add, :has(> .df-del)) { font-size: 11.5px; letter-spacing: -0.01em; }
+:root[data-theme="night"] .dr-n:is(.df-add, :has(> .df-del)) { letter-spacing: -0.02em; }
 :root[data-theme="night"] .dr-n.df-add { color: var(--success); }
 :root[data-theme="night"] .dr-b.need, :root[data-theme="night"] .dr-b.need > .dr-n { color: var(--need); }
 :root[data-theme="night"] .dr-b.need { background: rgb(var(--need-rgb) / 0.12); }
-:root[data-theme="night"] .dr-b.bad > svg { color: var(--err); }
+:root[data-theme="night"] .dr-b.bad, :root[data-theme="night"] .dr-b.bad > .dr-n { color: var(--err); }
+:root[data-theme="night"] .dr-b.bad { background: rgb(var(--err-rgb) / 0.12); }
+:root[data-theme="night"] .dr-cap { display: block; font: 400 12px/14px var(--ui-font); text-align: center; color: var(--ink-3); }
 :root[data-theme="night"] .dr-b.warm > .dr-n { color: var(--warn); }
 :root[data-theme="night"] .dr-b.hot > .dr-n { color: var(--err); }
 :root[data-theme="night"] .dr-ring > circle { stroke: rgb(255 255 255 / 0.12); }

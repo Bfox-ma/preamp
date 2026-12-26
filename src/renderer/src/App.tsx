@@ -39,8 +39,8 @@ import { OPEN_PALETTE } from './Palette';
 import { ImageViewerHost } from './ChatImages';
 import { GhLoginHost } from './GhLogin';
 import { FOLLOW_NOTE, Details } from './Details';
-import { detailsNext, revealPlan } from './DetailsNow';
-import { DetailsRail } from './Rails';
+import { detailsNext, holdDetailsFocus, noteTokens, revealPlan } from './DetailsNow';
+import { CouncilRail, DetailsRail } from './Rails';
 import { initialAgentShown, type LaneView, TAB_ORDER, type Toast, type PaneApi, PaneShell, Pane, type Carry } from './Pane';
 
 // ---------------------------------------------------------------- small helpers
@@ -991,8 +991,8 @@ export function App() {
   const onRewind = useCallback((a: RewindAsk & { laneId: string }) => setRewindAsk(a), []);
 
   // One key listener for the app's life; it reads current state through a ref.
-  const live = useRef({ s, L, displayOrder, appView, panes, slots, wins, strip: false, filesOverlay });
-  live.current = { s, L, displayOrder, appView, panes, slots, wins, strip: live.current?.strip ?? false, filesOverlay };
+  const live = useRef({ s, L, displayOrder, appView, panes, slots, wins, strip: false, filesOverlay, detailsThin, detailsAuto });
+  live.current = { s, L, displayOrder, appView, panes, slots, wins, strip: live.current?.strip ?? false, filesOverlay, detailsThin, detailsAuto };
   const splitRef = useRef(toggleSplit);
   splitRef.current = toggleSplit;
   const openSettings = useCallback(() => setSettingsOpen('accounts'), []);
@@ -1182,6 +1182,7 @@ export function App() {
       if (ctrl && !ev.shiftKey && ev.key.toLowerCase() === 't' && onLanes) {
         store.set(DETAILS_KEY, '1');
         setInspecting(true);
+        if (live.current.detailsThin) holdDetailsFocus();
         toggleDetailsThin(false);
         revealPlan(here);
         ev.preventDefault();
@@ -1218,12 +1219,14 @@ export function App() {
         return;
       }
       if (ctrl && !ev.shiftKey && ev.key.toLowerCase() === 'i') {
+        if (!live.current.detailsAuto) holdDetailsFocus();
         toggleInspector();
         ev.preventDefault();
         return;
       }
       // Ctrl Shift I: the same as Ctrl I (and shows Details if hidden).
       if (ctrl && ev.shiftKey && ev.key.toLowerCase() === 'i') {
+        if (!live.current.detailsAuto) holdDetailsFocus();
         detailsThinRef.current();
         ev.preventDefault();
         return;
@@ -1416,6 +1419,9 @@ export function App() {
   const was = detailsState.current;
   if (stF !== was && (!stF || !was || DETAILS_KEYS.some((k) => stF[k] !== was[k]))) detailsState.current = stF;
   const stD = detailsState.current;
+  useEffect(() => {
+    if (stF) noteTokens(stF);
+  }, [stF]);
   // Details gets the focused session plus the ones it is linked with or watches; the same array while none changed.
   const kinRef = useRef<LanesWire['lanes']>([]);
   const kin = meF ? [meF, ...L.lanes.filter((x) => x.id !== meF.id && (x.orchestratorId === meF.id || x.id === meF.orchestratorId || meF.peers?.some((p) => p.id === x.id) || meF.watching?.some((w) => w.id === x.id)))] : [];
@@ -1769,7 +1775,7 @@ export function App() {
         <div className={`df-tab${meF?.color ? ' tabbed' : ''}`} data-palette={detailsDisplay} style={detailsTab}>
           <PaneDisplay.Provider value={detailsDisplay}>
           {inspecting && detailsThin && !detailsAuto && (
-            <DetailsRail s={stD ?? s} L={detailsL} onExpand={expandDetails} />
+            appView === 'council' ? <CouncilRail onExpand={expandDetails} /> : <DetailsRail s={stD ?? s} L={detailsL} onExpand={expandDetails} />
           )}
           {inspecting && (!detailsThin || detailsAuto) && appView === 'council' ? (
             <CouncilDetails accounts={limitAccounts(L)} onCollapse={detailsAuto ? undefined : collapseDetails} onLeave={() => setAppView('lanes')} />

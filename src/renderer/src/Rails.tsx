@@ -1,5 +1,5 @@
-import { createPortal } from 'react-dom';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Hover } from './Hover';
 import { Ico, type IconName } from './icons';
 import { ago, meterTone } from './common';
 import { agentLabel } from '../../core/tools';
@@ -11,88 +11,9 @@ import { DETAILS_UNITS, IN_NOW, presetOf, type DetailsDisplay, type DetailsPrese
 import type { LaneCheck, LaneSummary, LanesWire, WireState } from '../../main/index';
 
 /*
- * Details collapsed (`DetailsRail`), its hover cards, the menu both forms share, and the check they both read
+ * Details collapsed (`DetailsRail`), the menu both forms share, and the check they both read
  * (docs/systems/sessions-and-panes.md). The session strip and its preview card: SessionRail.tsx.
  */
-
-// ---------------------------------------------------------------- hover card
-
-const VIEW = new URLSearchParams(location.search).get('view') ?? '';
-/** Which card a screenshot view opens: 'thin-hover' the needs-you key's. (The session rail's cards: SessionRail.tsx.) */
-const SHOT_HOVER = VIEW === 'thin-hover' ? ['needs'] : [];
-
-/**
- * A card beside its anchor after a short hover (or on keyboard focus); never interactive, so moving
- * off the anchor closes it. Rendered in a portal so no rail clips it.
- */
-export function Hover({ card, side, children, shot }: { card: () => React.ReactNode; side: 'left' | 'right'; children: React.ReactElement<React.HTMLAttributes<HTMLElement>>; shot?: string }) {
-  const [rect, setRect] = useState<DOMRect>();
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Screenshots (view '*-hover'): the named card opens once the layout settles.
-  useEffect(() => {
-    if (!shot || !SHOT_HOVER.includes(shot)) return;
-    const t = setTimeout(() => {
-      const el = document.querySelector<HTMLElement>(`[data-hover="${shot}"]`);
-      if (el) setRect(el.getBoundingClientRect());
-    }, 900);
-    return () => clearTimeout(t);
-  }, [shot]);
-  const show = (el: HTMLElement, wait: number) => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setRect(el.getBoundingClientRect()), wait);
-  };
-  const hide = () => {
-    clearTimeout(timer.current);
-    setRect(undefined);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const p = children.props;
-  const child = React.cloneElement(children, {
-    ...(shot ? { 'data-hover': shot } : {}),
-    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
-      p.onMouseEnter?.(e);
-      show(e.currentTarget, 220);
-    },
-    onMouseLeave: (e: React.MouseEvent<HTMLElement>) => {
-      p.onMouseLeave?.(e);
-      hide();
-    },
-    onFocus: (e: React.FocusEvent<HTMLElement>) => {
-      p.onFocus?.(e);
-      if (e.currentTarget.matches(':focus-visible')) show(e.currentTarget, 0);
-    },
-    onBlur: (e: React.FocusEvent<HTMLElement>) => {
-      p.onBlur?.(e);
-      hide();
-    },
-    onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
-      p.onMouseDown?.(e);
-      hide();
-    },
-  });
-  return (
-    <>
-      {child}
-      {rect && createPortal(<HoverBox rect={rect} side={side}>{card()}</HoverBox>, document.body)}
-    </>
-  );
-}
-
-function HoverBox({ rect, side, children }: { rect: DOMRect; side: 'left' | 'right'; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [top, setTop] = useState(rect.top - 6);
-  // Keep the card on screen: slide it up when it would run past the bottom.
-  useLayoutEffect(() => {
-    const h = box.current?.offsetHeight ?? 0;
-    setTop(Math.max(8, Math.min(rect.top - 6, window.innerHeight - h - 8)));
-  }, [rect]);
-  const style: React.CSSProperties = side === 'right' ? { top, left: rect.right + 8 } : { top, right: window.innerWidth - rect.left + 8 };
-  return (
-    <div ref={box} className={`hv-card hv-${side}`} style={style} role="tooltip">
-      {children}
-    </div>
-  );
-}
 
 export const UNIT_NAME: Record<DetailsUnit, string> = { tasks: 'Tasks', git: 'Git', work: 'Work', scripts: 'Scripts', limits: 'Limits', notes: 'Notes', files: 'Files', outline: 'Outline', coord: 'Coordinating', session: 'Session', actions: 'Quick actions', project: 'Project' };
 const PRESETS: [DetailsPreset, string][] = [['studio', 'Studio'], ['builder', 'Builder'], ['orchestrator', 'Orchestrator'], ['minimal', 'Minimal']];
@@ -163,7 +84,7 @@ function Ring({ pct }: { pct: number }) {
 
 /**
  * Details collapsed (Ctrl I): the Now block as icons and figures (ADR 0044). A key opens Details at its section; one with
- * nothing to show is absent. The first warns: a question, else hidden characters, else a failed check.
+ * nothing to show is absent. The first counts everything in Needs you.
  */
 export const DetailsRail = React.memo(function DetailsRail({ s, L, onExpand }: {
   s: WireState;
@@ -174,10 +95,18 @@ export const DetailsRail = React.memo(function DetailsRail({ s, L, onExpand }: {
   const [menu, setMenu] = useState<{ x: number; y: number }>();
   const { display } = useDetailsRack();
   const me = L.lanes.find((l) => l.id === s.laneId);
-  const { now, outside, counted } = useNow(s, me);
+  const { now, settled } = useNow(s, me);
   const chk = useLaneCheck(s, me);
   const { plan, changes } = now;
-  const crashed = now.servers.filter((x) => x.state === 'crashed').length;
+  const checkFailed = chk.last && !chk.last.ok && !chk.checking ? chk.last : undefined;
+  const needs = [
+    ...(s.pending ? [askWords(s.pending)] : []),
+    ...(s.waiting > 0 ? [`${s.waiting} more waiting`] : []),
+    ...s.trust.map((t) => `Hidden characters in ${t.file.split(/[\\/]/).pop()}`),
+    ...now.crashed.map((x) => `${x.name} crashed`),
+    ...(checkFailed ? [`Check failed ${ago(checkFailed.at)}`] : []),
+  ];
+  const needsN = (s.pending ? 1 + s.waiting : 0) + s.trust.length + now.crashed.length + (checkFailed ? 1 : 0);
   const ctx = s.ctxTokens > 0 ? Math.round((s.ctxTokens / s.ctxMax) * 100) : undefined;
   const item = (id: string, icon: React.ReactNode, figure: React.ReactNode, head: string, lines: string[] = [], tone = '') => (
     <Hover
@@ -218,20 +147,25 @@ export const DetailsRail = React.memo(function DetailsRail({ s, L, onExpand }: {
     >
       <DetailsToggle open={false} onClick={() => onExpand()} />
       <div className="dr-list">
-        {s.pending
-          ? item('needs', ico('ask'), 1 + s.waiting, 'Needs you', [askWords(s.pending)], 'need')
-          : s.trust.length > 0
-            ? item('needs', ico('warn'), undefined, 'Hidden characters', s.trust.map((t) => t.file.split(/[\\/]/).pop()!), 'need')
-            : chk.last && !chk.last.ok && !chk.checking && item('needs', ico('warn'), undefined, 'Check failed', [ago(chk.last.at)], 'bad')}
+        {needsN > 0 && item('needs', ico(s.pending ? 'ask' : 'warn'), needsN, 'Needs you', more(needs), s.pending || s.trust.length ? 'need' : 'bad')}
         {plan && item('plan', ico('list'), `${plan.step ?? plan.done}/${plan.total}`, planLine(plan), plan.current ? [plan.current] : [])}
-        {now.agentCount > 0 && item('agents', ico('agents'), now.agentCount, `${now.agentCount} ${now.agentCount === 1 ? 'agent' : 'agents'} running`, more(now.agents.map((a) => `${agentLabel(a.name)}: ${a.doing}`)))}
-        {changes && counted
-          ? item('changes', <span className="dr-n df-add">+{short(changes.added)}</span>, <span className="df-del">{'\u2212'}{short(changes.removed)}</span>, `${files(changes.files)} changed`, [`${changes.added} lines added, ${changes.removed} removed`])
-          : (changes || outside.length > 0) && item('changes', ico('file'), changes?.files ?? outside.length, `${files(changes?.files ?? outside.length)} changed${changes ? '' : ' outside the project'}`)}
-        {now.servers.length > 0 && item('servers', ico('server'), now.servers.length - crashed || crashed, `Servers: ${serverWords(now.servers)}`, more(now.servers.map((x) => `${x.name} :${x.port}${x.state === 'crashed' ? ' crashed' : ''}`)), crashed ? 'bad' : '')}
-        {display !== 'off' && ctx !== undefined && item('usage', <Ring pct={ctx} />, `${ctx}%`, 'Context', [`${ctx}% used`], meterTone(ctx, 'context').trim())}
+        {now.agentCount > 0 && item('agents', ico('agents'), now.agentCount, `${now.agentCount} ${now.agentCount === 1 ? 'agent' : 'agents'} running`, more(now.agents.map((a) => a.task || agentLabel(a.name))))}
+        {changes && (changes.unmeasured < changes.files
+          ? item('changes', <span className="dr-n df-add">+{short(changes.added)}</span>, <span className="df-del">{'\u2212'}{short(changes.removed)}</span>, `${files(changes.files)} changed`, [`${changes.added} lines added, ${changes.removed} removed`, ...(settled && changes.unmeasured ? [`${changes.unmeasured} not measured`] : [])])
+          : item('changes', ico('file'), changes.files, `${files(changes.files)} changed`, settled ? ['Lines not measured'] : []))}
+        {now.servers.length > 0 && item('servers', ico('server'), now.servers.length, `Servers: ${serverWords(now.servers)}`, more(now.servers.map((x) => `${x.name} :${x.port}`)))}
+        {display !== 'off' && ctx !== undefined && item('usage', <Ring pct={ctx} />, <>{ctx}%<span className="dr-cap">Ctx</span></>, 'Context', [`${ctx}% used`], meterTone(ctx, 'context').trim())}
       </div>
       {menu && <DetailsMenu at={menu} onClose={() => setMenu(undefined)} onRail={() => onExpand()} />}
     </aside>
   );
 });
+
+/** The Council is no session's: only the way back to its Details. */
+export function CouncilRail({ onExpand }: { onExpand: () => void }) {
+  return (
+    <aside className="details-rail" aria-label="Council details">
+      <DetailsToggle open={false} onClick={onExpand} />
+    </aside>
+  );
+}
