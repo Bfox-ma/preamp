@@ -2,7 +2,7 @@
 // getSnapshotBeforeUpdate sees the windows where they stand, mid-flight included, before React moves them.
 import React from 'react';
 import { find, type Panes } from '../../core/panes';
-import { stampMove } from './instant';
+import { arrive, motion, stampMove } from './instant';
 
 type Box = { x: number; y: number; w: number; h: number };
 /** A character and how far under the scroller's top it stands. */
@@ -66,8 +66,6 @@ function backToLine(pane: Element) {
   }));
 }
 
-const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-
 /** wins and large: a change of either moves the windows. The dividers' ratios do not: those follow the pointer. */
 export class PaneGrid extends React.Component<React.ComponentProps<'main'> & { wins: Panes; large: string | null }> {
   private el = React.createRef<HTMLElement>();
@@ -92,8 +90,11 @@ export class PaneGrid extends React.Component<React.ComponentProps<'main'> & { w
     if (!from || !this.el.current) return;
     for (const a of this.moving.values()) a.cancel();
     for (const p of this.shown()) backToLine(p);
-    // Another tab of the same window: it starts where the one before it stood.
+    // Another tab of the same window, or one that joined it: it starts where the one before it stood. Flown in from
+    // its old window it would leave this one empty meanwhile.
     const before = (id: string) => {
+      const host = this.props.wins.stacks[find(this.props.wins, id)]?.find((x) => x !== id && prev.wins.slots.includes(x) && from.has(x));
+      if (host) return from.get(host);
       const was = find(prev.wins, id);
       return from.get(id) ?? from.get(prev.wins.slots[was >= 0 ? was : find(this.props.wins, id)] ?? '');
     };
@@ -102,11 +103,11 @@ export class PaneGrid extends React.Component<React.ComponentProps<'main'> & { w
     const steps = this.shown().map((p) => ({ p, a: before(p.dataset.pane!), b: to.get(p.dataset.pane!)! })).filter(({ a, b }) => !a || off(a, b));
     if (!steps.length) return;
     stampMove(); // without motion too: something else stands under the pointer all the same
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const time = { duration: parseFloat(token('--spring-t', '262')), easing: token('--spring', 'ease-out') };
+    const time = motion('--spring-t', '--spring');
+    if (!time || !from.size) return; // the windows of a launch are there at once
     for (const { p, a, b } of steps) {
       if (a) this.move(p, a, b, time);
-      else p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: token('--ease-out', 'ease-out') });
+      else arrive(p);
     }
   }
 

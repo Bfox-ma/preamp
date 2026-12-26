@@ -7,7 +7,7 @@ import type { LimitPace } from '../../main/usage';
 import { limitAccounts, liveWindow, resetShort, type Limits } from './Accounts';
 import { leftOf, meterTone, shortAccount } from './common';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
-import { subscribeMoves, TickPause, useTick } from './instant';
+import { motion, subscribeMoves, TickPause, useTick } from './instant';
 
 /**
  * A card beside the sidebar or under a window's meters. Esc, a press outside it and its anchor, the keyboard leaving it,
@@ -71,13 +71,15 @@ export function SidePopover({ anchor, place, label, until, within, onClose, clas
       ro.disconnect();
       // Taken away with the keyboard in it (its anchor went): it would be left on body.
       if (el.contains(document.activeElement)) requestAnimationFrame(() => document.activeElement === document.body && !document.querySelector('[aria-modal="true"]') && restore());
-      if (place !== 'under' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const how = motion('--shut-t', '--ease-out');
+      if (!how) return;
       // React takes the card away at once: a still copy fades.
       const copy = el.cloneNode(true) as HTMLElement;
       copy.inert = true;
       copy.style.animation = 'none';
       document.body.append(copy);
-      copy.animate({ opacity: [1, 0], scale: [1, 0.98] }, { duration: 120, easing: getComputedStyle(el).getPropertyValue('--ease-out') || 'ease-out' }).onfinish = () => copy.remove();
+      copy.scrollTop = el.scrollTop;
+      copy.animate({ opacity: [1, 0], scale: [1, 0.98] }, how).onfinish = () => copy.remove();
     };
   }, [anchor, place]);
   // A part of it that had the keyboard may be gone with this render.

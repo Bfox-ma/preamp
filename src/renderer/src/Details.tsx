@@ -4,9 +4,9 @@ import { openContext } from './Context';
 import { whenText } from '../../core/cron';
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Ico, type IconName } from './icons';
-import { focusSession, openConversation, useAnswerGuard } from './instant';
+import { focusSession, motion, openConversation, useAnswerGuard } from './instant';
 import { openAgentIn, useTick, useViewingAgent } from './Agents';
-import { askWords, detailsNext, DetailsToggle, NowBlock, REVEAL_EVENT, RunTime, SHOT_OPEN, useNow } from './DetailsNow';
+import { askWords, detailsNext, detailsPress, DetailsToggle, NowBlock, REVEAL_EVENT, RunTime, SHOT_OPEN, slideIn, useNow } from './DetailsNow';
 import { detailsRuns, openRunIn, WorkflowSection } from './Workflow';
 import { engineModes } from './Composer';
 import { ServerKeys, ServerLog } from './Servers';
@@ -236,6 +236,8 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     window.addEventListener(REVEAL_EVENT, go);
     return () => window.removeEventListener(REVEAL_EVENT, go);
   }, []);
+  const lit = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(lit.current), []);
   useEffect(() => {
     const w = wanted.current;
     if (!w) return;
@@ -247,9 +249,15 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     if (!el) return;
     wanted.current = undefined;
     el.scrollIntoView({ block: 'nearest' });
-    el.classList.remove('now-lit');
-    void el.offsetWidth;
+    clearTimeout(lit.current);
+    list.current?.querySelector('.now-lit')?.classList.remove('now-lit');
     el.classList.add('now-lit');
+    lit.current = setTimeout(() => {
+      const { backgroundColor } = getComputedStyle(el);
+      el.classList.remove('now-lit');
+      const how = motion('--fade-t', '--ease-out');
+      if (how) el.animate([{ backgroundColor, offset: 0 }], how);
+    }, 700);
     // The keyboard may have moved on while this waited.
     const held = document.activeElement;
     if (w.focus && (!held || held === document.body || held.closest('.df-tab'))) (el.matches('button:not(:disabled)') ? el : el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
@@ -357,7 +365,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
       run: () => setSrvOpen(on ? undefined : x.id),
     });
     if (on)
-      rows.push({ id: `srv:${x.id}`, sec: 'wait', label: '', block: <div className="srv-open in-df now-in"><ServerLog id={x.id} live={false} /><ServerKeys laneId={s.laneId} id={x.id} url={`http://localhost:${x.port}`} exited /></div> });
+      rows.push({ id: `srv:${x.id}`, sec: 'wait', label: '', block: <div className="srv-open in-df" ref={slideIn}><ServerLog id={x.id} live={false} /><ServerKeys laneId={s.laneId} id={x.id} url={`http://localhost:${x.port}`} exited /></div> });
   }
   const checkSec = shows('scripts') ? 'scripts' : 'work';
   if (check.cmd && last && !last.ok && !checking)
@@ -966,7 +974,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
         </div>
       )}
 
-      <div className="df-list" ref={list} onKeyDown={(e) => (e.target as HTMLElement).matches('.now-b') && rowKey(e)}>
+      <div className="df-list" ref={list} onClickCapture={() => (detailsPress.at = performance.now())} onKeyDown={(e) => (e.target as HTMLElement).matches('.now-b') && rowKey(e)}>
         <NowBlock
           s={s}
           me={me}

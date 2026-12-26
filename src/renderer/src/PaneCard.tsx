@@ -1,6 +1,6 @@
 // What a window without the keyboard shows (ADR 0047): in focus mode a summary card over its session, in the ordinary
 // grid only a corner mark for what waits unsent there.
-import React, { useSyncExternalStore } from 'react';
+import React, { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { LaneSummary, WireState } from '../../main/index';
 import { ASK_BODY_MAX, diffLine, planLine, resultText, showsAll } from '../../core/now';
 import { agentLabel, engineLabel, relPath } from '../../core/tools';
@@ -9,7 +9,7 @@ import { ago, clock, elapsed, nowWords } from './common';
 import type { Draft } from './Composer';
 import { askWords, files, RunTime, useNow } from './DetailsNow';
 import { Ico } from './icons';
-import { useAnswerGuard, useSteady } from './instant';
+import { arrive, useAnswerGuard, useSteady } from './instant';
 import { CardMeters } from './Meters';
 import { askAnswers, bgLive, DiffLines } from './SessionRail';
 
@@ -135,14 +135,18 @@ export const PaneCard = React.memo(function PaneCard({ s, me, onReview }: { s: W
 });
 
 /** The one thing at the foot of a window without the keyboard: an unsent draft, or how many prompts are queued. */
-export function WaitingMark({ draft, queued, onGo }: { draft: Draft; queued: number; onGo: () => void }) {
+export function WaitingMark({ draft, queued, left, onGo }: { draft: Draft; queued: number; /** The keyboard has just gone from this window: it fades in. */ left: boolean; onGo: () => void }) {
   const text = useSyncExternalStore(draft.sub, draft.get).trim();
+  const box = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (left && box.current) arrive(box.current);
+  }, []);
   if (!text && !queued) return null;
   const first = text.replace(/\s+/g, ' ').slice(0, 60);
   const tip = [first && `Draft: ${first}${text.length > 60 ? '\u2026' : ''}`, queued > 0 && `${queued} queued`].filter(Boolean).join('\n');
   // Tab onto it does not focus the window (focusMe in Pane): that would take the mark away and leave Enter to send the draft.
   return (
-    <button className="qw-mark" title={tip} aria-label={`${tip.replace('\n', ', ')}. Go to this session`} onClick={onGo}>
+    <button ref={box} className="qw-mark" title={tip} aria-label={`${tip.replace('\n', ', ')}. Go to this session`} onClick={onGo}>
       <Ico n="rename" size={16} />
       {queued > 0 && <span className="qw-n">{queued}</span>}
     </button>

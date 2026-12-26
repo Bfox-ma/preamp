@@ -8,7 +8,7 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, us
 import { createPortal } from 'react-dom';
 import type { PromptImage } from '../../core/session';
 import { findCommand, noteCommand, pinnedCommands, recentCommands, slashRowId, slashRows, SlashMenu, togglePin, type Cmd } from './Commands';
-import { TickPause } from './instant';
+import { arrive, TickPause } from './instant';
 import { Ladder, Ro, Vfd } from './ui';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorCss, colorSolid, colorStops } from '../../core/app';
@@ -1884,6 +1884,13 @@ export const Composer = React.memo(function Composer({
   /** Buttons keep the keyboard in the prompt. */
   const keep = (e: React.MouseEvent) => e.preventDefault();
   const steerable = busy && !agentTarget && !shellMode && !noSteer;
+  const queues = useRef<HTMLDivElement>(null);
+  const inQueue = queue?.length ?? 0;
+  const wasInQueue = useRef(inQueue);
+  useLayoutEffect(() => {
+    if (inQueue > wasInQueue.current) arrive(queues.current!.lastElementChild!);
+    wasInQueue.current = inQueue;
+  }, [inQueue]);
   const queueNext = busy && !agentTarget && !shellMode && !!noSteer;
   const freshId = laterFresh && later[0]?.text === laterFresh ? later[0].id : undefined;
   const agentMode = engineModes(engine)?.[mode];
@@ -1909,7 +1916,7 @@ export const Composer = React.memo(function Composer({
         }}
       >
         {!FIXED_LOOK && <TuningDial card={shell} on={busy && !shellMode} pulse={pulse} />}
-        {!!queue?.length && <div className="pc-queues">{queue.map((q, i) => i === wrapupAt ? (
+        {!!queue?.length && <div className="pc-queues" ref={queues}>{queue.map((q, i) => i === wrapupAt ? (
           <div key={i} ref={i === queue.length - 1 ? intoView : undefined} className="pc-queue" title="First a handoff note, then the compaction">
             <Ico n="return" />
             <span className="pc-queue-text">Compact after this turn</span>

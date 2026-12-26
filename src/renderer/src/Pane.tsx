@@ -643,6 +643,8 @@ export const Pane = React.memo(function Pane({
   /** Pressed, not yet let go: the window has the focus, but nothing in it moves until the click has landed on what was under the pointer. */
   const [held, setHeld] = useState(false);
   const still = split && !card && (!active || held);
+  const lit = useRef(false);
+  useEffect(() => void (lit.current = active && !still));
   const pressed = useRef({ at: 0, large: false, card: false });
   const focusMe = () => !active && !card && focusSession(id);
   useEffect(() => {
@@ -2137,7 +2139,7 @@ export const Pane = React.memo(function Pane({
       </div>
 
       {card && me && <PaneCard s={s} me={me} onReview={cb.review} />}
-      {still && !trusting && <WaitingMark draft={draft} queued={mine.length} onGo={() => focusSession(id, true)} />}
+      {still && !trusting && <WaitingMark draft={draft} queued={mine.length} left={lit.current} onGo={() => focusSession(id, true)} />}
       <TickPause.Provider value={away}>
       <div className="plate" inert={card}>
         {view.tab === 'chat' && (

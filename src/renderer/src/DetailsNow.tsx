@@ -12,6 +12,7 @@ import { openContext } from './Context';
 import type { Limits } from './Accounts';
 import { Hover } from './Hover';
 import { Ico } from './icons';
+import { arrive } from './instant';
 import { ServerKeys, ServerLog } from './Servers';
 import { OPEN_USAGE } from './Usage';
 import { toolName } from './ui';
@@ -27,6 +28,10 @@ function useFold(laneId: string, id: string, fallback = SHOT_OPEN): [boolean, ()
   const open = (useKept(`${laneId}:${id}`) as boolean | undefined) ?? fallback;
   return [open, () => keep(`${laneId}:${id}`, !open)];
 }
+/** Set by a click anywhere in Details. */
+export const detailsPress = { at: -1e9 };
+/** For what that click opened. What another session is drawn open with stays still. */
+export const slideIn = (el: HTMLElement | null) => void (el && performance.now() - detailsPress.at < 150 && arrive(el, 'slide'));
 const planKey = (plan: Now['plan']) => plan?.items.map((t) => `${t.id}:${t.state}`).join('|') ?? '';
 
 /** Where the full Details should go next: a Now section, a unit or a row. `focus`: the keyboard asked, so it goes along. */
@@ -228,7 +233,7 @@ function PlanSec({ laneId, plan }: { laneId: string; plan: NonNullable<Now['plan
         {plan.items.map((t) => <i key={t.id} className={t.state} />)}
       </div>
       {open && (
-        <ol className="now-steps now-in">
+        <ol className="now-steps" ref={slideIn}>
           {plan.items.map((t) => (
             <li key={t.id} className={t.state} title={t.text} aria-current={t.state === 'current' ? 'step' : undefined}>
               <span className="now-mark" aria-hidden="true">{t.state === 'done' && <Ico n="check" size={11} />}</span>
@@ -294,7 +299,7 @@ function ChangesSec({ s, c, data: { outside, stats, settled } }: { s: WireState;
       </Fold>
       {!none && missing > 0 && <p className="now-note" title="No line counts: outside the project, binary, or ignored by git">{missing} not measured</p>}
       {open && (
-        <div className="now-in">
+        <div ref={slideIn}>
           {(all ? rows : rows.slice(0, FILES_CAP)).map((f) => {
             const st = statOf(stats, f.path);
             const cut = f.path.lastIndexOf('/') + 1;
@@ -351,7 +356,7 @@ function ServersSec({ s, me, now, shown, onShow }: { s: WireState; me?: LaneSumm
               <button className="now-b now-port" title={`Open ${url} in the browser`} onClick={() => window.open(url)}>:{x.port}</button>
             </div>
             {on && own && (
-              <div className="srv-open in-df now-in">
+              <div className="srv-open in-df" ref={slideIn}>
                 <ServerLog id={x.id} live />
                 <ServerKeys laneId={s.laneId} id={x.id} url={url} exited={false} />
               </div>

@@ -54,7 +54,8 @@ const Chevron = () => (
   </svg>
 );
 
-const FOLD_MS = 200;
+/** --shut-t (custom.css): how long .sb-fold and .sb-over take to go. */
+const SHUT_MS = 120;
 /** Its height opens and closes. The last content stays drawn while it closes. enter: also opens on mount. */
 function Fold({ open, enter, children }: { open: boolean; enter?: boolean; children: React.ReactNode }) {
   const [drawn, setDrawn] = useState(open);
@@ -66,7 +67,7 @@ function Fold({ open, enter, children }: { open: boolean; enter?: boolean; child
     if (!open) {
       setOut(false);
       // Not transitionend: reduced motion has no transition.
-      const t = setTimeout(() => setDrawn(false), FOLD_MS + 20);
+      const t = setTimeout(() => setDrawn(false), SHUT_MS + 20);
       return () => clearTimeout(t);
     }
     setDrawn(true);
@@ -1152,13 +1153,11 @@ function ProjectsCard({ L, say, want }: { L: LanesWire; say: (text: string) => v
 
 const PEEK_MS = 180;
 const LEAVE_MS = 100;
-/** Slides in and out (custom.css, sb-over). */
-const SLIDE_MS = 160;
 /** A click this soon after the peek slid under the pointer was meant for the strip. */
 const MEANT_MS = 300;
 const STRIP_W = 56;
 /** Something opened from the peek, or typing in it, holds it out. Not any focus: a card gives it back to its key, and the peek would stay. */
-const held = () => !!document.querySelector('.rk-menu, .smenu-wrap, .mbar.active, .sb-pop, .peek, .sb-over input:focus');
+const held = () => !!document.querySelector('.rk-menu, .smenu-wrap, .mbar.active, .sb-pop:not([inert]), .peek, .sb-over input:focus');
 const PEEK_VIEW = INITIAL_VIEW === 'strip-peek' || INITIAL_VIEW === 'narrow-hover';
 
 /**
@@ -1177,7 +1176,7 @@ export function StripPeek({ strip, rail }: { strip: React.ReactNode; rail: React
   };
   const shut = () => {
     setAt('out');
-    later(SLIDE_MS, () => setAt(undefined));
+    later(SHUT_MS, () => setAt(undefined));
   };
   const leave = () => (PEEK_VIEW || held() ? later(400, leave) : shut());
   useEffect(() => {

@@ -1,6 +1,6 @@
 // Context meters of a window, one per AI among its tabs (ADR 0048): in its header with the popover behind them, and at the
 // foot of its summary card. Read from WindowTabsCtx, as the tabs are, so a push never re-renders the pane.
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { LanesWire, LaneSummary } from '../../main/index';
 import { find, meters, type Panes } from '../../core/panes';
 import { rowText } from '../../core/rowname';
@@ -10,7 +10,7 @@ import { INITIAL_VIEW, k, meterTone } from './common';
 import { CompactKey } from './CompactKey';
 import { openContext } from './Context';
 import { AccountMark, type AccountMarkKind } from './icons';
-import { useTick } from './instant';
+import { arrive, useTick } from './instant';
 import { LimitMeter, SidePopover } from './SidebarUsage';
 import { WindowTabsCtx } from './WindowTabs';
 
@@ -76,6 +76,14 @@ export const WindowMeters = React.memo(function WindowMeters({ id, active, limit
     }, 1200);
     return () => clearTimeout(t);
   }, [active]);
+  // Compact came while you looked: not the one a launch, or another tab, is drawn with.
+  const full = list.length > 0 && list[0].l.id === id ? tone(list[0].pct) === ' hot' : undefined;
+  const before = useRef(full);
+  useLayoutEffect(() => {
+    const pill = before.current === false && full && box?.querySelector('.mt-pill');
+    if (pill) arrive(pill, 'pop');
+    before.current = full;
+  }, [full]);
   if (!list.length) return null;
   return (
     <div className="mts" style={{ '--n': wins?.stacks[find(wins, id)]?.length ?? 1, '--a': list.length } as React.CSSProperties} ref={setBox} role="group" aria-label="Context">

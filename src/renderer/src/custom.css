@@ -15,6 +15,8 @@
   --spring-t: 262ms;
   --spring-small: linear(0, 0.086, 0.27, 0.476, 0.659, 0.804, 0.907, 0.973, 1.01, 1.027, 1.032, 1.029, 1.023, 1.017, 1.011, 1.006, 1.003, 1.001, 1, 0.999, 1);
   --spring-small-t: 253ms;
+  --fade-t: 180ms;
+  --shut-t: 120ms;
 
   --r4: 4px;
   --r5: 5px;
@@ -529,6 +531,16 @@
   .btn, .icon-btn, .lane, .ds-tile, .df-row, .df-btn, .df-x, .df-meter, .df-count, .df-lbl, .smenu-item, .rk-it, .scol-btn, .scus-more, .mbar-title, .mbar-item, .tabs button, .seg button, .pick, .agent-pick, .chip,
   .hf-keybtn, .peek-btn, .dlg-btn, .rr-btn, .wl-key, .hm-key, .pk-k, .pk-lit, .lt-btn, .pc-cell, .set-nav-item, .sd-foot > button, .df-acts-grid > button, .cmenu-row, .change-row, .tree-row, .sc-row, .jump-latest, .view-back
 ) { transition: background-color 0.18s var(--ease-out), color 0.18s var(--ease-out), border-color 0.18s var(--ease-out), scale 0.18s var(--ease-out); }
+/* Upstream's other fades, on the token's curve. */
+:root[data-theme="night"] :is(
+  .btn, .chip-select, .chip-select-caret, .smenu-wrap.placed, .smenu-panel, .scol-swatch, .scus-ok, .you-meta .hover-only, .codeblock-head, .codeblock-copy, .reply-acts, .reply.reply-mid, .acm-acts,
+  .composer.pc-card, .pc-strip, .vr-tw svg, .tour-ring, .tour-card, .cn-tile, .cn-tile::before, .cn-chair-b
+) { transition-timing-function: var(--ease-out); }
+:root[data-theme="night"] .pnx-divider::after { transition-timing-function: var(--ease-out); }
+/* Drawn with what a launch or another session brings: they would move with nothing having happened. */
+:root[data-theme="night"] :is(.sg-card, .wl-row, .wl-row .hf-lamp) { animation: none; }
+/* Upstream fades these for 2.4s. Editor.tsx takes them away by a timer. */
+:root[data-theme="night"] .ed-cm :is(.cm-line.fe-add, .fe-del) { animation: none; }
 /* Reduced motion drops the transition, not the scale: it would jump. */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-theme="night"] :is(
@@ -547,7 +559,7 @@
 @keyframes cl-fade { from { opacity: 0; } }
 :root[data-theme="night"] :is(.smenu-panel, .mbar-menu:not(.chip-menu):not(.mbar-sub), .mbar-menu.mbar-sub, .mbar-menu.chip-menu, .peek, .rf-menu, .cn-menu, .hv-card, .lc-card, .cx-panel, .st-turn-pop, .st-pin-hover, .tx-find, .toast.toast-float, .modal) { animation: cl-pop var(--spring-small-t) var(--spring-small); }
 /* RackMenu measures its box as it opens. */
-:root[data-theme="night"] :is(.rk-menu, .modal-bg) { animation: cl-fade 0.18s var(--ease-out); }
+:root[data-theme="night"] :is(.rk-menu, .rl-fly, .scus, .scol-tip, .modal-bg) { animation: cl-fade var(--fade-t) var(--ease-out); }
 :root[data-theme="night"] .modal :is(.acct-sheet, .acct-switch, .acct-add, .cs-sec, .wd-rack) { background-color: rgb(0 0 0 / 0.16); }
 
 :root[data-theme="night"] .cmenu.off { opacity: 1; }
@@ -748,7 +760,7 @@
 :root[data-theme="night"] .sc-find > input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font: 400 14px/20px var(--ui-font); color: var(--ink-0); }
 :root[data-theme="night"] .sc-find > input::placeholder { color: var(--ink-hint); }
 :root[data-theme="night"] .sc-esc { flex: none; padding: 2px 6px; border: 0; border-radius: var(--r6, 6px); background: rgb(255 255 255 / 0.05); box-shadow: none; font: 400 12px/16px var(--ui-font); color: var(--ink-3); }
-:root[data-theme="night"] .sc-scrim { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; border-radius: var(--r14, 14px); background: rgb(0 0 0 / 0.35); animation: cl-fade 0.18s var(--ease-out); }
+:root[data-theme="night"] .sc-scrim { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; border-radius: var(--r14, 14px); background: rgb(0 0 0 / 0.35); animation: cl-fade var(--fade-t) var(--ease-out); }
 :root[data-theme="night"] .pc-card .sc-browse { animation: cl-pop var(--spring-small-t) var(--spring-small); }
 :root[data-theme="night"] .sc-browse > .sc-list { flex: 1; }
 :root[data-theme="night"] .sc-browse :is(.sc-head, .sc-foot) { padding-inline: 16px; }
@@ -983,7 +995,7 @@
 @keyframes wt-open { from { width: 0; min-width: 0; opacity: 0; } }
 @keyframes wt-shut { to { width: 0; min-width: 0; opacity: 0; } }
 :root[data-theme="night"] .wt-new { animation: wt-open 0.2s var(--ease-out); }
-:root[data-theme="night"] .wt-gone { overflow: hidden; pointer-events: none; animation: wt-shut 0.2s var(--ease-out) forwards; }
+:root[data-theme="night"] .wt-gone { overflow: hidden; pointer-events: none; animation: wt-shut var(--shut-t) var(--ease-out) forwards; }
 @media (prefers-reduced-motion: reduce) { :root[data-theme="night"] .wt-gone { display: none; } }
 :root[data-theme="night"] .wt-tab.renaming { flex-shrink: 0; width: 200px; padding: 0 10px; }
 :root[data-theme="night"] .wt-tab > .head-rename { margin: 0; font: 500 13px/20px var(--ui-font); }
@@ -1121,7 +1133,7 @@
   :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) > .wt-add { width: 20px; }
 }
 
-:root[data-theme="night"] .sb-pop.mtp { width: min(336px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 0; overflow-y: auto; transform-origin: top right; animation: cl-pop var(--spring-small-t) var(--spring-small); }
+:root[data-theme="night"] .sb-pop.mtp { width: min(336px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 0; overflow-y: auto; transform-origin: top right; }
 :root[data-theme="night"] .mtp-ai { padding: 16px; }
 :root[data-theme="night"] .mtp-ai + .mtp-ai { border-top: 1px solid var(--st-line-3); }
 :root[data-theme="night"] .mtp-ai > h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font: 500 14px/20px var(--ui-font); color: var(--ink-0); }
@@ -1142,7 +1154,7 @@
 /* Said once: the header has the figure, its popover what this cell opened. */
 :root[data-theme="night"] .pc-strip .pc-ctx { display: none; }
 
-:root[data-theme="night"] .pnx-drop, :root[data-theme="night"] .pnx-swap { left: 0; right: 0; width: auto; border-radius: var(--r14, 14px); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--action); }
+:root[data-theme="night"] .pnx-drop, :root[data-theme="night"] .pnx-swap { left: 0; right: 0; width: auto; border-radius: var(--r14, 14px); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--action); animation: cl-fade var(--shut-t) var(--ease-out); }
 :root[data-theme="night"] .drop-zone.pnx-swap { top: auto; bottom: 8px; height: calc(28% - 8px); }
 :root[data-theme="night"] .drop-zone:is(.pnx-drop, .pnx-swap).off { background: rgb(184 173 227 / 0.06); box-shadow: inset 0 0 0 1px var(--edge); }
 :root[data-theme="night"] .pnx-drop:has(+ .pnx-swap) { grid-template-rows: 72% 28%; }
@@ -1153,12 +1165,12 @@
  */
 :root[data-theme="night"] .dock-fold { flex: 0 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); transition: grid-template-rows 0.15s var(--ease-out); }
 :root[data-theme="night"] .dock-fold > .dock { min-height: 0; transition: opacity 0.15s var(--ease-out), overflow-y 0s 0.15s allow-discrete; }
-:root[data-theme="night"] .dock-fold.folded { grid-template-rows: minmax(0, 0fr); }
-:root[data-theme="night"] .dock-fold.folded > .dock { opacity: 0; overflow: hidden; transition: opacity 0.15s var(--ease-out); }
+:root[data-theme="night"] .dock-fold.folded { grid-template-rows: minmax(0, 0fr); transition-duration: var(--shut-t); }
+:root[data-theme="night"] .dock-fold.folded > .dock { opacity: 0; overflow: hidden; transition: opacity var(--shut-t) var(--ease-out); }
 /* As .pane.split:not(.active) in styles.css, until the press that focuses the window is let go: its options must not move under the pointer. */
 :root[data-theme="night"] .pane.still .cbox-inner { max-height: 9lh; }
 /* Over .plate, which upstream puts at 101. */
-:root[data-theme="night"] .qw-mark { position: absolute; z-index: 102; right: 12px; bottom: 12px; display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: var(--r12, 12px); background: var(--st-bg); box-shadow: 0 0 0 5px var(--st-bg); color: var(--ink-3); animation: cl-fade 0.18s var(--ease-out); }
+:root[data-theme="night"] .qw-mark { position: absolute; z-index: 102; right: 12px; bottom: 12px; display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: var(--r12, 12px); background: var(--st-bg); box-shadow: 0 0 0 5px var(--st-bg); color: var(--ink-3); }
 :root[data-theme="night"] .qw-mark:has(> .qw-n) { display: flex; align-items: center; gap: 4px; padding-left: 4px; }
 :root[data-theme="night"] .qw-mark:hover { color: var(--ink-0); }
 :root[data-theme="night"] .qw-n { font: 500 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; }
@@ -1291,11 +1303,7 @@
 :root[data-theme="night"] .now-usage .sd-r { min-width: 36px; font-size: 12px; }
 :root[data-theme="night"] .now-usage .sd-foot { margin-top: 8px; }
 
-/* What has little room slides its new parts in; the rows below move at once. */
-@keyframes now-in { from { opacity: 0; transform: translateY(-4px); } }
-:root[data-theme="night"] .now-in { animation: now-in 0.2s var(--ease-out); }
-@keyframes now-lit { from { background-color: rgb(184 173 227 / 0.18); } }
-:root[data-theme="night"] .now-lit { animation: now-lit 0.9s var(--ease-out); }
+:root[data-theme="night"] .now-lit { background-color: rgb(184 173 227 / 0.18); }
 
 :root[data-theme="night"] .df-more { margin: 12px 6px 0 14px; padding: 10px 0 2px; border-top: 1px solid var(--st-line); }
 :root[data-theme="night"] .df-more:last-child { display: none; }
@@ -1336,8 +1344,8 @@
 /* The windows take the room in one layout; only the card's edge moves, by clip-path. A transition on the grid columns would lay out every transcript on each frame. */
 @keyframes dt-open { from { clip-path: inset(0 0 0 calc(100% - var(--strip-r)) round 14px); } to { clip-path: inset(0 round 14px); } }
 @keyframes dt-shut { from { clip-path: inset(0 round 14px); } }
-:root[data-theme="night"] .body.dt-moved:not(.r-auto) .inspector.df { animation: dt-open 0.22s var(--ease-out); }
-:root[data-theme="night"] .body.dt-moved .details-rail::before { animation: dt-shut 0.22s var(--ease-out); }
+:root[data-theme="night"] .body.dt-moved:not(.r-auto) .inspector.df { animation: dt-open var(--spring-t) var(--spring); }
+:root[data-theme="night"] .body.dt-moved .details-rail::before { animation: dt-shut var(--shut-t) var(--ease-out); }
 
 /* The sidebar (ADR 0046) lies on the canvas, not on a card. Rows are 32px and one line, 46px with an ask (closedRoom() counts on both); colour is state only. */
 :root[data-theme="night"] .body.strip { grid-template-columns: 56px minmax(0, 1fr); }
@@ -1349,19 +1357,20 @@
 /* Upstream sets the peek classes (peekSide in App.tsx) with no rule for them: without this a compact sidebar never slides out. */
 :root[data-theme="night"] .body.l-auto:is(.l-peek, .l-tour, :has(> .rail :is(:focus-visible, [aria-haspopup][aria-expanded='true']))) > .rail,
 :root[data-theme="night"] .mbar.keyed ~ .body.l-auto > .rail,
-:root[data-theme="night"] .body.r-auto:is(.r-peek, .r-tour, :has(> .df-tab :focus-visible)) > .df-tab > * { transform: none; box-shadow: var(--float-edge); }
+:root[data-theme="night"] .body.r-auto:is(.r-peek, .r-tour, :has(> .df-tab :focus-visible)) > .df-tab > * { transform: none; box-shadow: var(--float-edge); transition-duration: var(--fade-t); }
+:root[data-theme="night"] .body.l-auto > .rail, :root[data-theme="night"] .body.r-auto .df-tab > * { transition: transform var(--shut-t) var(--ease-out), box-shadow var(--shut-t) var(--ease-out); }
 :root[data-theme="night"] .body:is(.l-tour, .r-tour) :is(.rail, .df-tab > *) { transition: none; }
 :root[data-theme="night"] .edge-hot.l.needs::after { content: ''; position: absolute; left: 0; top: calc(50% - 40px); width: 3px; height: 80px; border-radius: 0 3px 3px 0; background: var(--need); }
 :root[data-theme="night"] .l-peek > .edge-hot.l.needs::after { content: none; }
 
 /* Only the sidebar's own edge moves: a transition on the grid columns would lay out every transcript on each frame. */
 @keyframes sb-open { from { clip-path: inset(0 calc(100% - 56px) 0 0); opacity: 0.4; } to { clip-path: inset(0); } }
-:root[data-theme="night"] .body.sb-moved > .rail.sb { animation: sb-open 0.22s var(--ease-out); }
-:root[data-theme="night"] .body.sb-moved > .sb-hold > .rail { animation: cl-fade 0.18s var(--ease-out); }
+:root[data-theme="night"] .body.sb-moved > .rail.sb { animation: sb-open var(--spring-t) var(--spring); }
+:root[data-theme="night"] .body.sb-moved > .sb-hold > .rail { animation: cl-fade var(--shut-t) var(--ease-out); }
 
 :root[data-theme="night"] .sb-hold { display: contents; }
-:root[data-theme="night"] .sb-over { position: absolute; z-index: 350; left: 0; top: 0; bottom: 0; width: var(--rail-w); display: grid; grid-template-rows: minmax(0, 1fr); border-radius: 0 var(--r14, 14px) var(--r14, 14px) 0; background: var(--st-bg); box-shadow: var(--float-edge); animation: sb-slide 0.16s var(--ease-out); }
-:root[data-theme="night"] .sb-over.out { transform: translateX(-12px); opacity: 0; pointer-events: none; transition: transform 0.16s var(--ease-out), opacity 0.16s var(--ease-out); }
+:root[data-theme="night"] .sb-over { position: absolute; z-index: 350; left: 0; top: 0; bottom: 0; width: var(--rail-w); display: grid; grid-template-rows: minmax(0, 1fr); border-radius: 0 var(--r14, 14px) var(--r14, 14px) 0; background: var(--st-bg); box-shadow: var(--float-edge); animation: sb-slide var(--fade-t) var(--ease-out); }
+:root[data-theme="night"] .sb-over.out { transform: translateX(-12px); opacity: 0; pointer-events: none; transition: transform var(--shut-t) var(--ease-out), opacity var(--shut-t) var(--ease-out); }
 :root[data-theme="night"] .sb-over.away { opacity: 0; pointer-events: none; }
 @keyframes sb-slide { from { transform: translateX(-12px); opacity: 0; } }
 
@@ -1417,8 +1426,8 @@
 :root[data-theme="night"] .sb-ch { flex: none; margin: 0 -2px 0 2px; color: var(--ink-3); transition: rotate 0.2s var(--ease-out); }
 :root[data-theme="night"] .sb-row.open > .sb-ch { rotate: 90deg; }
 :root[data-theme="night"] .sb-rename { flex: 1; min-width: 0; height: 26px; margin: 0 -4px; padding: 0 6px; border: 0; border-radius: var(--r6, 6px); background: rgb(0 0 0 / 0.28); outline: 1.5px solid var(--action); font: inherit; color: var(--ink-0); }
-:root[data-theme="night"] .sb-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.2s var(--ease-out), opacity 0.2s var(--ease-out); }
-:root[data-theme="night"] .sb-fold.open { grid-template-rows: 1fr; opacity: 1; }
+:root[data-theme="night"] .sb-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--shut-t) var(--ease-out), opacity var(--shut-t) var(--ease-out); }
+:root[data-theme="night"] .sb-fold.open { grid-template-rows: 1fr; opacity: 1; transition-duration: var(--fade-t); }
 :root[data-theme="night"] .sb-fold > div { min-height: 0; overflow: hidden; }
 :root[data-theme="night"] :is(.sb, .sb-strip, .sb-pop) :is(button, .sb-row):focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
 
@@ -1455,7 +1464,7 @@
 :root[data-theme="night"] :is(.sb-fig, .uc-m).warm > b { color: var(--warn); }
 :root[data-theme="night"] :is(.sb-fig, .uc-m).hot > b { color: var(--err); }
 
-:root[data-theme="night"] .sb-pop { position: fixed; z-index: 600; padding: 14px 16px; border-radius: var(--r14, 14px); background: var(--st-float); box-shadow: var(--float-edge); outline: none; animation: cl-fade 0.14s var(--ease-out); }
+:root[data-theme="night"] .sb-pop { position: fixed; z-index: 600; padding: 14px 16px; border-radius: var(--r14, 14px); background: var(--st-float); box-shadow: var(--float-edge); outline: none; transform-origin: bottom left; animation: cl-pop var(--spring-small-t) var(--spring-small); }
 :root[data-theme="night"] .sb-pop.uc { width: min(420px, calc(100vw - 16px)); }
 :root[data-theme="night"] .sb-pop.sb-projects { width: 272px; max-height: min(560px, calc(100vh - 16px)); padding: 6px 8px 8px; overflow-y: auto; }
 :root[data-theme="night"] .uc-head { display: flex; align-items: center; gap: 4px; margin: -4px -6px 6px 0; }
@@ -1532,7 +1541,7 @@
 
 /* The More key's list. No transform, filter or backdrop-filter: each would make .mbar-menu's fixed position count from this box. */
 :root[data-theme="night"] .mbar { display: none; }
-:root[data-theme="night"] .mbar.active { position: fixed; z-index: 1000; display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 148px; padding: 5px; border-radius: var(--r12, 12px); background: var(--st-float); box-shadow: var(--float-edge); animation: cl-fade 0.14s var(--ease-out); }
+:root[data-theme="night"] .mbar.active { position: fixed; z-index: 1000; display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 148px; padding: 5px; border-radius: var(--r12, 12px); background: var(--st-float); box-shadow: var(--float-edge); animation: cl-fade var(--fade-t) var(--ease-out); }
 :root[data-theme="night"] .mbar-title { display: flex; align-items: center; height: 30px; padding: 0 10px; border-radius: var(--r7, 7px); font: 400 13px/1 var(--ui-font); color: var(--ink-1); }
 :root[data-theme="night"] .mbar-title:not(.act)::after { content: '\203a'; margin-left: auto; color: var(--ink-4); }
 :root[data-theme="night"] .mbar-title.last { position: relative; margin-bottom: 11px; }

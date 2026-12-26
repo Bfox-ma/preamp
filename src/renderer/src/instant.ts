@@ -75,6 +75,19 @@ export function useCached<T>(key: string, read: () => Promise<T>, fallback: T, d
   return v.key === key ? v.v : cached<T>(key);
 }
 
+// ---- motion run from code, on the tokens of custom.css.
+/** For Element.animate(). Nothing under reduced motion: then nothing may run. */
+export function motion(time: '--spring-t' | '--spring-small-t' | '--fade-t' | '--shut-t', curve: '--spring' | '--spring-small' | '--ease-out'): KeyframeAnimationOptions | undefined {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+  const css = getComputedStyle(document.documentElement);
+  return { duration: parseFloat(css.getPropertyValue(time)), easing: css.getPropertyValue(curve).trim() };
+}
+/** From code, not a CSS class: a kept pane shown again would run that once more. */
+export function arrive(el: Element, as: 'fade' | 'pop' | 'slide' = 'fade') {
+  const how = as === 'pop' ? motion('--spring-small-t', '--spring-small') : motion('--fade-t', '--ease-out');
+  if (how) el.animate([{ opacity: 0, ...(as === 'pop' && { scale: 0.96 }), ...(as === 'slide' && { translate: '0 -4px' }), offset: 0 }], how);
+}
+
 // ---- one clock per interval for every ticking label ('2m 14s', '4m ago', spinners).
 /** True inside a hidden (kept) pane: its clocks, window-level keys and portal menus stop until it is shown again. */
 export const TickPause = createContext(false);
