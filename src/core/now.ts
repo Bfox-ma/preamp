@@ -1,6 +1,6 @@
 import type { SubAgent, TaskItem, Todo } from './state';
 
-type AgentInput = Pick<SubAgent, 'id' | 'name' | 'given' | 'description' | 'startedAt' | 'runFrom' | 'priorMs' | 'status'>;
+type AgentInput = Pick<SubAgent, 'id' | 'name' | 'given' | 'description' | 'summary' | 'lastTool' | 'startedAt' | 'runFrom' | 'priorMs' | 'status'>;
 type ServerInput = {
   id: string;
   name: string;
@@ -110,7 +110,7 @@ export function nowSummary(input: NowInput, now: number): Now {
     .map((a) => ({
       id: a.id,
       name: a.given || a.name,
-      doing: a.description,
+      doing: a.summary || a.lastTool || a.description,
       ms: (a.priorMs ?? 0) + Math.max(0, now - (a.runFrom ?? a.startedAt)),
     }));
   const agentCount = typeof input.agents === 'number' ? input.agents : agents.length;
@@ -131,4 +131,4 @@ export const planLine = (plan: Now['plan']): string =>
   !plan ? '' : plan.step === null ? `${plan.done} of ${plan.total} complete` : `Step ${plan.step} of ${plan.total}`;
 
 export const diffLine = (changes: Now['changes']): string =>
-  changes ? `+${changes.added} -${changes.removed}` : '';
+  changes ? `+${changes.added} \u2212${changes.removed}` : '';

@@ -55,17 +55,22 @@ test('the structured TodoWrite checklist supplies a plan when the task list is e
 test('agents are oldest first and elapsed time excludes gaps between runs', () => {
   const summary = nowSummary({
     agents: [
-      { id: 'b', name: 'Plan', description: 'Draft tests', startedAt: 700, status: 'running' },
+      { id: 'b', name: 'Plan', description: 'Draft tests', lastTool: 'Reading a.ts', startedAt: 700, status: 'running' },
       { id: 'c', name: 'Explore', description: 'Read docs', startedAt: 0, status: 'done' },
-      { id: 'a', name: 'Explore', given: 'Scout', description: 'Find files', startedAt: 100, runFrom: 900, priorMs: 200, status: 'running' },
+      { id: 'a', name: 'Explore', given: 'Scout', description: 'Find files', summary: 'Two files left', lastTool: 'Reading b.ts', startedAt: 100, runFrom: 900, priorMs: 200, status: 'running' },
     ],
   }, 1000);
   assert.deepEqual(summary.agents, [
-    { id: 'a', name: 'Scout', doing: 'Find files', ms: 300 },
-    { id: 'b', name: 'Plan', doing: 'Draft tests', ms: 300 },
+    { id: 'a', name: 'Scout', doing: 'Two files left', ms: 300 },
+    { id: 'b', name: 'Plan', doing: 'Reading a.ts', ms: 300 },
   ]);
   assert.equal(summary.agentCount, 2);
   assert.equal(summary.quiet, false);
+});
+
+test('an agent with no step yet is described by its task', () => {
+  const { agents } = nowSummary({ agents: [{ id: 'a', name: 'Explore', description: 'Find files', summary: '', startedAt: 0, status: 'running' }] }, 0);
+  assert.equal(agents[0]!.doing, 'Find files');
 });
 
 test('a lane count can report active agents without individual rows', () => {
@@ -136,7 +141,7 @@ test('changes sum line counts, sort by churn then path, and include unknown coun
     ],
   });
   assert.deepEqual(files.map((f) => f.path), ['c', 'a', 'd', 'b']);
-  assert.equal(diffLine(changes), '+128 -34');
+  assert.equal(diffLine(changes), '+128 \u221234');
   assert.equal(quiet, false);
 });
 
