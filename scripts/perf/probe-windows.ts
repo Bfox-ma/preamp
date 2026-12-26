@@ -1,6 +1,7 @@
 // Focus mode and windows without the keyboard (ADR 0047), with real key and mouse input in demo runs.
 //   npx electron-vite build && npx tsx scripts/perf/probe-windows.ts [--app <dir>] [--only <n,n>]
 // Prints PASS / FAIL per check. Frames of the motion: scripts/audit-motion.ts --frames.
+import { join } from 'node:path';
 import { sleep } from './cdp';
 import { driver, MOD, NAME } from './driver';
 import { launch, type App } from './launch';
