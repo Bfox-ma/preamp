@@ -30,6 +30,7 @@ import { createHash } from 'node:crypto';
 import { CodexEngine } from '../core/codexEngine';
 import { AcpEngine, acpInitialMode } from '../core/acpEngine';
 import { cliTool, engineLabel, tokensShown } from '../core/tools';
+import { Wrapup } from '../core/wrapup';
 import { findByName } from '../core/orchestration';
 import { relink, TEAM_NOTE_CAP } from '../core/orchestration';
 import { doneToast, type ReviewState, STALL_MS } from '../core/goal';
@@ -124,6 +125,8 @@ export type Lane = {
   projectId?: string;
   /** A usage limit was hit: the account it hit and the accounts offered to carry on with (cleared by the next turn). */
   handoff?: { from: string; options: string[] };
+  /** Compact: a handoff note, then the compaction around it (ADR 0049). Not saved. */
+  wrapup: Wrapup;
   /** The conversation it continues (Continue on...), for the window to bring your note on that one along. */
   noteFrom?: string;
   /** The lane it was made from (Continue on...). Not saved: ids are given out again after a restart. */
@@ -592,7 +595,8 @@ export function summary(l: Lane): LaneSummary {
     home: l.meta.root ? projectHome(l.meta.root) : undefined,
     branch: l.meta.branch,
     status,
-    now: s.follow?.waiting ? `waiting for you in ${followWhere(s.follow.source)}` : s.busy && !s.pending ? (() => { const t = s.trace.at(-1); return t ? `${mcpName(t.name)} ${t.summary}`.slice(0, 90) : undefined; })() : undefined,
+    wrapup: l.wrapup.line,
+    now: l.wrapup.line && !s.pending ? l.wrapup.line : s.follow?.waiting ? `waiting for you in ${followWhere(s.follow.source)}` : s.busy && !s.pending ? (() => { const t = s.trace.at(-1); return t ? `${mcpName(t.name)} ${t.summary}`.slice(0, 90) : undefined; })() : undefined,
     model: s.model,
     gist: !s.busy ? (() => {
       const e = findLast(s.entries, (x) => x.kind === 'assistant');
@@ -604,7 +608,7 @@ export function summary(l: Lane): LaneSummary {
     waitingMore: s.pending ? s.waiting : 0,
     unread: l.unseen,
     pin: l.pin && l.pin.expires > Date.now() ? l.pin : undefined,
-    compacting: s.busy && s.compacting ? true : undefined,
+    compacting: s.compacting ? true : undefined,
     crons: s.crons?.length ? s.crons.map((c) => ({ ...c, next: nextFire(c.schedule) })).sort((a, b) => (a.next ?? Infinity) - (b.next ?? Infinity)) : undefined,
     limited: s.autoContinueAt !== undefined ? true : undefined,
     ctxPct,
@@ -1034,6 +1038,7 @@ function onLaneChange(l: Lane) {
   l.heldOwn = !s.follow;
   if (l.session.resets !== l.resets) {
     l.resets = l.session.resets;
+    l.wrapup.reset();
     save(); // a /clear, typed or from a menu: a restart must not bring the old conversation or its title back
   }
   if (s.pending?.id !== l.pendingId) {
@@ -1268,6 +1273,7 @@ export function addLane(
   const l: Lane = {
     id,
     session,
+    wrapup: new Wrapup(session, engineLabel(session.kind), pushNow),
     projectId: 'projectId' in opts ? opts.projectId : projectForFolder(cwd),
     meta: { laneId: '', cwd, root: cwd, home: app.getPath('home'), dirty: false, hasMemory: false, accountId, accountLabel: accountLabel(accountId), seed: opts.seed ?? Math.random().toString(36).slice(2, 10) },
     name: opts.name,
@@ -1398,6 +1404,7 @@ export function setLaneAccount(laneId: string, accountId: string) {
     l.session.note(
       `Still on ${accountLabel(was)}: the switch to ${accountLabel(accountId)} happens once ${waiting} background task${waiting === 1 ? '' : 's'} finish${waiting === 1 ? 'es' : ''}. Stop ${waiting === 1 ? 'it' : 'them'} to switch now.`,
     );
+  if (l.meta.accountId !== accountId) l.wrapup.reset('The account changed, so the wrap-up stopped: the conversation was not compacted.');
   l.meta.accountId = accountId;
   l.meta.accountLabel = accountLabel(accountId);
   accountSeen.delete(l.id);
@@ -1413,6 +1420,7 @@ export function closeLane(id: string, opts: { remember?: boolean } = {}) {
   const i = lanes.findIndex((x) => x.id === id);
   if (i < 0) return;
   const [l] = lanes.splice(i, 1);
+  l.wrapup.reset(); // before dispose(), 50 ms on: a note that ends in between is not compacted
   killSessionTerminals(l.id);
   const sid = l.session.state.sessionId;
   if (sid && !l.session.state.follow) released.set(sid, Date.now());
@@ -1503,6 +1511,15 @@ on('send', (laneId: string, text: string, queue?: boolean, images?: PromptImage[
   goalAnswered(l, text);
   humanPrompt(l);
   void l.session.send(text, { queue, images });
+});
+/** Compact, from any of its keys: a handoff note, then the compaction around it (ADR 0049). */
+on('wrapup', (laneId: string) => {
+  const l = byId(laneId);
+  if (!l?.wrapup.allowed) return;
+  // A prompt of yours, as in 'send', but no answer to a goal's question.
+  if (l.verify) l.verify.tries = 0;
+  humanPrompt(l);
+  l.wrapup.press();
 });
 on('setVerify', (laneId: string, on: boolean) => {
   const l = byId(laneId);

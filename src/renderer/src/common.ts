@@ -2,6 +2,7 @@
  * Small helpers the app's parts share (moved out of App.tsx): number and time formats, path helpers,
  * the per-machine store, the screenshot view (INITIAL_VIEW) and window event names.
  */
+import type { EngineKind } from '../../core/engine';
 
 /** Opens a session's task output view from outside its pane (Details): detail = { laneId, taskId }. */
 export const TASK_EVENT = 'quill:task';
@@ -116,13 +117,21 @@ export const meterFill = (pct: number | undefined, base: string) => ({ '': base,
 
 /** What a followed session says to keys that would act on it (send, interrupt, mode, rewind). */
 export const FOLLOW_NOTE = 'Read-only while it runs in the terminal · Continue here to take it over';
-/** The one call behind every Compact key. */
-export const compactSession = (laneId: string) => window.quill.send(laneId, '/compact');
-/** When a Compact button may run, and its tooltip. */
-export const compactRule = (x: { following: boolean; busy: boolean; used: number }) => ({
-  off: x.following || x.busy || !x.used,
-  title: x.following ? FOLLOW_NOTE : x.busy ? 'Wait for the turn to finish' : '/compact: summarise the conversation to free context',
+/** The one call behind every Compact key: a handoff note, then the compaction (ADR 0049). */
+export const compactSession = (laneId: string) => window.quill.wrapup(laneId);
+/** When a Compact key may run, its word and its tooltip. Main looks again when the press arrives. */
+export const compactRule = (x: { following: boolean; busy: boolean; used: number; engine?: EngineKind; wrapup?: string; compacting?: boolean }) => ({
+  off: x.following || !!x.wrapup || !!x.compacting || !x.used,
+  running: !!x.wrapup,
+  label: x.wrapup ? 'Wrapping up' : 'Compact',
+  title: x.following ? FOLLOW_NOTE
+    : x.wrapup ? `Wrapping up: ${x.wrapup.charAt(0).toLowerCase()}${x.wrapup.slice(1)}. Stop cancels it`
+    : x.compacting ? 'Compacting now'
+    : !x.used ? 'Nothing to compact yet'
+    : `Asks for a stopping point and a handoff note, then compacts${x.engine === 'codex' ? ' (Codex decides what it keeps)' : ' around it'}${x.busy ? '\nStarts after this step' : ''}`,
 });
+/** What a session at work is doing, from its LaneSummary. */
+export const nowWords = (l: { now?: string; wrapup?: string }) => l.wrapup ?? stepWords(l.now ?? '');
 
 /** New project (docs/systems/projects.md): App makes one of your projects and opens its menu on the rail. */
 export const NEW_PROJECT_EVENT = 'quill:project-new';

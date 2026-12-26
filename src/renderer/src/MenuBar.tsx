@@ -43,6 +43,9 @@ export type MenuApp = {
   focusedId: string;
   /** The focused session's project folder (its repo for a worktree session), for New session on. */
   focusedRoot?: string;
+  /** Compact on the focused session: compactRule()'s. */
+  compactOff: boolean;
+  compactTitle: string;
   /** The focused session is mid-turn (rewind / fork wait), or followed read-only (rewind is off). */
   busy: boolean;
   following: boolean;
@@ -274,7 +277,7 @@ function paletteEntries(menus: MenuDef[], app: MenuApp): PaletteEntry[] {
         p.setInput(t);
         p.input()?.focus();
       });
-    out.push({ label: 'Compact conversation', group: 'Session', keys: '/compact', disabled: app.busy, title: app.busy ? 'Wait for the turn to finish' : undefined, run: () => compactSession(app.focusedId) });
+    out.push({ label: 'Compact conversation', group: 'Session', keys: '/compact', disabled: app.compactOff, title: app.compactTitle, run: () => compactSession(app.focusedId) });
     for (const [id, name, word] of [['codex', 'Codex', 'codex'], ['antigravity', 'Antigravity', 'agy'], ['claude', 'Claude', 'claude']] as const)
       if (app.agents[id]) out.push({ label: `Consult ${name}`, group: 'Session', keys: `/ask ${word}`, title: `Ask ${name} a question about this folder, read-only`, run: fill(`/ask ${word} `) });
     const pair = raceDefaults((['claude', 'codex', 'antigravity'] as const).filter((e) => app.agents[e]));

@@ -86,6 +86,7 @@ const api: QuillApi = {
   closeApp: send('closeApp'),
   winAction: invoke('winAction'),
   send: send('send'),
+  wrapup: send('wrapup'),
   setVerify: send('setVerify'),
   laneCheckInfo: invoke('laneCheckInfo'),
   runLaneCheck: send('runLaneCheck'),

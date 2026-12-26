@@ -5,7 +5,7 @@ import type { LaneSummary, WireState } from '../../main/index';
 import { ASK_BODY_MAX, diffLine, planLine, resultText, showsAll } from '../../core/now';
 import { agentLabel, engineLabel, relPath } from '../../core/tools';
 import { useTick } from './Agents';
-import { ago, clock, elapsed, stepWords } from './common';
+import { ago, clock, elapsed, nowWords } from './common';
 import type { Draft } from './Composer';
 import { askWords, files, RunTime, useNow } from './DetailsNow';
 import { Ico } from './icons';
@@ -68,8 +68,9 @@ export const PaneCard = React.memo(function PaneCard({ s, me, onReview }: { s: W
   const { plan, agents, agentCount, changes } = useNow(s, me).now;
   const bg = bgLive(me);
   const kind: Kind = me.status === 'waiting' ? 'needs' : me.status === 'working' || bg ? 'working' : me.status;
-  const step = useSteady(me.status === 'working' ? stepWords(me.now ?? '') : '');
-  const doing = me.compacting ? 'Compacting the conversation'
+  const step = useSteady(me.status === 'working' ? nowWords(me) : '');
+  const doing = me.wrapup ? me.wrapup
+    : me.compacting ? 'Compacting the conversation'
     : plan?.current ?? (bg ? (me.agents ? `Waiting on ${me.agents} ${me.agents === 1 ? 'agent' : 'agents'}` : me.workflow ? `Workflow: ${me.workflow.phase}` : `Waiting on ${me.shells} background ${me.shells === 1 ? 'command' : 'commands'}`)
     : step || me.peek.prompt || 'Starting');
   const said = kind === 'done' || kind === 'idle' ? resultText(s.entries) || me.gist : undefined;

@@ -302,7 +302,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   };
   const noEffort = !!curModel && !curModel.effort && !s.effortLevels;
   const lim = L.limitsByAccount[s.accountId];
-  const compact = compactRule({ following: follow, busy: s.busy, used: s.ctxTokens });
+  const compact = compactRule({ following: follow, busy: s.busy || !!s.pending, used: s.ctxTokens, engine: s.engine, wrapup: me?.wrapup, compacting: s.compacting });
   const compactGuard = useAnswerGuard(s.laneId, !compact.off);
   const multi = L.accounts.length > 1;
   const runs = detailsRuns(s.workflows, follow, s.startedAt);
@@ -509,8 +509,8 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     id: 'compact',
     sec: 'session',
     icon: 'compact',
-    label: 'Compact',
-    hint: '/compact',
+    label: compact.label,
+    hint: compact.running ? undefined : '/compact',
     title: compact.title,
     disabled: compact.off,
     run: (e) => (e ? compactGuard.may(e) : compactGuard.ready()) && compactSession(s.laneId),

@@ -22,13 +22,22 @@ test("meterFill: a history column keeps the account's colour below 70, then warn
   assert.deepEqual([undefined, 30, 75, 92].map((p) => meterFill(p, '#6fa8ff')), ['#6fa8ff', '#6fa8ff', 'var(--warn)', 'var(--err)']);
 });
 
-test('compactRule: not while it works, is followed or is empty; the tooltip says why', async () => {
+test('compactRule: also while it works; not when followed, empty, or compacting already; the tooltip says why', async () => {
   const { compactRule, FOLLOW_NOTE } = await load();
   const at = { following: false, busy: false, used: 1000 };
-  assert.equal(compactRule(at).off, false);
-  assert.deepEqual(compactRule({ ...at, busy: true }), { off: true, title: 'Wait for the turn to finish' });
-  assert.deepEqual(compactRule({ ...at, following: true, busy: true }), { off: true, title: FOLLOW_NOTE });
-  assert.equal(compactRule({ ...at, used: 0 }).off, true);
+  const is = (more: object, off: boolean, title: RegExp | string, label = 'Compact') => {
+    const r = compactRule({ ...at, ...more });
+    assert.deepEqual([r.off, r.label, r.running], [off, label, label !== 'Compact']);
+    if (typeof title === 'string') assert.equal(r.title, title);
+    else assert.match(r.title, title);
+  };
+  is({}, false, 'Asks for a stopping point and a handoff note, then compacts around it');
+  is({ busy: true }, false, /\nStarts after this step$/);
+  is({ engine: 'codex' }, false, /Codex decides what it keeps/);
+  is({ following: true, busy: true }, true, FOLLOW_NOTE);
+  is({ used: 0 }, true, 'Nothing to compact yet');
+  is({ compacting: true }, true, 'Compacting now');
+  is({ busy: true, wrapup: 'Writing a handoff note' }, true, 'Wrapping up: writing a handoff note. Stop cancels it', 'Wrapping up');
 });
 
 test('tokensShown: prints as the exact count does', async () => {

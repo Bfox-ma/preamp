@@ -1081,6 +1081,7 @@ export const Working = React.memo(function Working({
   dir,
   retry,
   compacting,
+  wrapup,
 }: {
   from?: number;
   tokens: number;
@@ -1097,6 +1098,8 @@ export const Working = React.memo(function Working({
   dir?: 'up' | 'down';
   retry?: RetryState;
   compacting?: boolean;
+  /** The wrap-up's step (LaneSummary.wrapup): what every other surface says too. */
+  wrapup?: string;
 }) {
   useTick(true, 250);
   const w = useWords();
@@ -1110,7 +1113,7 @@ export const Working = React.memo(function Working({
   const time = fmtDuration(sec * 1000);
   // One verb per turn, as in the CLI.
   const seed = Math.floor((from ?? 0) / 1000);
-  const verb = compacting ? 'Compacting conversation' : taskWord ?? spinnerWord(w, seed);
+  const verb = wrapup ?? (compacting ? 'Compacting conversation' : taskWord ?? spinnerWord(w, seed));
   // With a line of the thinking after it, the effort is its own piece: a narrow pane drops it for the line.
   const preview = thinkingAt ? thinkingPreview : undefined;
   let think = thinkingWord(thinkingAt, preview ? undefined : effort);

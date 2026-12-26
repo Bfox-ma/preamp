@@ -28,7 +28,7 @@ import { Ansi } from './Ansi';
 import { useNowHeader } from './viewPrefs';
 import type { OpinionBy, OpinionWhat } from '../../main/opinions';
 import { REVISE_ROUNDS, verdictOf } from '../../core/orchestration';
-import { CHANGE_EVENT, OPINION_EVENT, TASK_EVENT, MCP_EVENT, k, base, splitTouched, tilde, modelLabel, noProject, shortAccount, elapsed, ago, clock, stepWords, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, COMMIT_PROMPT, JUMP_TURN_EVENT, RUN_IN_TERM_EVENT } from './common';
+import { CHANGE_EVENT, OPINION_EVENT, TASK_EVENT, MCP_EVENT, k, base, splitTouched, tilde, modelLabel, noProject, shortAccount, elapsed, ago, clock, nowWords, store, modalOpen, INITIAL_VIEW, COPIED_EVENT, COMMIT_PROMPT, JUMP_TURN_EVENT, RUN_IN_TERM_EVENT } from './common';
 import { RENAME_EVENT } from './SessionList';
 import { WindowMeters } from './Meters';
 import { focusWord, WindowTabs } from './WindowTabs';
@@ -301,8 +301,7 @@ const HandoffCard = React.memo(function HandoffCard({ id, h }: { id: string; h: 
 const PaneNow = React.memo(function PaneNow({ me, pending, onOpen }: { me?: LaneSummary; pending?: WireState['pending']; onOpen: () => void }) {
   const status = me?.status ?? 'idle';
   useTick(status === 'working' || status === 'waiting');
-  const now = me?.now ?? '';
-  const working = status === 'working' ? stepWords(now) : '';
+  const working = me && status === 'working' ? nowWords(me) : '';
   const steady = useSteady(working);
   // The state word is a label; the time beside it a silver readout (state colour stays on the lamp).
   const bg = !!me && bgLive(me);
@@ -2347,6 +2346,7 @@ export const Pane = React.memo(function Pane({
                     thinkingPreview={s.thinkingPreview}
                     where={s.follow ? followWhere(s.follow.source) : undefined}
                     verb={nowTask ? taskVerb(nowTask) : undefined}
+                    wrapup={me?.wrapup}
                     effort={effectiveEffort(s)}
                     dir={s.streamDir}
                     retry={s.retry}
