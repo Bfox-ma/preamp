@@ -15,7 +15,7 @@ in this window (`meters()`). An AI with no tab here, or that has sent nothing ye
 
 - Yellow from 60%, rose from 80% (0039). From 80% a Compact key stands beside the meter of the tab in view, and only there: an AI's hidden tab is compacted from the popover, which names it.
 - **Tab names before bars.** Every tab keeps its name (88px in view, 72px behind) while a bar is showing. As the header narrows: the state, step and folder; the other AIs' bars; the bar of the
-  tab in view; Split (it is in +), a third AI and Compact; the other AIs; then the names of the tabs behind. The widths depend on the number of tabs: they are the container queries at `.mts`.
+  tab in view; Split (it is in +), a third AI and Compact; the other AIs; then the names of the tabs behind. A bar's width follows from the number of tabs and AIs (`--mt-need` in `custom.css`), so this holds for any number; the rest are container queries at `.mts`.
   The percent of the tab in view never goes, and its mark only under 300px with three tabs or more.
 - **The popover** has all of it at any width. A click on any meter opens one for the window: per AI its context with tokens, its account's 5 hours and week with their
   resets, one line of advice from 60%, and Compact, What fills it (the Context display) and Show tab.

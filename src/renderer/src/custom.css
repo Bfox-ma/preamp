@@ -1031,7 +1031,7 @@
 
 /*
  * Context meters (ADR 0048). As the header narrows: the other AIs' bars, the bar of the tab in view, Split (it is in +) and a third AI,
- * Compact, the other AIs; then the tabs lose their names. More tabs drop bars sooner. The percent of the tab in view never goes.
+ * Compact, the other AIs; then the tabs lose their names. The percent of the tab in view never goes.
  */
 :root[data-theme="night"] :is(.mts, .mt) { display: flex; align-items: center; }
 :root[data-theme="night"] .mts { flex: none; gap: 4px; margin-right: 4px; }
@@ -1041,7 +1041,7 @@
 :root[data-theme="night"] .mt > .acct-mark { color: var(--ink-3); }
 :root[data-theme="night"] .mt.warm > span:last-child { color: var(--warn); }
 :root[data-theme="night"] .mt.hot > span:last-child { color: var(--err); }
-:root[data-theme="night"] .mt-bar { width: 36px; height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
+:root[data-theme="night"] .mt-bar { width: clamp(0px, var(--mt-on, 1px) * 999, 36px); margin-left: clamp(-6px, var(--mt-on, 1px) * 999 - 6px, 0px); height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
 :root[data-theme="night"] .mt-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--ink-2); }
 :root[data-theme="night"] .mt.warm > .mt-bar > i { background: var(--warn); }
 :root[data-theme="night"] .mt.hot > .mt-bar > i { background: var(--err); }
@@ -1049,22 +1049,28 @@
 :root[data-theme="night"] .mt-pill:not([aria-disabled='true']):hover { background: rgb(var(--err-rgb) / 0.22); }
 :root[data-theme="night"] .mt-pill[aria-disabled='true'] { background: rgb(255 255 255 / 0.05); }
 :root[data-theme="night"] :is(.mts > .mt, .mt-pill, .mtp-key, .mtp-txt):focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
-@container (max-width: 1160px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt-o > .mt-bar { display: none; } }
-@container (max-width: 1060px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt-o > .mt-bar { display: none; } }
-@container (max-width: 1010px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; } }
-@container (max-width: 930px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt > .mt-bar { display: none; } }
+/*
+ * With tabs behind, a bar shows only in a header with room for every name: --mt-need, from the tabs (--n) and AIs (--a), over what else stands
+ * there (--mt-fix, Compact included; 85px more over 900px, where the views have words). --mt-on is above 0 then. The max() keeps a bar that
+ * the words push out from showing again just under 900px.
+ */
+:root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts { --mt-need: calc(var(--mt-fix, 388px) + var(--n) * 74px + var(--a) * 63px + 52px); }
+:root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt-o { --mt-more: calc((var(--a) - 1) * 42px); }
+:root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { --mt-at: calc(var(--mt-need) + var(--mt-more, 0px)); --mt-on: min(100cqi - var(--mt-at), max(100cqi - var(--mt-at) - 85px, 816px - var(--mt-at))); }
 @container (max-width: 820px) {
   :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt-pill, :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt-o ~ .mt-o { display: none; }
   :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .pnx-act:not(.pnx-focus, .pane-close, :focus-visible) { display: none; }
 }
-@container (max-width: 780px) { :root[data-theme="night"] .mts > .mt-o > .mt-bar { display: none; } }
 @container (max-width: 680px) {
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts { --mt-fix: 315px; }
   :root[data-theme="night"] .mts > .mt-o ~ .mt-o { display: none; }
   :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt-pill, :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt > .mt-bar, :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; }
   :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .pnx-act:not(.pnx-focus, .pane-close, :focus-visible) { display: none; }
 }
-@container (max-width: 600px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt-pill { display: none; } }
-@container (max-width: 540px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; } }
+@container (max-width: 600px) {
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts { --mt-fix: 251px; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt-pill { display: none; }
+}
 @container (max-width: 530px) { :root[data-theme="night"] .mts > .mt-o { display: none; } }
 @container (max-width: 520px) { :root[data-theme="night"] .mts > .mt-pill { display: none; } }
 /* Under 400px the buttons go, so there is room for the bar again. */

@@ -80,6 +80,10 @@ export function SidePopover({ anchor, place, label, until, within, onClose, clas
       copy.animate({ opacity: [1, 0], scale: [1, 0.98] }, { duration: 120, easing: getComputedStyle(el).getPropertyValue('--ease-out') || 'ease-out' }).onfinish = () => copy.remove();
     };
   }, [anchor, place]);
+  // A part of it that had the keyboard may be gone with this render.
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) box.current?.focus({ preventScroll: true });
+  });
   const first = useRef(until);
   useEffect(() => {
     if (until !== first.current) close.current();

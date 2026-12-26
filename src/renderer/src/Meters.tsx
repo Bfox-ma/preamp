@@ -58,6 +58,7 @@ let initialShown = false;
 /** What does not fit goes by the container queries at .mts in custom.css; the first figure never does. */
 export const WindowMeters = React.memo(function WindowMeters({ id, active, limits }: { id: string; active: boolean; limits: LanesWire['limitsByAccount'] }) {
   const list = useMeters(id);
+  const wins = useContext(WindowTabsCtx)?.wins;
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -77,7 +78,7 @@ export const WindowMeters = React.memo(function WindowMeters({ id, active, limit
   }, [active]);
   if (!list.length) return null;
   return (
-    <div className="mts" ref={setBox} role="group" aria-label="Context">
+    <div className="mts" style={{ '--n': wins?.stacks[find(wins, id)]?.length ?? 1, '--a': list.length } as React.CSSProperties} ref={setBox} role="group" aria-label="Context">
       {list.map((m, i) => (
         <React.Fragment key={m.l.id}>
           <button className={`mt${i ? ' mt-o' : ''}${tone(m.pct)}`} aria-haspopup="dialog" aria-expanded={open} aria-label={`${engineLabel(m.kind)}: ${words(m, id).replace('\n', ', ')}`} title={words(m, id)} onMouseDown={keep} onClick={() => setOpen((v) => !v)}>

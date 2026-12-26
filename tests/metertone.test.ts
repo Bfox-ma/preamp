@@ -34,5 +34,5 @@ test('compactRule: not while it works, is followed or is empty; the tooltip says
 test('tokensShown: prints as the exact count does', async () => {
   const { k } = await load();
   const { tokensShown } = await import('../src/core/tools');
-  for (const n of [0, 1, 999, 1000, 1499, 1500, 92_345, 459_501, 999_499, 1_000_000, 1_048_576, 1_250_001]) assert.equal(k(tokensShown(n)), k(n), String(n));
+  for (const n of [0, 1, 999, 1000, 1499, 1500, 92_345, 459_501, 999_499, 999_500, 999_999, 1_000_000, 1_150_000, 1_048_576, 1_250_001]) assert.equal(k(tokensShown(n)), k(n), String(n));
 });

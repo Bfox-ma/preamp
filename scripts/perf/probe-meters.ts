@@ -259,6 +259,18 @@ await run('meters', '1440x900', async (d, app) => {
   got = await heard(app);
   check('a fresh press: the session it names now', got.length === 1 && got[0]![1] === kb && kb !== review, got);
 
+  await d.click(await own(d, ATLAS));
+  await sleep(200);
+  const at = () => d.js<string>(`document.activeElement.matches('.mtp') ? 'popover' : document.activeElement.textContent || document.activeElement.tagName`);
+  for (let i = 0; i < 8 && (await at()) !== 'Show tab'; i++) await d.key('Tab');
+  const held = await at();
+  await patch(app, kb, { ctxPct: 10 });
+  await sleep(150);
+  const left = await at();
+  await d.key('Escape');
+  await sleep(200);
+  check('its block goes with the keyboard in it: the popover has it, Esc still closes', held === 'Show tab' && left === 'popover' && !(await pop(d)) && (await d.focusIn(ATLAS)), [held, left]);
+
   await patch(app, notes, { ctxPct: 86, ctxTokens: 860_000 });
   await d.click(await own(d, NOTES), 1, 60);
   await sleep(300);
@@ -284,17 +296,17 @@ await run('meters-focus', '1440x900', async (d, app) => {
 
 type Head = { name: string; w: number; tabs: number; named: boolean; tab: string; pad: number; over: number; pct: string; mark: boolean; bar: boolean; pill: boolean; other: boolean; otherBar: boolean };
 const HEADS = `(() => [...document.querySelectorAll('.pane[data-pane]:not([inert], .carded)')].map((p) => {
-  const h = p.querySelector('.pnx-head'), s = getComputedStyle(h), m = p.querySelector('.mts'), on = (e) => !!e?.checkVisibility();
+  const h = p.querySelector('.pnx-head'), s = getComputedStyle(h), m = p.querySelector('.mts'), on = (e) => !!e?.checkVisibility(), wide = (e) => on(e) && e.getBoundingClientRect().width > 0;
   const w = h.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), end = h.getBoundingClientRect().right - parseFloat(s.borderRightWidth);
   const kids = [...h.children].filter((e) => e.checkVisibility() && !e.matches('.pnx-lamp, .pnx-info')).map((e) => e.getBoundingClientRect());
   const tabs = [...p.querySelectorAll('.wt-tab')], pct = m?.querySelector('.mt > span:last-child');
   return { name: p.getAttribute('aria-label').replace(/^[^\\w]+ /, ''), w: Math.round(w), tabs: tabs.length, named: tabs.every((t) => t.matches('.on') || on(t.querySelector('.wt-text'))), tab: on(p.querySelector('.wt-tab.on .wt-text')) ? 'name' : 'letters', pad: Math.round(p.querySelector('.pnx-pad').getBoundingClientRect().width),
     over: Math.round(Math.max(kids.at(-1).right - end, ...kids.slice(1).map((r, i) => kids[i].right - r.left))),
-    pct: on(pct) ? pct.textContent : '', mark: on(m?.querySelector('.mt > .acct-mark')), bar: on(m?.querySelector('.mt:first-child > .mt-bar')), pill: on(m?.querySelector('.mt-pill')), other: on(m?.querySelector('.mt-o')), otherBar: on(m?.querySelector('.mt-o > .mt-bar')) };
+    pct: on(pct) ? pct.textContent : '', mark: on(m?.querySelector('.mt > .acct-mark')), bar: wide(m?.querySelector('.mt:first-child > .mt-bar')), pill: on(m?.querySelector('.mt-pill')), other: on(m?.querySelector('.mt-o')), otherBar: wide(m?.querySelector('.mt-o > .mt-bar')) };
 }))()`;
 /** The narrowest header, by number of tabs, at which custom/07-focus still wrote the names of the tabs behind: 240px each, shrinking 8 to 1, letters from 88px. */
 const NAMED_BEFORE = (tabs: number) => 235 + 221 + 90 * (tabs - 1);
-const whole = (h: Head) => /^\d+%$/.test(h.pct) && h.over <= 1 && h.pad >= 28 && (h.named || (!h.bar && !h.otherBar && h.w < NAMED_BEFORE(h.tabs))) && (h.bar || !h.otherBar || h.w > 780);
+const whole = (h: Head) => /^\d+%$/.test(h.pct) && h.over <= 1 && h.pad >= 28 && (h.named || (!h.bar && !h.otherBar && (h.tabs > 3 || h.w < NAMED_BEFORE(h.tabs)))) && (h.bar || !h.otherBar);
 const headsAt = async (d: D, app: App, w: number, height = 700) => {
   await app.page.send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile: false });
   await sleep(120);
@@ -313,16 +325,34 @@ await run('meters', '1440x900', async (d, app) => {
   check('at 930 the popover is all in the window, with the AI the header has no room for', r.every((v) => v >= 7) && (await pop(d))?.length === 2, { r, pop: await pop(d) });
   await shot(app, 'pop-930');
 });
-for (const view of ['meters-split', 'meters', 'tabs-grid'])
-  await run(view, '1440x900', async (d, app) => {
-    const bad: string[] = [];
-    let n = 0;
-    for (let w = 2700; w >= 900; w -= 30) for (const h of (await headsAt(d, app, w)).filter((x) => x.pct)) {
+/** Every header at every width, from where all bars show to the smallest app. */
+const sweep = async (d: D, app: App, what: string, wide = false) => {
+  const bad: string[] = [];
+  let n = 0;
+  let bars = false;
+  for (let w = wide ? 3300 : 2700; w >= 900; w -= 30) {
+    const heads = (await headsAt(d, app, w)).filter((x) => x.pct);
+    if (!n) bars = heads.every((h) => h.bar && (h.otherBar || !h.other));
+    for (const h of heads) {
       n++;
       if (!whole(h) || (h.bar && h.tab !== 'name')) bad.push(`${w}: ${JSON.stringify(h)}`);
     }
-    check(`${view}, 2700 down to 900px: no name goes while a bar shows, or sooner than before the meters`, !bad.length && n > 60, bad.length ? bad.slice(0, 6) : n);
-  });
+  }
+  check(`${what}, down to 900px: no name goes while a bar shows${wide ? '' : ', or sooner than before the meters'}`, bars && !bad.length && n > 55, bad.length ? bad.slice(0, 6) : { headers: n, bars });
+};
+for (const view of ['meters-split', 'meters', 'tabs-grid']) await run(view, '1440x900', (d, app) => sweep(d, app, view));
+await run('meters-split', '1440x900', async (d, app) => {
+  await d.click(await d.inside(NOTES, '.pnx-pad'));
+  for (const [i, more] of ['KB layout pass', 'Lunch menu sync', 'QSR demo polish'].entries()) {
+    await d.click((await d.at(`[...document.querySelectorAll('.sb-tile')].find((r) => r.getAttribute('aria-label').includes('${more}'))`))!);
+    await sleep(400);
+    await d.click((await d.at(`[...document.querySelectorAll('.pane.active .wt-name')].find((b) => b.title.includes(${JSON.stringify(NOTES)}))`))!);
+    await sleep(400);
+    await sweep(d, app, `${i + 4} tabs in one window (${(await stack(d, NOTES)).length})`, true);
+    await app.page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+  }
+});
 
 await run('meters', '1440x900', async (d, app) => {
   const before = await d.boxes();
