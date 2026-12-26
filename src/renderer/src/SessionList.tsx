@@ -1303,6 +1303,7 @@ function StripItem({ l, index, L, home, open, beside, line, close, menuOpen, onM
       >
         <span className={`sw-n${l.pinned ? ' pinned' : ''}`} aria-hidden="true">{index < 9 ? index + 1 : '·'}</span>
         <span className={`sw-code ${l.status}${l.swatch ? ' swatched' : ''}`} aria-hidden="true">
+          {l.swatch && <span className="sw-swatch">{l.swatch}</span>}
           {stripLabel(l.name, l.swatch)}
         </span>
         <StripWave kind={railKind(l, bgLive(l))} />

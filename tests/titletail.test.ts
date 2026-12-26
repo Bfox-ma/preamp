@@ -1,0 +1,90 @@
+// Session titles from hand-made transcripts in a throwaway CLAUDE_CONFIG_DIR: no Claude process, no network.
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const tmp = realpathSync.native(mkdtempSync(join(tmpdir(), 'quill-title-')));
+const cwd = join(tmp, 'proj');
+// Before session.ts loads: it and the SDK read CLAUDE_CONFIG_DIR, so the real ~/.claude is never touched.
+process.env.CLAUDE_CONFIG_DIR = join(tmp, 'cfg');
+const pdir = join(tmp, 'cfg', 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'));
+mkdirSync(cwd, { recursive: true });
+mkdirSync(pdir, { recursive: true });
+after(() => rmSync(tmp, { recursive: true, force: true }));
+
+const { Session } = await import('../src/core/session');
+const uuid = (n: number) => `0b5c1e8a-1d3e-4f2a-9c7b-${String(n).padStart(12, '0')}`;
+const file = (id: string) => join(pdir, `${id}.jsonl`);
+const titled = (id: string, customTitle: string) => `${JSON.stringify({ type: 'custom-title', customTitle, sessionId: id })}\n`;
+const prompt = (id: string, n: number, parentUuid: string | null) =>
+  `${JSON.stringify({ type: 'user', uuid: uuid(n), parentUuid, sessionId: id, timestamp: '2026-12-01T10:00:00.000Z', cwd, isSidechain: false, message: { role: 'user', content: `Prompt ${n}` } })}\n`;
+type Inner = { handle(m: unknown): void };
+const init = (s: unknown, session_id: string) => (s as Inner).handle({ type: 'system', subtype: 'init', session_id, model: 'm', claude_code_version: '1' });
+
+async function loaded(id: string, tail = '') {
+  writeFileSync(file(id), prompt(id, 101, null) + prompt(id, 102, uuid(101)) + titled(id, 'Demo | First') + tail);
+  const s = new Session(cwd);
+  await s.load(id, 0);
+  assert.equal(s.state.title, 'Demo | First');
+  return s;
+}
+
+test('a title written after a resume is read, without a prompt sent', async () => {
+  const id = uuid(1);
+  const s = await loaded(id);
+  appendFileSync(file(id), titled(id, 'Demo | Second'));
+  await s.readTitle();
+  assert.equal(s.state.title, 'Demo | Second');
+  s.dispose();
+});
+
+test('a line half written at the resume is read once it is whole', async () => {
+  const id = uuid(2);
+  const line = titled(id, 'Demo | Second');
+  const s = await loaded(id, line.slice(0, 30));
+  await s.readTitle();
+  assert.equal(s.state.title, 'Demo | First');
+  appendFileSync(file(id), line.slice(30));
+  await s.readTitle();
+  assert.equal(s.state.title, 'Demo | Second');
+  s.dispose();
+});
+
+test('an idle session picks up a later title by itself', async () => {
+  const id = uuid(3);
+  const s = await loaded(id);
+  const seen = new Promise<void>((ok) => s.subscribe(() => s.state.title === 'Demo | Later' && ok()));
+  appendFileSync(file(id), titled(id, 'Demo | Later'));
+  const hold = setInterval(() => {}, 1000); // the tail's own timer is unref'd
+  await seen;
+  clearInterval(hold);
+  s.dispose();
+});
+
+test('a fork drops the source title and reads its own file', async () => {
+  const s = await loaded(uuid(4));
+  init(s, uuid(4));
+  assert.equal(s.state.title, 'Demo | First', 'same id: kept');
+  init(s, uuid(5));
+  assert.equal(s.state.title, undefined);
+  await s.readTitle();
+  assert.equal(s.state.title, undefined, 'no file yet');
+  writeFileSync(file(uuid(5)), titled(uuid(5), 'Demo | Fork'));
+  await s.readTitle();
+  assert.equal(s.state.title, 'Demo | Fork');
+  s.dispose();
+});
+
+test('a read overtaken by /clear leaves the new conversation untitled', async () => {
+  const id = uuid(6);
+  const s = await loaded(id);
+  appendFileSync(file(id), titled(id, 'Demo | Second'));
+  const read = s.readTitle();
+  await Promise.resolve(); // the pass has started on the old id
+  s.reset();
+  await read;
+  assert.equal(s.state.title, undefined);
+  s.dispose();
+});

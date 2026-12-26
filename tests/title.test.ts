@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rowText, stripLabel } from '../src/core/rowname';
-import { pickName, splitSwatch } from '../src/core/title';
+import { customTitleFor, pickName, splitSwatch } from '../src/core/title';
 import { customTitleOf } from '../src/core/transcript';
 
 test('name precedence from rename through first prompt', () => {
@@ -61,17 +61,26 @@ test('custom-title lines are read without a uuid; generated and quoted titles ar
   assert.equal(customTitleOf(JSON.stringify({ type: 'custom-title', customTitle: 4 })), undefined);
 });
 
-test('the strip keeps the swatch in front of a shorter code', () => {
+test('only Claude has a custom title of its own; an inherited one ranks below it on any engine', () => {
+  assert.equal(customTitleFor(undefined, ' Demo |\n Report ', 'Inherited'), 'Demo | Report');
+  assert.equal(customTitleFor(undefined, ' ', 'Inherited'), 'Inherited');
+  assert.equal(customTitleFor('antigravity', 'Generated', 'Inherited'), 'Inherited');
+  assert.equal(customTitleFor('antigravity', 'Generated'), undefined);
+  assert.equal(customTitleFor('codex'), undefined);
+});
+
+test('the strip code is letters beside the swatch, never a keycap digit', () => {
   const swatch = '\u{1F7E6}';
   assert.equal(stripLabel('Demo | Report'), 'DEMO');
   assert.equal(stripLabel('A plan'), 'APLA');
-  assert.equal(stripLabel(`${swatch} Demo | Report`, swatch), `${swatch}DE`);
-  assert.equal(stripLabel(swatch, swatch), swatch);
+  assert.equal(stripLabel(`${swatch} Demo | Report`, swatch), 'DE');
+  assert.equal(stripLabel('1\uFE0F\u20E3 Demo', '1\uFE0F\u20E3'), 'DE');
+  assert.equal(stripLabel(swatch, swatch), '');
 });
 
-test('a row writes the name without its swatch, but never empty', () => {
+test('a row writes the name without its swatch, empty when that is all there is', () => {
   const swatch = '\u{1F7E6}';
   assert.equal(rowText(`${swatch} Demo | Report`, swatch), 'Demo | Report');
   assert.equal(rowText('Demo | Report'), 'Demo | Report');
-  assert.equal(rowText(swatch, swatch), swatch);
+  assert.equal(rowText(swatch, swatch), '');
 });

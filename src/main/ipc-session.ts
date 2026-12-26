@@ -2,7 +2,7 @@
 import { type AgentItem, type Decision, Session } from '../core/session';
 import type { ChangeStat } from './wire';
 import { app, clipboard, ClipboardItem, desktopCapturer, dialog, nativeImage, screen, shell } from 'electron';
-import { addLane, byId, DEMO, DEV, engineOf, type Lane, laneName, laneOr, lanes, push, save, setRoot, SNAPSHOT, win } from './index';
+import { addLane, byId, customTitle, DEMO, DEV, engineOf, type Lane, laneName, laneOr, lanes, push, save, setRoot, SNAPSHOT, win } from './index';
 import { HIDDEN, HIDDEN_TOP } from './ipc-files';
 import { computeStats, demoStats, type UsageStats, usageStats } from './stats';
 import createStatsWorker from './stats-worker?nodeWorker';
@@ -246,11 +246,18 @@ handle('openMailto', async (url: string): Promise<boolean> => {
 });
 on('respond', (laneId: string, id: number, d: Decision) => lanes.find((l) => l.id === laneId)?.session.respond(id, d));
 on('unqueue', (laneId: string, i: number) => byId(laneId)?.session.unqueue(i));
-on('newSession', (laneId: string) => byId(laneId)?.session.reset());
+on('newSession', (laneId: string) => {
+  const l = byId(laneId);
+  if (!l) return;
+  l.session.reset();
+  if (!l.session.state.sessionId) l.inheritedTitle = undefined; // reset() refuses mid-turn
+});
 /** Live follow's "Continue here": the followed conversation becomes this session's own fork. */
 on('continueHere', (laneId: string) => {
   const l = byId(laneId);
+  const title = l && customTitle(l);
   if (!l?.session.continueHere()) return;
+  l.inheritedTitle = title;
   save();
   push();
 });
@@ -377,7 +384,10 @@ handle('rewindFiles', async (laneId: string, entryId: number, dryRun: boolean) =
   return l ? l.session.rewindFiles(entryId, dryRun) : { ok: false, error: 'That session was closed.' };
 });
 handle('rewindChat', (laneId: string, entryId: number) => {
-  const text = byId(laneId)?.session.rewindChat(entryId);
+  const l = byId(laneId);
+  const title = l && customTitle(l);
+  const text = l?.session.rewindChat(entryId);
+  if (l && text !== undefined) l.inheritedTitle = title;
   save();
   return text;
 });

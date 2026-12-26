@@ -1,5 +1,9 @@
 import { cleanPrompt } from './lines.js';
 
+/** state.title is yours or your hook's on Claude only; other engines generate theirs. inherited: from the conversation this one continues. */
+export const customTitleFor = (engine: string | undefined, stateTitle?: string, inherited?: string): string | undefined =>
+  (engine ? undefined : stateTitle?.replace(/\s+/g, ' ').trim()) || inherited || undefined;
+
 type NameParts = {
   rename?: string | null;
   customTitle?: string | null;

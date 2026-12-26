@@ -17,7 +17,8 @@ import { ownSetting, settingsModel, settingsMode, settingsEffort, claudeExecutab
 import { thoughtPreview } from './turns.js';
 import { SYNTHETIC, noteTag, COMPACT_MARK, cleanPrompt, notTyped, queuedPrompt, type TaskNotice, noticeText, queueOp, dropQueued, shownQueue, noticeOf, INTERRUPT_MARK, REJECTED, AUTO_DENIED, RULE_DENIED, type Verdict, verdictOf, TASK_TOOLS, NOTICE_MS, INTERRUPTED_NOTE, INTERRUPTED, pathsIn, quote } from './lines.js';
 import { BASH_TAG, SHELL_CONTEXT_CAP, ANSI, capText, shellEnv, killTree } from './shell.js';
-import { slicer, transcriptExtras, agentLogsOf, AGENT_QUIET_MS, metaFinished, mtimeOf, ownDir, transcriptFile, locateTranscript, readLines, peerEntry, sysEntry, attachEntry, recallEntry, LIVE_TAIL_MS, LIVE_TAIL_IDLE_MS, liveAttachLine, customTitleOf, attachIndex, type LiveTail, type Usage, type Block } from './transcript.js';
+import { slicer, transcriptExtras, agentLogsOf, AGENT_QUIET_MS, metaFinished, mtimeOf, ownDir, transcriptFile, locateTranscript, readLines, peerEntry, sysEntry, attachEntry, recallEntry, LIVE_TAIL_MS, LIVE_TAIL_IDLE_MS, liveAttachLine, attachIndex, type LiveTail, type Usage, type Block } from './transcript.js';
+import { TitleTail } from './titletail.js';
 import { IDLE_MS, WAIT_MS, FOLLOW_POLL_MS, NO_ASK, ALWAYS_ASK, EDIT_TOOLS, type FollowSig, sigOf, FOLLOW_NOTE, SAFE_CUT, type Follower } from './follow.js';
 import { limitReset, apiErrorNote, apiErrorEntry, AUTO_CONTINUE_HORIZON, endNote } from './limits.js';
 export type { WorkflowAgent, WorkflowAgentState, WorkflowRun } from './workflows.js';
@@ -131,6 +132,7 @@ export class Session implements Engine {
   private disposed = false;
   /** A load() is under way (until its second pass is done): prompts queue, another load is ignored. */
   private loading = false;
+  private readonly titles: TitleTail;
   /** Bumped by reset(): a load that yielded and finds it changed was overtaken (a /clear, another conversation). */
   private loadGen = 0;
   /** Feeds user messages into the long-lived Claude process. */
@@ -223,6 +225,8 @@ export class Session implements Engine {
   ) {
     const mode = opts.mode ?? settingsMode(cwd);
     this.ctxSteps = new CtxSteps(cwd);
+    // Followed: followLine() reads the titles.
+    this.titles = new TitleTail(cwd, (t) => this.takeTitle(t) && this.emit(), (n) => !this.follower && (this.state.busy || n % 5 === 0));
     this.state = {
       ...fresh(),
       model: 'default',
@@ -365,6 +369,7 @@ export class Session implements Engine {
     this.disposed = true;
     this.stopFollow();
     this.stopLiveTail();
+    this.titles.bind();
     clearTimeout(this.autoTimer);
     clearTimeout(this.noticeTimer);
     clearInterval(this.quietTimer);
@@ -510,6 +515,7 @@ export class Session implements Engine {
     if (this.state.busy && !this.state.follow) return;
     this.stopFollow();
     this.stopLiveTail();
+    this.titles.bind();
     clearTimeout(this.autoTimer);
     this.closeQuery();
     this.resumePlan = undefined;
@@ -611,7 +617,7 @@ export class Session implements Engine {
     this.state.queue = queued;
     this.state.loading = loading; // reset dropped it; still loading until the transcript is in
     const fallback = new Date(when ?? Date.now());
-    this.state.sessionId = sessionId;
+    this.bindId(sessionId, extras.readTo);
     let prev: string | undefined;
     let sig: FollowSig | undefined;
     let safe: string | undefined;
@@ -777,7 +783,7 @@ export class Session implements Engine {
       if (cut >= 0) this.state.entries = this.state.entries.slice(0, cut);
       this.resumePlan = { sessionId: plan.sessionId, at: plan.at, fork: plan.fork };
       this.lastChainUuid = plan.at;
-      if (plan.detached) this.state.sessionId = undefined;
+      if (plan.detached) this.bindId(undefined);
     }
     this.push({ kind: 'info', at: new Date(), text: plan ? (plan.fork && !plan.at ? 'Forked: your next prompt starts a copy, the original stays as it is' : 'Restored to the rewind point') : 'Resumed conversation' });
     this.emit();
@@ -992,9 +998,9 @@ export class Session implements Engine {
   // ---------------------------------------------------------------- live attachment rows
 
   /**
-   * Tail this session's own transcript while its turns run: Claude Code writes lines there that the SDK never
-   * streams: custom-title, and attachments ('Loaded CLAUDE.md', @-mentioned files), whose rows go in under the prompt
-   * or tool row they hang off, as a resume would draw them. What is on disk already was drawn by load().
+   * Tail this session's own transcript while its turns run: Claude Code writes attachment lines there
+   * ('Loaded CLAUDE.md', @-mentioned files) that the SDK never streams. Their rows go in under the prompt or
+   * tool row they hang off, as a resume would draw them. What is on disk already was drawn by load().
    */
   private tailLive() {
     if (this.liveTail || this.follower || this.disposed) return;
@@ -1021,6 +1027,19 @@ export class Session implements Engine {
     const changed = this.state.title !== title;
     this.state.title = title;
     return changed;
+  }
+
+  /** The only way to change sessionId: a title belongs to one transcript, and a fork's file may have none. */
+  private bindId(id: string | undefined, readTo = 0) {
+    if (this.state.sessionId === id) return;
+    this.state.sessionId = id;
+    this.state.title = undefined;
+    this.titles.bind(id, readTo);
+  }
+
+  /** state.title is up to date with the transcript once this settles. */
+  readTitle(): Promise<void> {
+    return this.titles.read();
   }
 
   private stopLiveTail() {
@@ -1062,11 +1081,6 @@ export class Session implements Engine {
       t.offset = r.next;
       let changed = false;
       for (const line of r.lines) {
-        const title = customTitleOf(line); // before the uuid check: these lines have none
-        if (title !== undefined) {
-          if (this.takeTitle(title)) changed = true;
-          continue;
-        }
         if (!line.includes('"uuid"')) continue;
         const got = liveAttachLine(line, t.lines, t.since);
         if (!got) continue;
@@ -1412,7 +1426,7 @@ export class Session implements Engine {
     const at = f?.safe ?? this.lastChainUuid;
     if (sessionId) {
       this.resumePlan = { sessionId, at, fork: true };
-      s.sessionId = undefined; // set from the fork's init; the other process keeps its own id
+      this.bindId(undefined); // set from the fork's init; the other process keeps its own id
     }
     this.lastChainUuid = at;
     this.push({ kind: 'info', at: new Date(), text: `Continued here as a fork · the conversation in ${source === 'terminal' ? 'the terminal' : 'the other session'} is left as it was` });
@@ -1973,7 +1987,7 @@ export class Session implements Engine {
     if (sessionId && e.forkPoint) this.resumePlan = { sessionId, at: e.forkPoint, fork: true };
     else {
       this.resumePlan = undefined;
-      this.state.sessionId = undefined; // rewound to the very start: a fresh conversation
+      this.bindId(undefined); // rewound to the very start: a fresh conversation
     }
     this.lastChainUuid = e.forkPoint;
     this.push({ kind: 'info', at: new Date(), text: 'Rewound the chat to here.' });
@@ -1997,7 +2011,7 @@ export class Session implements Engine {
     this.nextEntryId = Math.max(0, ...entries.map((x) => x.id ?? 0)) + 1;
     if (source.forkPoint) {
       this.resumePlan = { sessionId: source.sessionId, at: source.forkPoint, fork: true };
-      this.state.sessionId = undefined; // set from the new session's init; the source keeps its own id
+      this.bindId(undefined); // set from the new session's init; the source keeps its own id
     }
     this.lastChainUuid = source.forkPoint;
     this.push({ kind: 'info', at: new Date(), text: source.name ? `Forked from ${source.name}` : 'Forked from another session' });
@@ -3386,7 +3400,7 @@ export class Session implements Engine {
       case 'system':
         if (m.subtype === 'init') {
           s.model = m.model;
-          s.sessionId = m.session_id;
+          this.bindId(m.session_id);
           s.version = m.claude_code_version;
           s.settingsEffort = settingsEffort(this.cwd, m.model);
           this.fastFrom(m);

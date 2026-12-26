@@ -103,7 +103,8 @@ export async function continueOn(l: Lane, accountId: string): Promise<Lane | und
     color: l.color,
     // A name you gave stays yours (autoName would be replaced by a title of its own).
     name: l.name,
-    autoName: customTitle(l) ?? l.autoName ?? laneName(l),
+    autoName: l.autoName ?? (customTitle(l) ? undefined : laneName(l)),
+    inheritedTitle: customTitle(l),
     projectId: l.projectId,
     pinned: l.pinned,
     noteFrom: l.session.state.sessionId ?? l.noteFrom,

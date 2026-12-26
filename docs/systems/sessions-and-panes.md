@@ -17,12 +17,16 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   `renameLane`, `Lane.name`), else the conversation's custom title (`customTitle()`: `/rename`, or a hook's
   `hookSpecificOutput.sessionTitle`), else the auto name (`Lane.autoName`: a Haiku title after a turn, `refineName()`,
   or one the app gave), else a stored title (`storedTitle()`: Antigravity's own), else the first prompt's first 40
-  characters, else "New session". With a rename or a title there is no Haiku call.
+  characters, else "New session". `refineName()` reads the transcript's title first and asks Haiku only when there is
+  no rename, custom title, auto name or stored title.
 - Claude Code writes a custom title as a `custom-title` transcript line, which the SDK does not stream: `Session.load()`
-  reads the last one, `followLine()` and the live tail (`liveRead()`, once a second while a turn runs) pick up new ones.
-  `ai-title` lines are ignored.
+  reads the last one, then `TitleTail` reads on from there while the session is open (every second in a turn, every 5 s
+  idle; `followLine()` for a followed one). `ai-title` lines are ignored.
+- A title belongs to one transcript: a new conversation id drops it and reads its own (`Session.bindId()`). Continue
+  on..., Continue here and a rewind keep it as `Lane.inheritedTitle` (saved), shown until the new conversation has a
+  title of its own; /clear or loading another conversation drops it.
 - Swatch: when a rename or custom title opens with exactly one emoji, `LaneSummary.swatch` has it (`splitSwatch()`).
-  It leads the rail row and the strip's short name (`src/core/rowname.ts`). `LaneSummary.name` keeps the whole title,
+  It leads the rail row and the strip's short name (`src/core/rowname.ts`). `LaneSummary.name` keeps the emoji,
   so the pane header, window title, hover card and search show it too. It never changes the tab colour.
 - Each Claude process gets `QUILL_LANE=<id>` plus the account's env, so hooks and scripts can tell
   which session they run in.

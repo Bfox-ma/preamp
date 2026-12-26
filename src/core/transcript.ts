@@ -84,6 +84,8 @@ export async function transcriptExtras(f: string | undefined): Promise<{
   title?: string;
   /** queue-operation lines with the byte offset ending each (a followed load replays those before where tailing starts). */
   queueOps: { line: string; end: number }[];
+  /** Just past the last whole line read. */
+  readTo: number;
 }> {
   const out = new Map<string, number>();
   const skip = new Set<string>();
@@ -94,12 +96,16 @@ export async function transcriptExtras(f: string | undefined): Promise<{
   const apiErrors = new Map<string, string>();
   const queueOps: { line: string; end: number }[] = [];
   let title: string | undefined;
+  let readTo = 0;
+  let lineEnd = -1;
   const results = new Map<string, unknown>();
   const verdicts = new Map<string, Verdict>();
   let mode: string | undefined;
   try {
     if (f)
       await eachLine(f, (line, end) => {
+        readTo = lineEnd + 1; // the last call is the unfinished line (or ''): not counted
+        lineEnd = end;
         if (line.includes('"queue-operation"')) queueOps.push({ line, end });
         if (!line.includes('"timestamp"') && !line.includes('"toolUseResult"') && !line.includes('"customTitle"')) return;
         try {
@@ -162,7 +168,7 @@ export async function transcriptExtras(f: string | undefined): Promise<{
   notices.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
   steers.sort((a, b) => a.at - b.at);
   sys.sort((a, b) => a.at - b.at);
-  return { times: out, results, verdicts, mode, skip, compact, notices, steers, sys, apiErrors, title, queueOps };
+  return { times: out, results, verdicts, mode, skip, compact, notices, steers, sys, apiErrors, title, queueOps, readTo };
 }
 
 /**
@@ -447,7 +453,7 @@ export const recallEntry = (n: number, at: Date): Entry => ({ kind: 'info', at, 
 
 // ---------------------------------------------------------------- live attachment rows
 
-/** How often a live session's own transcript is read for attachment rows and titles, and for how long after its turn ends. */
+/** How often a live session's own transcript is read for attachment rows, and for how long after its turn ends. */
 export const LIVE_TAIL_MS = 1000;
 export const LIVE_TAIL_IDLE_MS = 10_000;
 /** A line of a live session's own transcript, as much as placing an attachment needs: other = attachments, system and meta lines. */
@@ -530,7 +536,7 @@ export function attachIndex(entries: Entry[], anchor: AttachAnchor): number {
   return i;
 }
 
-/** A live session's own transcript being tailed for attachment rows and titles. */
+/** A live session's own transcript being tailed for attachment rows. */
 export type LiveTail = { id?: string; file?: string; offset: number; since: number; lines: Map<string, TailLine>; timer: ReturnType<typeof setInterval>; reading: boolean; lastBusy: number };
 
 /** A transcript message's content block (the fields the transcript reader uses). */
