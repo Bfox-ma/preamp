@@ -447,13 +447,24 @@ export const recallEntry = (n: number, at: Date): Entry => ({ kind: 'info', at, 
 
 // ---------------------------------------------------------------- live attachment rows
 
-/** How often a live session's own transcript is read for attachment rows, and for how long after its turn ends. */
+/** How often a live session's own transcript is read for attachment rows and titles, and for how long after its turn ends. */
 export const LIVE_TAIL_MS = 1000;
 export const LIVE_TAIL_IDLE_MS = 10_000;
 /** A line of a live session's own transcript, as much as placing an attachment needs: other = attachments, system and meta lines. */
 export type TailLine = { kind: 'user' | 'assistant' | 'other'; parent?: string; tools?: string[] };
 /** Where an attachment row goes: under the prompt it hangs off (its uuid), under the tool row of a call, else at the end. */
 export type AttachAnchor = { prompt?: string; tools?: string[] };
+
+/** The title in a custom-title line (/rename, or a hook's sessionTitle). ai-title lines are Claude Code's own guess: not read. */
+export function customTitleOf(raw: string): string | undefined {
+  if (!raw.includes('"custom-title"')) return undefined;
+  try {
+    const j = JSON.parse(raw) as { type?: string; customTitle?: unknown } | null;
+    return j?.type === 'custom-title' && typeof j.customTitle === 'string' ? j.customTitle : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * One line of a live session's own transcript (Claude Code writes the same .jsonl for SDK sessions): remembers
@@ -519,7 +530,7 @@ export function attachIndex(entries: Entry[], anchor: AttachAnchor): number {
   return i;
 }
 
-/** A live session's own transcript being tailed for attachment rows. */
+/** A live session's own transcript being tailed for attachment rows and titles. */
 export type LiveTail = { id?: string; file?: string; offset: number; since: number; lines: Map<string, TailLine>; timer: ReturnType<typeof setInterval>; reading: boolean; lastBusy: number };
 
 /** A transcript message's content block (the fields the transcript reader uses). */
