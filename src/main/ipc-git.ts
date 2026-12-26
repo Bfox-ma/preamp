@@ -4,7 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { GIT_ARGS, GIT_OPS, type GitOp, type LaneGitInfo, parseGitLog, parseGitStatus } from '../core/gitinfo';
 import { inFolder, type ProjectScript, projectScripts } from '../core/scripts';
-import { byId, DEMO, GIT_ENV, laneName, lanes, refreshGit, repoRootOf, SNAPSHOT } from './index';
+import { byId, DEMO, GIT_ENV, type Lane, laneName, lanes, refreshGit, repoRootOf, SNAPSHOT } from './index';
 import { execOff } from './exec';
 import { insideRoot } from './files';
 import { githubEnv } from './github';
@@ -110,11 +110,15 @@ const DEMO_GIT: Omit<LaneGitInfo, 'branch'> = {
     { hash: 'c07e5f8', subject: 'Send window follows the store hours', at: Math.round(Date.now() / 1000) - 90_000 },
   ],
 };
+const demoGit = (l: Lane): Omit<LaneGitInfo, 'branch'> =>
+  l.meta.root.endsWith('acme-atlas') ? { ...DEMO_GIT, behind: 0, changed: 5, modified: 5 }
+  : l.meta.root.endsWith('acme-notes') ? { ...DEMO_GIT, ahead: 0, behind: 0, changed: 0, modified: 0, untracked: 0, stashes: 0, stash: undefined }
+  : DEMO_GIT;
 /** The session's repo now, read only: branch and sync, what is not committed, stashes, the last commits. Null outside a repo. */
 handle('laneGitInfo', async (laneId: string): Promise<LaneGitInfo | null> => {
   const l = byId(laneId);
   if (!l) return null;
-  if (DEMO) return l.meta.branch ? { ...DEMO_GIT, branch: l.meta.branch } : null;
+  if (DEMO) return l.meta.branch ? { ...demoGit(l), branch: l.meta.branch } : null;
   const git = gitAt(l.meta.root);
   try {
     const [status, stash, log] = await Promise.all([

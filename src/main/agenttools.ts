@@ -51,7 +51,10 @@ export function isChecking(l: Lane): boolean {
 /** Details' Check row: the project's check command and its last run; no command, no row. */
 export type LaneCheck = { cmd?: string; last?: CheckRun };
 handle('laneCheckInfo', (laneId: string): LaneCheck => {
-  if (DEMO) return { cmd: 'npm run check', last: { at: Date.now(), ok: true, ms: 4200, code: 0, tail: '' } };
+  if (DEMO) {
+    const ok = process.env.QUILL_VIEW !== 'details-open';
+    return { cmd: 'npm run check', last: { at: Date.now() - 240_000, ok, ms: 4200, code: ok ? 0 : 1, tail: ok ? '' : 'tests/checkout.test.ts: expected 2 lines, got 3' } };
+  }
   const l = lanes.find((x) => x.id === laneId);
   const root = l && repoRootOf(l);
   if (!root) return {};
