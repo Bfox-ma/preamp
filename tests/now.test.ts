@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diffLine, nowSummary, planLine } from '../src/core/now';
+import { diffLine, nowSummary, planLine, resultText } from '../src/core/now';
 
 test('empty sections are quiet and have no summary lines', () => {
   assert.deepEqual(nowSummary({}, 0), {
@@ -181,4 +181,18 @@ test('a pending ask or waiting lane needs the user while empty sections stay qui
   assert.equal(pending.quiet, true);
   assert.equal(nowSummary({ status: 'waiting' }, 0).needsYou, true);
   assert.equal(nowSummary({ status: 'error' }, 0).needsYou, false);
+});
+
+test('resultText: the newest reply as plain text', () => {
+  const said = (text: string) => ({ kind: 'assistant', text });
+  assert.equal(resultText([]), '');
+  assert.equal(resultText([{ kind: 'user', text: 'go' }, said('First.'), said('**Done:** both groups use `StoryCard`.'), { kind: 'turn', text: '4s' }]), 'Done: both groups use StoryCard.');
+  assert.equal(resultText([said('### Two changes\n\n- Headline is shorter\n- [The label](a/b.ts#L4) moved\n\n```tsx\n<Button />\n```\n')]), 'Two changes. Headline is shorter. The label moved.');
+  assert.equal(resultText([said('## Ready?\n| a | b |\n|---|---|\nYes.')]), 'Ready? Yes.');
+  assert.equal(resultText([said('Kept.'), said('```\nonly code\n```'), undefined]), 'Kept.', 'a reply with nothing to say is skipped');
+});
+
+test('resultText: cut at a word', () => {
+  const t = resultText([{ kind: 'assistant', text: 'word '.repeat(200) }]);
+  assert.ok(t.length <= 421 && t.endsWith('word\u2026'), t.slice(-12));
 });

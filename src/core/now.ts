@@ -142,3 +142,24 @@ export const planLine = (plan: Now['plan']): string =>
 
 export const diffLine = (changes: Now['changes']): string =>
   changes && changes.unmeasured < changes.files ? `+${changes.added} \u2212${changes.removed}` : '';
+
+const RESULT_MAX = 420;
+/** The newest reply as plain running text for a summary card: no markdown, code blocks or tables. */
+export function resultText(entries: readonly ({ kind: string; text?: string } | undefined)[]): string {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (e?.kind !== 'assistant' || !e.text) continue;
+    const text = e.text
+      .replace(/```[\s\S]*?(```|$)/g, '\n')
+      .replace(/^[ \t]*\|.*$/gm, '')
+      // A heading or list item ends its sentence, or the pieces run together.
+      .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+[.)])[ \t]+(.*?)[:;,]?[ \t]*$/gm, (_, x: string) => (/[.?!]$/.test(x) ? x : `${x}.`))
+      .replace(/^[ \t]*>[ \t]?/gm, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*|__|`/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text) return text.length > RESULT_MAX ? `${text.slice(0, RESULT_MAX).replace(/\s+\S*$/, '')}\u2026` : text;
+  }
+  return '';
+}

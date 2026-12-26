@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, beside, canDrop, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, unfold, visible } from '../src/core/panes';
+import { add, beside, canDrop, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, unfold, visible } from '../src/core/panes';
 import type { Panes, Slots } from '../src/core/panes';
 
 const nameOf = (id?: string) => id?.toUpperCase() ?? 'session';
@@ -362,4 +362,32 @@ test('pane operations return independent arrays and round-trip through normalize
     assert.deepEqual(normalize(next), next);
   }
   assert.deepEqual(p, { slots: ['a', 'c', null, null], stacks: [['a'], ['b', 'c'], [], []] });
+});
+
+test('focusTracks: four windows, each quadrant', () => {
+  const slots: Slots = ['a', 'b', 'c', 'd'];
+  const near = (id: string, x: number, y: number) => {
+    const t = focusTracks(slots, id);
+    assert.ok(Math.abs(t.x - x) < 1e-9 && Math.abs(t.y - y) < 1e-9, `${id}: ${t.x} ${t.y}`);
+  };
+  near('a', 0.66, 0.68);
+  near('b', 0.34, 0.68);
+  near('c', 0.66, 0.32);
+  near('d', 0.34, 0.32);
+});
+
+test('focusTracks: a window that spans an axis leaves it even', () => {
+  const x = (slots: Slots, id: string) => { const t = focusTracks(slots, id); return [t.x, t.y].map((v) => +v.toFixed(2)); };
+  assert.deepEqual(x(['a', 'b', null, null], 'a'), [0.66, 0.5], 'side by side, left');
+  assert.deepEqual(x(['a', 'b', null, null], 'b'), [0.34, 0.5], 'side by side, right');
+  assert.deepEqual(x(['a', null, 'c', null], 'a'), [0.5, 0.68], 'stacked, top');
+  assert.deepEqual(x(['a', null, 'c', null], 'c'), [0.5, 0.32], 'stacked, bottom');
+  assert.deepEqual(x(['a', 'b', null, 'd'], 'a'), [0.66, 0.5], 'one tall and two: the tall one');
+  assert.deepEqual(x(['a', 'b', null, 'd'], 'b'), [0.34, 0.68], 'one tall and two: top right');
+  assert.deepEqual(x(['a', 'b', null, 'd'], 'd'), [0.34, 0.32], 'one tall and two: bottom right');
+});
+
+test('focusTracks: a lone window, or one that is not shown, changes nothing', () => {
+  assert.deepEqual(focusTracks(['a', null, null, null], 'a'), { x: 0.5, y: 0.5 });
+  assert.deepEqual(focusTracks(['a', 'b', null, null], 'z'), { x: 0.5, y: 0.5 });
 });

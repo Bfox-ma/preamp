@@ -30,6 +30,18 @@ export const quadArea = (qs: number[]): PaneArea => {
 
 export const cellsOf = (cells: (string | null)[], id: string) => cells.flatMap((c, q) => (c === id ? [q] : []));
 
+/** Focus mode: the large window's share of an axis, across and down. */
+const LARGE = { x: 0.66, y: 0.68 };
+/** Column and row shares (of the left column, the top row) with `id`'s window large. An axis it spans is even: there is nothing beside it to take room from. */
+export function focusTracks(slots: Slots, id: string): { x: number; y: number } {
+  const qs = cellsOf(slotCells(slots), id);
+  const share = (large: number, side: (q: number) => number) => {
+    const at = new Set(qs.map(side));
+    return at.size !== 1 ? 0.5 : at.has(0) ? large : 1 - large;
+  };
+  return { x: share(LARGE.x, (q) => q & 1), y: share(LARGE.y, (q) => q >> 1) };
+}
+
 /** A drop counts only when this app's own drag (`dragged`) started it and that session is still open. */
 export const canDrop = (known: ReadonlySet<string>, dragged: string, id = dragged): boolean => id === dragged && known.has(dragged);
 
