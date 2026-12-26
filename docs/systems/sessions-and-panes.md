@@ -74,6 +74,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   keyboard has the brighter inner line), a coral ring on one that needs you without it. The inactive pane stays live; only its prompt card and hint row dim, its placeholder
   reads `click or Ctrl+N to type here`, and a waiting box there is dimmed and capped in height with `❯ click or
   Ctrl+N to answer here` under it (a click focuses the pane and the box takes keys).
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a light 1px ring, and a waiting box keeps the capped height and the hint.
 - Small panes (container `pnx` under 760px): the step goes from the header, the status line keeps
   its first line and the prompt card sheds hints (composer-and-keys, Prompt card); under 680px the Ctrl key goes, under 600px the clock, under 560px the state word.
 - Ctrl+1-9 and Ctrl+Tab follow the rail's displayed order (`railOrder()`: grouped by project, see below); Ctrl+J walks every blocker in that order (in

@@ -15,21 +15,20 @@ Kept: 0026's document (order, words, collapsed groups, turn lines, the result li
 ([0007](0007-permission-boxes-replace-the-prompt.md), [0008](0008-esc-like-the-cli.md)).
 
 Changed, in `custom.css`:
-- **Prompt**: a filled bubble at the right, at most 85% of the row or 760px, with the send time and the hover actions under it.
+- **Prompt**: a filled bubble at the right (at the left in a chat over 1400px wide, where the right is too far from the reply), at most 85% of the row or 760px, with the send time and the hover actions under it.
   The row itself still spans the pane. The pinned prompt is the same fill as a rounded bar.
 - **Tool row and group**: one line of secondary and tertiary ink, no box, no line down the left. The lamp stays; a finished group shows its
   chevron only. Output starts under the tool's name, not under its argument. A file path keeps to one line and loses its start.
 - **Reply**: 15px / 1.6, 12px between paragraphs. The earlier replies of a turn step down in ink, not in opacity.
-- **Code and diff**: a 12px-corner well. Added and removed rows are tinted at 9%; the + and - carry the colour.
+- **Code and diff**: a 12px-corner well. Added and removed rows are tinted at 13%; the + and - and a line under the changed words carry the colour.
 - **Permission, plan and question box**: a raised card with one mark in the needs-you colour (shield, page, question mark) and the title in
-  the primary ink. The option under the cursor is lavender. The kind of ask is plain text, and a yellow pill only when it leaves the machine or the project.
+  the primary ink, then the file's name, then its folder. The option under the cursor has a lavender ring and number. The kind of ask is plain text, and a yellow pill only when it leaves the machine or the project.
 - **Prompt card**: 20px corners, card and strip as one surface, one lavender ring while it has the keyboard. Send is lavender once there is text.
 - **Start screen**: one 880px column of cards; the prompt card takes the same width there.
 
 ## Consequences
 
 - 0022 and 0026 still describe upstream's markup and behaviour. The look they describe is not this fork's.
-- In a very wide pane the bubble is far from the start of the reply, because the transcript has no reading width. The pinned
-  prompt repeats it at the left.
-- An unfocused pane is no longer dimmed: its text has to stay readable. The pane's fill and ring show which one has the keyboard.
-- The dock can no longer take the whole height of a short pane: the agents list under the prompt scrolls instead.
+- An unfocused pane is no longer dimmed: its text has to stay readable. A light ring shows which one has the keyboard.
+- In a short pane the prompt card always shows whole: the transcript gives way first, a long draft scrolls in its field, and the agents
+  become one row of pills. Below 320px the tip goes, below 270px the pinned prompt.

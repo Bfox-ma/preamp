@@ -10,7 +10,7 @@ What this fork changes about how the app looks, and where. Why: [ADR 0038](decis
 | Corners upstream writes as literals | the `:is(...)` lists in `custom.css`, one per radius |
 | Glows drawn with a literal shadow | the `box-shadow: none` lists in `custom.css` |
 | Labels, small text, meters, digits, keys, gutters, press and hover, popovers | the ADR 0039 part of `custom.css` |
-| Conversation, permission box, prompt card, start screen | the ADR 0040 part of `custom.css`, last in the file |
+| Conversation, permission box, prompt card, start screen | the end of `custom.css`, from the `--prompt-fill` rule on |
 | Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
 | Code comment colour | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
 | Display, Chassis, Glow and a project's Display not applied, pickers hidden | `FIXED_LOOK` in `src/renderer/src/Themes.tsx` |
@@ -51,13 +51,17 @@ tool rows use `--cli`, which is `--code-font`.
 ## Conversation
 
 - The prompt's bubble is `.you-line`; `.you-turn` stays the full row, because hover, jump and `content-visibility` work on it.
+- `--in-m` and `--in-p` are a transcript row's left margin and padding. The list that reads them names every kind of row: a new upstream row hangs off
+  Studio's line at the left until it is added.
 - `--r8-out` is where output starts, and `.cols-probe` measures the width output is folded at: change `.cli-well`'s padding and the
   probe's margin together.
 - `.cli-path` (`FILE_TOOLS` in `ui.tsx`) is right-to-left with the path in a `<bdi>`, so the ellipsis lands at the start and the path stays
   one text node, which find needs.
 - The mark on a permission box is `--ask-mark`, an SVG used as a mask.
-- The prompt card's ring is `::after` on `.composer`, reaching down over `.pc-strip` by the strip's height; with Later open, `.lt-tier` draws the top part.
-- `.fpcol-chat` is the `pnx` container for what is in it: the narrow-pane rules follow the chat's own width, not the pane's.
+- The prompt card's ring is `::after` on `.composer`, reaching down over `.pc-strip` by `--strip-h`; with Later open, `.lt-tier` draws the top part.
+- `.fpcol-chat` is the `pnx` container for what is in it: the narrow-pane rules follow the chat's own width, not the pane's. It is a size container, so what
+  grows in the dock (draft, queue, Later, `@` list, agents) is capped in `cqh`; the dock itself never shrinks and the transcript gives way. Something new that grows
+  there needs a cap too, or a short pane has to scroll to reach the prompt.
 
 ## Rules
 
