@@ -8,7 +8,7 @@ import { type ClosedRecords, capClosed, mergeClosed, pruneClosed, readClosed } f
 import { splitSwatch } from '../core/title';
 import type { SessionSummary } from './conversations';
 import { DEMO, SNAPSHOT } from './index';
-import { laterWriter } from './ports';
+import { laterWriter } from './laterwriter';
 
 const file = () => join(app.getPath('userData'), 'closed-names.json');
 const onDisk = (): ClosedRecords => {
@@ -21,8 +21,10 @@ const onDisk = (): ClosedRecords => {
 };
 let records: ClosedRecords | undefined;
 const load = () => (records ??= onDisk());
+/** Pruned in this run: still in the file until the next write, and another window may write them back. */
+const dropped = new Set<string>();
 /** Read again at each write: another window of the app may have added its own. */
-export const closedNamesWriter = laterWriter(file, () => JSON.stringify([...(records = mergeClosed(onDisk(), load()))]), 300);
+export const closedNamesWriter = laterWriter(file, () => JSON.stringify([...(records = mergeClosed(onDisk(), load(), dropped))]), 300, { whole: true });
 const keep = (next: ClosedRecords) => {
   records = capClosed(next);
   if (!DEMO && !SNAPSHOT) closedNamesWriter.schedule();
@@ -31,6 +33,7 @@ const keep = (next: ClosedRecords) => {
 export function keepClosed(id: string | undefined, { name, autoName, engine }: { name?: string; autoName?: string; engine?: 'codex' | 'antigravity' }) {
   if (!id) return;
   const now = Date.now();
+  dropped.delete(id);
   keep(new Map(load()).set(id, { name, autoName, engine, closedAt: now, at: now }));
 }
 /** A newer title was given elsewhere (/resume): the ones it closed with no longer count. */
@@ -40,7 +43,9 @@ export function dropClosedName(id: string) {
 }
 export function pruneClosedNames(ids: { has(id: string): boolean }) {
   const next = pruneClosed(load(), ids);
-  if (next !== load()) keep(next);
+  if (next === load()) return;
+  for (const id of load().keys()) if (!next.has(id)) dropped.add(id);
+  keep(next);
 }
 /** Whether a record's conversation is missing from a list, which is capped: then the transcripts themselves have to be asked. */
 export const closedMissing = (list: SessionSummary[]) => {

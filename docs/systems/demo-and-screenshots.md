@@ -33,7 +33,9 @@ What keeps a run away from this PC's conversations and app data:
 | `QUILL_SNAPSHOT=<png>` without demo | the same | none listed |
 | neither: `--user-data-dir=<folder>` | that folder, never an older install's (`OWN_PROFILE`) | what `CLAUDE_CONFIG_DIR` has. **Without it, the real ones** |
 
-So a throwaway run that is not a demo needs both `--user-data-dir=<folder>` and `CLAUDE_CONFIG_DIR=<an empty folder that exists>`. Codex's conversations are listed there only when `CODEX_HOME` is set as well, Antigravity's never.
+A named profile without `CLAUDE_CONFIG_DIR` reads this PC's real Claude conversations: that is what the app normally does, so an isolated run must set it.
+
+A throwaway run that is not a demo needs both `--user-data-dir=<folder>` and `CLAUDE_CONFIG_DIR=<an empty folder that exists>`. Codex's conversations are listed there only when `CODEX_HOME` is set as well, Antigravity's never.
 It still reads Codex's limits and gh's logins of this PC unless `CODEX_HOME` and `GH_CONFIG_DIR` point elsewhere, and may refresh the Start-menu shortcut (`ensureShortcut()`; `scripts/perf/launch.ts` stops that: `args` and `env` make this run).
 `closed-names.json` is in the app data of the run, like `lanes.json`.
 

@@ -40,3 +40,8 @@ test('a deleted transcript takes its record along; another Claude folder takes n
   assert.equal(pruneClosed(m, new Set(['other'])), m);
   assert.equal(pruneClosed(m, new Set(['a', 'b'])), m);
 });
+
+test('what this run pruned does not come back from the file', () => {
+  const disk = new Map([['a', rec(1)], ['b', rec(2)]]);
+  assert.deepEqual([...mergeClosed(disk, new Map([['a', rec(1)]]), new Set(['b'])).keys()], ['a']);
+});

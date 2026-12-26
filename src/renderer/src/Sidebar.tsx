@@ -527,8 +527,7 @@ function Projects({ L, model, stop, onOpen, events }: { L: LanesWire; model: Sid
   };
   return (
     <section className="sb-projs" aria-label="Projects" ref={box}>
-      {/* Stuck to the list's foot while its folders are below it. */}
-      <div className="sb-sec stick" onClick={(e) => e.target === e.currentTarget.firstChild && e.currentTarget.nextElementSibling?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' })}>
+      <div className="sb-sec" data-heading="projects">
         <h2>Projects</h2>
         <button className="sb-add" aria-label="New project" title="New project: a name, and any folders you like" onClick={openNewProject}>
           <Glyph n="plus" size={16} />
@@ -600,14 +599,31 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
   const minute = Math.floor(Date.now() / 60_000);
   const nav = useNav(L.focused);
   const [height, setHeight] = useState<number>();
-  useLayoutEffect(() => {
+  /** Projects starts below what shows: its heading stands under the list then, in room of its own, and brings you there. */
+  const [below, setBelow] = useState(false);
+  const foot = useRef<HTMLButtonElement>(null);
+  // Both against the list with that heading's room added, so neither its coming nor its going changes the answer.
+  const look = () => {
     const el = nav.box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setHeight(el.clientHeight));
-    ro.observe(el);
-    setHeight(el.clientHeight);
+    setHeight(el.clientHeight + (foot.current?.offsetHeight ?? 0));
+    const list = el.getBoundingClientRect();
+    const head = el.querySelector('[data-heading="projects"]')?.getBoundingClientRect();
+    setBelow(!!head && head.bottom > list.bottom + (foot.current?.getBoundingClientRect().height ?? 0) + 1);
+  };
+  const latest = useRef(look);
+  latest.current = look;
+  useLayoutEffect(look);
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(() => latest.current());
+    if (nav.box.current) ro.observe(nav.box.current);
     return () => ro.disconnect();
   }, []);
+  const toProjects = (byKey: boolean) => {
+    const first = nav.box.current?.querySelector<HTMLElement>('[data-project]');
+    first?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    if (byKey) first?.focus({ preventScroll: true });
+  };
   const room = roomFor(L, height);
   const [extra, setExtra] = useState(0);
   const model = useSidebarModel(L, room + extra);
@@ -742,7 +758,7 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
           </div>
         </div>
       )}
-      <div className="sb-lib" {...nav.bind}>
+      <div className="sb-lib" onScroll={look} onTransitionEnd={look} {...nav.bind}>
         {filtering ? (
           <section aria-label="Found">
             {hits.map((l) => row(l.id))}
@@ -778,6 +794,11 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
           </>
         )}
       </div>
+      {below && (
+        <button ref={foot} className="sb-sec sb-below" title="Go to your projects" onClick={(e) => toProjects(e.detail === 0)}>
+          Projects
+        </button>
+      )}
     </>
   );
 });
@@ -983,8 +1004,13 @@ function useHiddenAsks(box: React.RefObject<HTMLDivElement | null>, lanes: LaneS
     if (box.current) ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
-  // The nearest one first.
-  return { ...at, look, show: (end: 'up' | 'down') => past(end).at(end === 'up' ? -1 : 0)?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }) };
+  /** The nearest one first. By key the keyboard goes along: the marker you pressed is gone once the tile shows. */
+  const show = (end: 'up' | 'down', byKey: boolean) => {
+    const t = past(end).at(end === 'up' ? -1 : 0);
+    t?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    if (byKey) t?.focus({ preventScroll: true });
+  };
+  return { ...at, look, show };
 }
 
 /** The sidebar as a 56px strip (window under STRIP_BELOW, two windows or more, or your pick). The same order and drags. */
@@ -1031,7 +1057,7 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
       </button>
       <i className="sb-hr" />
       <div className="sb-tilebox">
-      {edge.up && <button className="sb-edge up" aria-label="A session above needs you" title="A session above needs you" onClick={() => edge.show('up')} />}
+      {edge.up && <button className="sb-edge up" aria-label="A session above needs you" title="A session above needs you" onClick={(e) => edge.show('up', e.detail === 0)} />}
       <div className="sb-tiles" onScroll={edge.look} {...nav.bind} {...drop.bind}>
         {shown.map((l, i) => {
           const { name, swatch } = nameOf(l);
@@ -1082,7 +1108,7 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, close,
           );
         })}
       </div>
-      {edge.down && <button className="sb-edge down" aria-label="A session below needs you" title="A session below needs you" onClick={() => edge.show('down')} />}
+      {edge.down && <button className="sb-edge down" aria-label="A session below needs you" title="A session below needs you" onClick={(e) => edge.show('down', e.detail === 0)} />}
       </div>
       <i className="sb-hr" />
       <button ref={folder} className="sb-ib" aria-label="Projects" aria-haspopup="dialog" aria-expanded={projects} title="Projects and their earlier sessions" onMouseDown={(e) => e.preventDefault()} onClick={() => setProjects((v) => !v)}>

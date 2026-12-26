@@ -10,14 +10,14 @@ A session you closed was only reachable from a blank session's start screen or `
 
 ## Decision
 
-**Recents**: every open session, the newest on top, then the four you closed last (by when you closed them), then "N earlier", which lists ten more there with each press. A click on a
+**Recents**: every open session, the newest on top, then the four you had last (by the later of its last turn and the moment its session closed), then "N earlier", which lists ten more there with each press. A click on a
 closed one opens it as a tab of the window you are in. **Projects** below: your projects as folders, closed until you open them, each with the rest of its closed
 conversations by date; those in no project are under Unsorted. Nothing is listed twice: a conversation is in Recents or in its project.
 
 - **Order**: nothing moves when a state changes (0004 stands). A new session goes on top, you drag the open ones, pinned ones come first. Ctrl+1-9, Ctrl+Tab, Ctrl+J and the strip follow it.
 - **Row**: 32px, one line: the title's emoji, else the tab colour as a small square, else a quiet dot; the name; at the end only a state that says something (working, needs you, finished
   and unread, stopped, at a limit). A session that needs you has the one second line there is, its ask. Everything else is in the hover card and the right-click menu. Round and coloured is a state, at the end; a colour you picked is square, at the start.
-- **A short window** gives up closed rows, never open ones: 4, then 2, then none. The Projects heading stays at the list's foot while its folders are below it.
+- **A short window** gives up closed rows, never open ones: 4, then 2, then none. While the projects are below what shows, their heading stands under the list, in room of its own.
 - **One activity mark**, the Tide: one whole wavelength in two tones, pale blue on the crest and lavender in the trough. It replaces the braille wave in the sidebar, the tabs, the working
   line, the Changes record and named sessions. The window title keeps the braille wave: it can hold only text.
 - **Limits** are at the bottom, a line per AI with the highest reading of its accounts; a click opens a card with a line for every account; pace, time left and session counts are behind its Details. They are looked at now and then, the sessions all the time.

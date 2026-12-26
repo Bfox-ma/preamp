@@ -2,7 +2,6 @@
 // (~/.claude/projects, cached per folder and scope) and the prompt history (~/.claude/history.jsonl, read
 // incrementally). No Electron imports, so scripts can time it.
 import { listSessions } from '@anthropic-ai/claude-agent-sdk';
-import { watch } from 'node:fs';
 import { open as openFile, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
@@ -109,26 +108,6 @@ function projectIndex(root: string): Promise<Map<string, string>> {
 
 /** Every transcript's id, as it is now. */
 export const transcriptIds = (root: string): Promise<{ has(id: string): boolean }> => ((indexCache = undefined), projectIndex(root));
-
-/**
- * Calls changed when a transcript appears or goes, or an archive record is written, whoever did it: the CLI deletes and
- * renames too. Not when one grows, which a running turn does many times a second. False when there is no folder yet.
- */
-export function watchConversations(root: string, changed: () => void): boolean {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    const w = watch(root, { recursive: true }, (type, name) => {
-      if (!name || !(type === 'rename' ? /\.jsonl$/i : /[\\/]archived\.json$/i).test(name)) return;
-      clearTimeout(timer);
-      timer = setTimeout(changed, 300);
-    });
-    w.on('error', () => w.close());
-    w.unref();
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 const slug = (cwd: string) => cwd.replace(/[^A-Za-z0-9]/g, '-');
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;

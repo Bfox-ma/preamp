@@ -166,7 +166,7 @@ back from the end of the transcript instead of copying it.
 | `src/main/conflicts.ts` | files two sessions edited (`conflictsOf()`), a pending edit's hunks and conflict (`editHunks()`, `existingLines()`, `pendingConflict()`), the away recap (`recapOf()`, `markSeen()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/trust.ts` | hidden characters in a project's instructions (`scanTrust()`) and workspace trust (`trustNoteFor()`, `checkTrust()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/limits.ts` | a session moving to another account when its own runs out (`onLimitHit()`, `handoffOptions()`, `continueOn()`), polling plan usage (`pollUsage()`, `pingUsage()`, `syncUsage()`) | [accounts-and-limits](systems/accounts-and-limits.md) |
-| `src/main/ports.ts` | lane-pids.json for ports.ps1 (`writePids()`), `laterWriter()` (debounced atomic state files), the dev port scan (`scanPorts()`) | [dev-servers](systems/dev-servers.md) |
+| `src/main/ports.ts` | lane-pids.json for ports.ps1 (`writePids()`), the dev port scan (`scanPorts()`) | [dev-servers](systems/dev-servers.md) |
 | `src/main/demo.ts` | demo data for screenshots: `seedDemo()`, `demoAgentTicker()` (no Claude calls, no real files) | [demo-and-screenshots](systems/demo-and-screenshots.md) |
 | `src/main/ipc-files.ts` | IPC: the file explorer, read / write / revert / watch / diff of session files (through `insideRoot()`), `HIDDEN`, `gitAt()` | [files-and-editor](systems/files-and-editor.md) |
 | `src/main/ipc-settings.ts` | IPC: notes, added folders, settings editing (`editSettings()`, `editJson()`, `settingsLayers()`), /permissions rules, /memory files, /status, /config (`configRows()`, `configWrite()`) | [commands](systems/commands.md) |
@@ -178,7 +178,7 @@ back from the end of the transcript instead of copying it.
 | `src/main/ipc-usage.ts` | IPC: the Usage screen and limit pace, the context report, GitHub accounts and logins, terminals, session records | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/main/ipc-git.ts` | IPC: commits and PRs named in chat (ADR 0027), the project brief and summary, Details' Git (`laneGitInfo`, `laneGitAction`) and Scripts (`laneScripts`) | [projects](systems/projects.md) |
 | `src/main/ipc-start.ts` | IPC: the start screen's recent projects, pointing a blank session at a folder (`retarget()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/main/userprojects.ts` | your projects (name, colour, note, folders, Display), each session's project, the rail's Flat / Projects view (`userProjects`, `projectForFolder`, `seedProjects`) | [projects](systems/projects.md) |
+| `src/main/userprojects.ts` | your projects (name, colour, note, folders, Display), each session's project (`userProjects`, `projectForFolder`, `seedProjects`) | [projects](systems/projects.md) |
 | `src/main/ipc-accounts.ts` | IPC: accounts, new projects, the setup-token terminal, Later prompts, session colour and duplicate | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/main/ipc-worktrees.ts` | IPC: worktree sessions: new, move, Merge, Discard, the sweep (`sweepAll()`, `dropIfUntouched()`) | [worktrees](systems/worktrees.md) |
 | `src/main/ipc-servers.ts` | IPC: the Servers screen and server rows, renaming, archiving, listing and previewing conversations, the status-bar `notice()` | [dev-servers](systems/dev-servers.md) |
@@ -208,6 +208,8 @@ back from the end of the transcript instead of copying it.
 | `src/main/exec.ts` | `execOff()`: main's short child processes (git, gh, netstat, the port PowerShell lookup, `claude auth status`, the status line command) started from the exec worker so a Windows spawn never blocks main's event loop; falls back to `execFile` on main | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/exec-worker.ts` | the worker thread `execOff()` (exec.ts) hands those runs to (stdin input and shell command lines included) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/conversations.ts` | the /resume list (`conversations()`, cached per folder and scope) and prompt history (`promptHistory()`, appended part only) from Claude Code's files | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/main/convwatch.ts` | hears when saved conversations appear, go or are archived (`watchConversations()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/main/laterwriter.ts` | small state files: debounced, atomic, flushed on quit (`laterWriter()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/closednames.ts` | the names closed sessions had in the app and when they closed (closed-names.json), put on the sidebar's list and back on a reopened session | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/main/statusline.ts` | runs the user's Claude Code `statusLine.command` per session | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/preload/index.ts` | the `window.quill` API: one forwarder per channel of the contract, plus the event subscriptions | this page |

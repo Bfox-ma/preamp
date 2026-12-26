@@ -41,9 +41,9 @@ export function capClosed(m: ClosedRecords, keep = KEEP_CLOSED): ClosedRecords {
   return new Map([...m].sort(([, a], [, b]) => b.closedAt - a.closedAt).slice(0, keep));
 }
 
-/** Another window of the app may have written since: per conversation, the newer record. */
-export function mergeClosed(a: ClosedRecords, b: ClosedRecords): ClosedRecords {
-  const out = new Map(a);
+/** Another window of the app may have written since: per conversation, the newer record. dropped: pruned here, which the file does not know yet. */
+export function mergeClosed(a: ClosedRecords, b: ClosedRecords, dropped?: ReadonlySet<string>): ClosedRecords {
+  const out = new Map([...a].filter(([id]) => !dropped?.has(id)));
   for (const [id, r] of b) if ((out.get(id)?.at ?? 0) <= r.at) out.set(id, r);
   return capClosed(out);
 }

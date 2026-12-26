@@ -5,7 +5,8 @@ import { addLane, byId, DEMO, DEV, engineFor, focusLane, isDir, type Lane, laneN
 import { allServers, type DevServer, restartServer, serverLog, serverLogFile } from './devservers';
 import { closedMissing, closedName, dropClosedName, named, pruneClosedNames } from './closednames';
 import { demoConversations, reopenDemo } from './demo';
-import { conversations, invalidateConversations, type ResumeScope, type SessionSummary, transcriptIds, watchConversations } from './conversations';
+import { conversations, invalidateConversations, type ResumeScope, type SessionSummary, transcriptIds } from './conversations';
+import { watchConversations } from './convwatch';
 import type { ReopenReply } from '../core/pastlist';
 import { cleanPrompt, locateTranscript, transcriptFile } from '../core/session';
 import { dirname, join } from 'node:path';
@@ -143,7 +144,9 @@ handle('listSessions', (laneId?: string, scope: ResumeScope = 'folder'): Promise
 /** What the sidebar was last sent, by id: reopenConversation takes the folder and the agent from here, not from the window. */
 const known = new Map<string, SessionSummary>();
 let pastRev = 0;
-let watching = false;
+let watcher: { close(): void } | undefined;
+/** On quit: its handle and its timers. */
+export const stopWatching = () => watcher?.close();
 /** The saved conversations changed: the window reads them again. others: one of Codex's or Antigravity's did. */
 export function pastChanged({ closedLane, others }: { closedLane?: string; others?: boolean } = {}) {
   invalidateConversations();
@@ -159,7 +162,7 @@ handle('pastConversations', async (others: boolean) => {
   };
   if (DEMO || SNAPSHOT) return send(DEMO ? named(demoConversations()) : []);
   const root = projectsDir();
-  watching ||= watchConversations(root, () => pastChanged());
+  watcher ??= watchConversations(root, () => pastChanged());
   const claude = await conversations(root, DEV, 'all', true).catch(() => [] as SessionSummary[]);
   if (!others) return send(named(claude));
   if (closedMissing(claude)) pruneClosedNames(await transcriptIds(root));

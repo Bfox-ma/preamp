@@ -1180,13 +1180,14 @@
 :root[data-theme="night"] .sb-main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 :root[data-theme="night"] .sb-lists { flex: calc(1 - var(--rail-files, 0)) 1 0; min-height: 90px; display: flex; flex-direction: column; }
 :root[data-theme="night"] .sb-main > .rail-files { min-height: 72px; }
-:root[data-theme="night"] .sb-lib { flex: 1 1 0; min-height: 0; overflow: hidden auto; padding: 0 0 8px 8px; scrollbar-gutter: stable; scroll-padding-block: 8px 34px; }
+:root[data-theme="night"] .sb-lib { flex: 1 1 0; min-height: 0; overflow: hidden auto; padding: 0 0 8px 8px; scrollbar-gutter: stable; scroll-padding-block: 8px; }
+:root[data-theme="night"] .sb-below { flex: none; width: calc(100% - 16px); margin: 0 8px; font: 500 12px/18px var(--ui-font); color: var(--ink-3); text-align: left; transition: color 0.18s var(--ease-out); }
+:root[data-theme="night"] .sb-below:hover { color: var(--ink-0); }
 :root[data-theme="night"] .sb-lib::-webkit-scrollbar { width: 8px; }
 :root[data-theme="night"] .sb-lib::-webkit-scrollbar-thumb { border-width: 2px; }
 
 :root[data-theme="night"] .sb-sec { display: flex; align-items: center; height: 30px; padding: 0 4px 0 12px; }
 :root[data-theme="night"] .sb-projs { display: contents; }
-:root[data-theme="night"] .sb-lib > .sb-projs > .stick { position: sticky; bottom: -8px; z-index: 2; margin-top: 2px; background: var(--st-bg); cursor: pointer; }
 :root[data-theme="night"] .sb-sec > h2 { flex: 1; margin: 0; font: 500 12px/18px var(--ui-font); color: var(--ink-3); }
 :root[data-theme="night"] .sb-add { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r7, 7px); color: var(--ink-3); opacity: 0; transition: opacity 0.18s var(--ease-out), background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] :is(.sb-sec:hover > .sb-add, .sb-add:focus-visible) { opacity: 1; }
@@ -1302,16 +1303,14 @@
 :root[data-theme="night"] .rail.rail-strip.sb-strip::before { content: none; }
 :root[data-theme="night"] .sb-strip > .sb-ib { width: 40px; height: 36px; }
 :root[data-theme="night"] .sb-hr { flex: none; width: 24px; height: 1px; margin: 6px 0; background: var(--st-line-3); }
-:root[data-theme="night"] .sb-tilebox { position: relative; flex: 0 1 auto; min-height: 84px; align-self: stretch; display: flex; flex-direction: column; }
+:root[data-theme="night"] .sb-tilebox { flex: 0 1 auto; min-height: 84px; align-self: stretch; display: flex; flex-direction: column; }
 :root[data-theme="night"] .sb-tiles { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 1px 0; overflow: hidden auto; scrollbar-width: none; animation: sb-more linear both; animation-timeline: scroll(self); }
 /* Tiles past the edge: as wt-more, the fade is gone while they all fit. */
 @keyframes sb-more { from { mask-image: linear-gradient(#000 calc(100% - 24px), transparent); } to { mask-image: linear-gradient(transparent, #000 24px); } }
-:root[data-theme="night"] .sb-edge { position: absolute; z-index: 1; left: 50%; width: 40px; height: 14px; margin-left: -20px; }
+:root[data-theme="night"] .sb-edge { position: relative; flex: none; align-self: center; width: 40px; height: 14px; border-radius: var(--r5, 5px); }
 :root[data-theme="night"] .sb-edge::after { content: ''; position: absolute; left: 12px; right: 12px; height: 3px; border-radius: 2px; background: var(--need); }
-:root[data-theme="night"] .sb-edge.up { top: 0; }
-:root[data-theme="night"] .sb-edge.down { bottom: 0; }
-:root[data-theme="night"] .sb-edge.up::after { top: 0; }
-:root[data-theme="night"] .sb-edge.down::after { bottom: 0; }
+:root[data-theme="night"] .sb-edge.up::after { top: 4px; }
+:root[data-theme="night"] .sb-edge.down::after { bottom: 4px; }
 :root[data-theme="night"] .sb-tile { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r10, 10px); font-size: 18px; line-height: 24px; color: var(--ink-1); transition: background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] .sb-tile:is(:hover, .lit) { background: var(--st-hover); }
 :root[data-theme="night"] .sb-tile.on { background: var(--raised); }
