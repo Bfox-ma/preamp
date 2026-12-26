@@ -43,7 +43,7 @@ export const MODES: PermissionMode[] = ['default', 'acceptEdits', 'plan', 'auto'
 const EFFORTS: (EffortLevel | 'default')[] = ['default', 'low', 'medium', 'high', 'xhigh', 'max'];
 /** Short names /model takes (Claude Code's aliases); any full model id works too. */
 const MODEL_ALIASES = ['default', 'opus', 'sonnet', 'haiku', 'fable', 'opus[1m]'];
-/** The last command list any session got from Claude Code: a new session's '/' menu starts from it. */
+/** The last command list any session got from Claude Code, without what only its folder has: a new session's '/' menu starts from it. */
 let lastCommands: SlashCommand[] = [];
 
 /** Kept across /clear (reset): the session's settings, not its conversation. */
@@ -467,7 +467,7 @@ export class Session implements Engine {
     if (this.disposed || this.state.follow) return;
     // Not before a pending rewind/fork's first message: that process would take the fork's place.
     const free = () => !this.state.busy && !this.loading && !this.resumePlan && !this.state.follow;
-    // Until it reports, the menu shows the last list any session got (State.commands starts from it).
+    // Until it reports, the menu shows lastCommands (State.commands starts from it).
     const q = this.q ?? (free() ? await this.startSoon(free, true) : undefined);
     if (!q) return;
     try {
@@ -481,7 +481,7 @@ export class Session implements Engine {
   private setCommands(list: SlashCommand[]) {
     if (!Array.isArray(list) || !list.length) return;
     this.state.commands = list;
-    lastCommands = list;
+    lastCommands = list.filter((c) => !/\((project|project, gitignored|MCP)\)$/.test(c.description ?? '') && !/^\/?mcp__/.test(c.name));
     this.emit();
   }
 

@@ -119,7 +119,7 @@ const collabInput = (item: any) => {
 /** A pasted image as Codex input (a data URL; no temp file to clean up). */
 const imageInput = (i: PromptImage) => ({ type: 'image', url: `data:${i.mediaType};base64,${i.data}` });
 /** Commands this engine runs itself, listed in the / menu beside Codex's skills. */
-const OWN_COMMANDS = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '' }];
+const OWN_COMMANDS = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '', builtin: true }];
 type Live = { entry: Entry; call?: ToolCall; text?: string; out?: string; started: number; changes?: Change[] };
 
 export class CodexEngine implements Engine {

@@ -76,7 +76,7 @@ export function acpInitialMode(mode?: State['mode']): State['mode'] {
 }
 const modeOf = (id: string): State['mode'] => (Object.entries(MODE_IDS).find(([, v]) => v === id)?.[0] as State['mode']) ?? 'default';
 /** Commands this engine answers itself, listed in the / menu ahead of agy's own. */
-const OWN_COMMANDS: State['commands'] = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '' }];
+const OWN_COMMANDS: State['commands'] = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '', builtin: true }];
 /** What a conversation is asked for when agy has no /compact of its own. */
 const SUMMARY_ASK = `Write a handoff summary of this conversation, so that someone who has not read it can carry on the work. Without tools and without changing anything. Under short headings: the goal, decisions made and why, what is done, the files that changed, what is left, and anything the user asked to be kept in mind. Be concise and concrete (paths, names, commands). Only the summary.`;
 const NOT_HERE = (what: string) => `${what} is not available in an Antigravity session yet.`;
