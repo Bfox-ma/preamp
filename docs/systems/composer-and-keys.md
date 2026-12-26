@@ -173,8 +173,8 @@ reset to the tag `before-prompt-card`.
   background)` sits under the running shell row (`RunningLine`).
 - The spinner line is `<frame> <Verb>… (time · ↓ tokens)` in #88C0D0: frames `· ✢ * ✶ ✻ ✽` there and back,
   120 ms; the verb from Claude Code's 187 (`SPINNER_VERBS`). No hints inside the brackets.
-- The pane header is one line with live state (pane design B, 2026-11-15): lamp, name, folder · branch, clock
-  and current step, ports, tabs, split / close. Details: [sessions-and-panes](sessions-and-panes.md).
+- The pane header is one line: the window's session tabs, then live state, clock, current step and folder · branch, the
+  views, split / close. Details: [sessions-and-panes](sessions-and-panes.md).
 
 ## Fullscreen behaviour, terminal parity (build 5, 2026-11-14)
 - Ctrl+O is transcript mode (`transcriptMode` in `Pane`): every row ungrouped, the prompt hidden, a dim top

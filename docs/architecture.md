@@ -86,8 +86,8 @@ back from the end of the transcript instead of copying it.
   so every label on screen ticks in the same render.
 - **Clicks land before the wire.** A click shows its effect in the frame it lands in; main's push confirms it.
   `focusSession()` (`instant.ts`) sets App's `focusIntent` and sends `focusLane`; `doClose()` adds the session to
-  `closing` and, when it was focused, focuses the session main would pick (`focusAfterClose()`, main's
-  `closeLane` rule) before sending `closeLane`, so main's answer agrees. `optimisticLanes()` folds both into the
+  `closing` and, when it was focused, focuses the next tab of its window, else the session main would pick (`focusAfterClose()` in `src/core/panes.ts`, main's
+  `closeLane` rule), before sending `closeLane`, so main's answer agrees. `optimisticLanes()` folds both into the
   `L` everything renders from (the same object while nothing is pending; rows keep their identity). Each intent
   clears when the wire agrees, or after `INTENT_MS` (1.5 s), which puts back what main has. A picked session
   whose state has not arrived yet shows its header at once (`PaneShell`); its pane mounts with the push.
@@ -105,7 +105,8 @@ back from the end of the transcript instead of copying it.
 - `src/main/index.ts`: `wire()`, `patch()`, `flush()`, `addLane()`, `closeLane()`
 - `src/shared/ipc.ts`: `Invoke`, `Send`, `Push`, `Events`, `QuillApi`
 - `src/main/ipc.ts`: `handle()`, `on()`, `push()`
-- `src/renderer/src/App.tsx`: `App`, `applyWire()`, `shareState()`, `shareLanes()`, `KEEP_RECENT`, `KEEP_MOUNTED`, `DETAILS_KEYS`, `optimisticLanes()`, `focusAfterClose()`
+- `src/renderer/src/App.tsx`: `App`, `applyWire()`, `shareState()`, `shareLanes()`, `KEEP_RECENT`, `KEEP_MOUNTED`, `DETAILS_KEYS`, `optimisticLanes()`
+- `src/core/panes.ts`: `Panes`, `follow()`, `focusAfterClose()`
 - `src/renderer/src/Pane.tsx`: `Pane`, `PaneShell`, `ResumingLine`
 - `src/renderer/src/Transcript.tsx`: `Transcript`
 
@@ -211,7 +212,7 @@ back from the end of the transcript instead of copying it.
 | `src/main/ipc.ts` | typed `handle()` / `on()` / `push()` over Electron's IPC, checked against the contract | this page |
 | `src/renderer/index.html` | renderer page shell and content security policy | this page |
 | `src/renderer/src/main.tsx` | React root, bundled fonts, uncaught-error logging | this page |
-| `src/renderer/src/App.tsx` | the app shell: pane layout (slots, drag to split), the wire as the window keeps it (`applyWire()`), optimistic focus / close, copy-on-select, global keys | most |
+| `src/renderer/src/App.tsx` | the app shell: windows and their tabs (`work`, `wins`), drag to split,, the wire as the window keeps it (`applyWire()`), optimistic focus / close, copy-on-select, global keys | most |
 | `src/renderer/src/Pane.tsx` | one session on screen (`Pane`): pane header, plate (transcript, prompt area, hint row), Changes tab, preview column; `PaneShell` before its state arrives | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Transcript.tsx` | the transcript: the memoised row list (`Transcript`), entries (`EntryView`), tool rows and output (`CallView`, `ToolRow`, `ToolOutput`, `GroupRow`), the width probe (`ColsProbe`, `useCols()`), the spinner line (`Working`) | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/TurnBar.tsx` | the pinned prompt (`StickyPrompt`): its one line, the card on hover, the turn index (`TurnIndex`) | [chat-transcript](systems/chat-transcript.md) |
@@ -225,6 +226,7 @@ back from the end of the transcript instead of copying it.
 | `src/renderer/src/TuningDial.tsx` | Studio's working animation instead of the wave: an FM tuning dial on the prompt card's top rule whose LED pointer seeks with the turn (`TuningDial`, `Pulse`); not mounted on this fork (ADR 0039) | [composer-and-keys](systems/composer-and-keys.md) |
 | `src/renderer/src/Themes.tsx` | `FIXED_LOOK`: this fork's one look, set on `<html>` by `applyStoredPalette()`. Upstream's Display, Chassis and Glow (`PALETTES`, `CHASSIS`, `GLOWS`), their pickers (`LookPickers`) and a project's own Display (`useDisplayScope()`, `PaneDisplay`), kept but not applied, the colours for canvases (`termTheme()`, `useLookKey()`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/WordsSettings.tsx` | Settings > Chat, Words: the working-line and turn-line word lists, yours / Claude Code's / both (`WordsSettings`) | [accounts-and-limits](systems/accounts-and-limits.md) |
+| `src/renderer/src/WindowTabs.tsx` | a window's session tabs in the pane header (`WindowTabs`), the + menu; reads the windows from `App` through `WindowTabsCtx` (ADR 0043) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/renderer/src/Welcome.tsx` | first launch (design S1 / W1 / F1): the welcome sheet with four setup checks, the spotlight tour and Help > All features (`Onboarding`); shown once per machine, never in demo runs | [demo-and-screenshots](systems/demo-and-screenshots.md) |
 | `src/renderer/src/Draft.tsx` | the draft tool's row and editable card (`DraftRow`), edits per call for the app session, the pane's session for them (`DraftLane`) | [chat-transcript](systems/chat-transcript.md) |
 | `src/renderer/src/Start.tsx` | what a blank session shows: the start screen (`Start`, over `Home`) and the model-successor notice | [sessions-and-panes](systems/sessions-and-panes.md) |
@@ -282,7 +284,7 @@ back from the end of the transcript instead of copying it.
 | `src/core/titletail.ts` | a conversation's newest `custom-title`, read from its transcript while the session is open (`TitleTail`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/title.ts` | session name precedence (`pickName()`), which titles count as yours (`customTitleFor()`) and leading title swatches (`splitSwatch()`); main only | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/rowname.ts` | a session's name in a rail row: beside its swatch (`rowText()`), its two letters in the strip (`stripLabel()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/core/panes.ts` | pure quadrant geometry, drop previews, and the `Panes` tab model with immutable tab and layout operations | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/core/panes.ts` | windows and their tabs, pure: the `Panes` model, the focus rule (`follow()`), layout changes, quadrant geometry, what a drop does | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/wave.ts` | the Fine wave frames and still marks, shared by the rail, the window title and the working line | ADR 0024 |
 | `src/core/words.ts` | Settings > Chat, Words: the word lists (`Words`), cleaning (`cleanWords()`) and picking (`wordPool()`, `pickWord()`); main keeps them in words.json | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/icons.tsx` | the icon set (`Ico`): one 1px line on a 13px pixel grid, always drawn at 13px; every chrome icon comes from here | ADR 0023 |
@@ -345,7 +347,8 @@ brackets where it differs.
 | project group | a project heading in the rail with its sessions under it |
 | work area | the middle: every pane together |
 | pane | one session's area; split = two, grid = up to four |
-| pane header | the bar at the top of a pane: name over folder and branch, state and current step, the tabs with their lamps, split, close |
+| window tabs | the sessions a pane holds, one in view (`WindowTabs`); not the Chat / Changes / Terminal tabs |
+| pane header | the bar at the top of a pane: the window's tabs, state, step, folder and branch, Chat / Changes / Terminal, split, close |
 | plate | the area inside a pane that holds the transcript and prompt area (the "inner terminal background"): frameless on its own (the glass, fine grain, edge vignette); in a split, each pane is a neutral card, the one with the keyboard brighter |
 | transcript | the conversation itself, drawn like terminal Claude Code |
 | now header | the pinned prompt: the one line at the top of the plate with the prompt you read under, the live step, the time and the turn index |

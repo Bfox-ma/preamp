@@ -1,8 +1,8 @@
 # The fork's look
 
 What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
-[ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md) and
-[ADR 0042](decisions/0042-rail-and-no-title-row.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+[ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md),
+[ADR 0042](decisions/0042-rail-and-no-title-row.md) and [ADR 0043](decisions/0043-tabs-in-a-window.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
 
 | What | Where |
 |---|---|
@@ -13,6 +13,7 @@ What this fork changes about how the app looks, and where. Why: [ADR 0038](decis
 | Labels, small text, meters, digits, keys, gutters, press and hover, popovers | the ADR 0039 part of `custom.css` |
 | Conversation, permission box, prompt card, start screen | the end of `custom.css`, from the `--prompt-fill` rule to the window edges |
 | Window edges, the rail, the menu list | the end of `custom.css` (ADR 0042) |
+| A window's header and tabs, the drop zones | the Window tabs part of `custom.css` (ADR 0043) |
 | Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
 | Code comment colour | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
 | Display, Chassis, Glow and a project's Display not applied, pickers hidden | `FIXED_LOOK` in `src/renderer/src/Themes.tsx` |
@@ -57,6 +58,14 @@ tool rows use `--cli`, which is `--code-font`.
   size of Windows' own buttons. Nothing goes under them: `--cap-over` is how far they reach past Details.
 - `.mbar` takes no transform, filter or backdrop-filter: its menus are `position: fixed` inside it.
 - A row's state is a mark at its end; in the collapsed rail a ring (`rl-is-*`).
+
+## Window header and tabs
+
+- `.wt-*` is the strip of sessions; upstream's `.pnx-head .tabs` is Chat / Changes / Terminal.
+- A tab has a `width`, not a flex-basis: it is a size container (`wt`), so its content counts for nothing in the strip's own width.
+- Shrink is 8 for a tab, 1 for the one in view. They must add up to 1 or more, or the strip overflows instead of shrinking.
+- `.pnx-pad` keeps 28px of the header free of tabs and buttons at every width. `.pnx-info` wraps what does not fit out of sight: DOM order is the priority.
+- Nothing in the header may appear or change width when a window gets the focus: a second click would land on it.
 
 ## Conversation
 

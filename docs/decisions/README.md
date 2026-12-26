@@ -52,3 +52,4 @@ with the folder; a Superseded ADR comes off the list).
 - [0040](0040-calm-conversation.md) this fork's conversation: prompts as bubbles at the right, tool rows without boxes, a raised permission card, one rounded prompt card (amends the look of 0022 and 0026)
 - [0041](0041-user-titles.md) a title you or your hook set names the session, above the generated name; an emoji only inside such a title, drawn as the row's swatch
 - [0042](0042-rail-and-no-title-row.md) this fork has no title row: menus behind the rail's Menu key, limits as a table in the rail head, swatch-first session rows; pane headers never drag the window (amends 0020 and the row layout of 0004)
+- [0043](0043-tabs-in-a-window.md) a window holds several sessions as tabs; focusing a session shows it where it is a tab, else adds it to the focused window; drops add a tab, swap is the band at the bottom (amends 0005)

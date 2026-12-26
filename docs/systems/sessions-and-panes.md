@@ -30,7 +30,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   keeps it.
 - Swatch: when a rename or custom title opens with exactly one emoji, `LaneSummary.swatch` has it (`splitSwatch()`).
   It leads the rail row (`src/core/rowname.ts`) and is all the strip shows of the session. `LaneSummary.name` keeps the emoji,
-  so the pane header, window title, hover card and search show it too. It never changes the tab colour.
+  so the window title, hover card and search show it too; a tab draws it as its swatch. It never changes the tab colour.
 - Each Claude process gets `QUILL_LANE=<id>` plus the account's env, so hooks and scripts can tell
   which session they run in.
 - Lazy start: showing, focusing, restoring or loading a session never starts its Claude process. It starts
@@ -47,27 +47,45 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 
 ## Panes (renderer)
 
-- `App` keeps `slots` (four quadrants: top-left, top-right, bottom-left, bottom-right, each a session or
-  empty; `Slots`) and derives `panes`, the sessions in reading order (at most `MAX_PANES` = 4, ADR 0005
-  amendment 2026-11-15). It tells main which are visible (`setPanes` channel, also capped at four); main only
-  pushes `state`/`entries` for visible sessions.
-- Layout (`slotCells()`): an empty quadrant belongs to the pane above or below it, else to the one beside it,
-  so every filling is rectangles: `[A,B,_,_]` side by side, `[A,_,B,_]` stacked, `[A,B,_,C]` one tall pane and
-  two, four the 2x2 grid; a lone session sits in slot 0 (`tidySlots()`) and fills the area. `packSlots()`
+- A window (a pane) holds one or more sessions as tabs, one in view ([ADR 0043](../decisions/0043-tabs-in-a-window.md)). `App` keeps one
+  value, `work: Panes` (`src/core/panes.ts`, pure and tested): `stacks`, the tabs of each quadrant (top-left, top-right,
+  bottom-left, bottom-right), and `slots`, the tab in view of each. A session is in one window at most. Everything reads `wins`, which is
+  `work` without the sessions that are gone (`settle()`); `slots` and `panes` (the sessions in view, in reading order, at
+  most `MAX_PANES` = 4) come from it. Only those in view go to main (`setPanes`, capped at four), which pushes `state` / `entries` for
+  them alone. Tabs are not saved: a restart opens one window, as before.
+- **The focus rule** (`follow()`): focusing a session that is a tab somewhere shows it there; one that is in no window becomes a tab of the
+  window that had the focus. Every way in ends there: a sidebar click, Ctrl+1-9, Ctrl+Tab, Ctrl+J, the palette, a new session, Continue on...
+  A session that replaces a gone one (a blank session given a project) takes its place in the strip.
+- Closing: a tab's x takes it out of its window and the session runs on; the next tab shows, else the one before (`close()`). The last
+  tab takes the window with it (`closeWindow()`); the only tab of the only window has no x. A session closed for good leaves by the same rule
+  (`focusAfterClose()`), then main's (`closeLane`: another visible session, else its neighbour in the list). Main knows no tabs,
+  so `doClose()` sends the focus first. When main closes the focused session on its own (a discarded worktree), its rule picks.
+- Layout (`slotCells()`): an empty quadrant belongs to the window above or below it, else to the one beside it,
+  so every filling is rectangles: `[A,B,_,_]` side by side, `[A,_,B,_]` stacked, `[A,B,_,C]` one tall and
+  two, four the 2x2 grid; a lone window sits in quadrant 0 and fills the area. `packSlots()`
   gives the default places for a list. The panes area (`.pnx-grid`) is a 3 x 3 CSS grid (quadrant, divider,
   quadrant); each `Pane` gets its area (`quadArea()`).
 - Dividers (`.pnx-divider`): between the columns where two panes sit side by side, between the rows where
   two are stacked. Drag to resize (snaps at 50/50 and 60/40, 20-80% range), double-click for 50/50; the
   ratios are remembered per machine (`PANE_SPLIT_KEY`, `quill.paneSplit`).
-- Drag a session from the rail or strip onto the panes (`paneDrop()`, `dropAt()` in `App`). Over a single
-  pane: left half 'Open here', right half 'Split right', bottom strip 'Split below'. Split: the quadrant under
-  the pointer: a pane's own quadrant is 'Replace <name>' (or 'Swap with <name>' for a session already on
-  screen); an empty quadrant splits the pane spanning it ('Add below / right of <name>', or 'Move ...' for one
-  on screen). The zone lights up the area the session will take.
-- Ctrl+\ toggles the split (it folds to the focused session and brings the same layout back, the focused
-  session in the place of the one that had focus). Alt+Left / Right / Up / Down move to the pane on that side
-  (Up / Down only where panes are stacked). Ctrl+J opens the next session that needs you in another pane,
-  preferring one that is not waiting itself.
+- Drag a session from the rail, the strip or a tab (`sessionDrag()`) onto the windows (`paneDrop()`, `dropAt()` in `App`). Over a lone
+  window: left half 'Open as a tab', right half 'Split right', bottom strip 'Split below'. Split: over a window's own quadrant
+  'Open as a tab' ('Move here as a tab' from another window), and its bottom band (`SWAP_FROM`) is 'Swap places': the two
+  windows trade quadrants, tabs and all. An empty quadrant splits the window spanning it ('Add below / right of <name>', or 'Move ...').
+  No zone over the window it is in. The last tab dragged out takes its window with it. Tabs cannot be reordered in a strip.
+- Ctrl+\ folds every window's tabs into one window with the focused session in view (`changeLayout()`), and brings the same layout back
+  (`unfold()`: without tabs closed meanwhile, tabs opened meanwhile in the window that had the focus). With nothing to bring back it splits: a session in no window first, else a tab moves out.
+  Alt+Left / Right / Up / Down move to the window on that side
+  (Up / Down only where windows are stacked). Ctrl+PageUp / PageDown show the previous / next tab of the window you are in. Ctrl+J shows the next session that needs you
+  where it is a tab; one in no window opens, while split, as a tab of another window, preferring one that is not waiting itself.
+- `beside()` (Alt+click, Split in a preview card, an overlap badge): in another window than yours, a new one when there is only one. A race (`pair()`) puts
+  its two sides in front of two windows' tabs. Layout's 1-4 (`setWindows()`): fewer merges the last windows' tabs into the last one kept; more takes
+  sessions in no window (needs you, then working, then the rail's order), then tabs from the fullest window.
+- Header on this fork, one 40px line: the tabs and + (`WindowTabs`), at least 28px of empty header (`.pnx-pad`, never a control), the state word, clock and step
+  with folder · branch (`.pnx-info`: what does not fit is not shown), Chat / Changes / Terminal, the Ctrl key, split, close window. A tab is its swatch, a mark while it works, needs you or has stopped
+  (`markKind()`), and its name; under 88px wide only the swatch (or two letters) in a ring of the state's colour. The tab in view keeps its width longest. A click shows a tab, a double-click on the one in view renames, a middle click or
+  Delete takes it out; Left / Right move the keyboard along the strip, Enter shows. + lists New session and the sessions not in this window. The views are icons under 700px, 900px with several tabs; under 300px split and close window go (Ctrl+\, or take the tabs out). Tabs that do not fit scroll, with a fade at the edge. The strip reads
+  `WindowTabsCtx`, not `Pane`'s props, so a push for another session does not re-render the pane. The next three entries are upstream's header; its states, clock and step rules still hold.
 - Pane header, two rows on the left (2026-12-22): the name over folder · branch, so the state, clock and step (`PaneNow`)
   keep their room; the step gives way first, the title next. No port chips: the tabs carry lamps (`TabLamp`): Terminal amber while a command runs
   (`LaneSummary.termBusy`: `TermBusy` in `src/core/termbusy.ts` takes a command as running from Enter until the prompt's ending
@@ -220,13 +238,12 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   Since 2026-11-25 (design F2) the foot is the prompt's key panel (the CHANGED well above it went 2026-12-09:
   the Changes tab's record has the changed files) (`.pc-act.pk.rl-keys`): Files (shows / hides the tree,
   Ctrl+Shift+E; lit while open), Servers and Team. The `Files · <project>` row and the Queue
-  row are gone (the QUEUE key too, ADR 0033). Under them (`RailNav`, ADR 0042): Layout (one to four windows, `setWindows()` in `App`: the split's own
-  steps, never dropping the focused session), Commands (Ctrl+K), Settings, Menu. The collapse key is in the head, New session above the list.
+  row are gone (the QUEUE key too, ADR 0033). Under them (`RailNav`, ADR 0042): Layout (one to four windows, `setWindows()` in `App`), Commands (Ctrl+K), Settings, Menu. The collapse key is in the head, New session above the list.
 - Widths (2026-12-22): the inner edge of the open rail and of open Details drags (`ColumnGrip` in `App`, double-click for
   the usual width), 180 to 340px (268) and 200 to 380px (240), clamped by `columnWidth()` in `src/core/viewprefs.ts`, kept
   per machine (`quill.railWidth`, `quill.detailsWidth`) and set as `--rail-w` / `--details-w` on `<html>` before the
   first paint. No grip on a collapsed or compact rail.
-- In strip mode F2 renames from the pane title (no card to rename in).
+- In strip mode F2 renames in the window's tab (no card to rename in).
 
 
 ## Suggestions (design S1, 2026-12-09)
@@ -352,7 +369,9 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/main/ports.ts`: `writePids()`, `scanPorts()`
 - `src/main/conflicts.ts`: `conflictsOf()`
 - `src/main/trust.ts`: `scanTrust()`, `checkTrust()`, `trustNoteFor()`
-- `src/renderer/src/App.tsx`: `App`, `STRIP_BELOW`, `MAX_PANES`, `Slots`, `packSlots()`, `tidySlots()`, `slotCells()`, `quadArea()`, `paneDrop()`, `PANE_SPLIT_KEY`, `RAIL_KEY`
+- `src/core/panes.ts`: `Panes`, `MAX_PANES`, `settle()`, `follow()`, `beside()`, `pair()`, `changeLayout()`, `unfold()`, `closeWindow()`, `focusAfterClose()`, `paneDrop()`, `packSlots()`, `slotCells()`, `quadArea()`
+- `src/renderer/src/WindowTabs.tsx`: `WindowTabs`, `WindowTabsCtx`
+- `src/renderer/src/App.tsx`: `App`, `STRIP_BELOW`, `SWAP_FROM`, `PANE_SPLIT_KEY`, `RAIL_KEY`
 - `src/renderer/src/Pane.tsx`: `Pane`, `PaneLamp`, `PaneNow`, `useSteady()`, `clock()`, `TabLamp`
 - `src/renderer/src/DetailsUnits.tsx`: `useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`
 - `src/main/ipc-git.ts`: laneGitInfo, laneGitAction, laneScripts
