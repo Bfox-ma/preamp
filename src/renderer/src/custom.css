@@ -741,7 +741,7 @@
 :root[data-theme="night"] .transcript .diffblock > .cdiff { margin: 0 -16px; }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdiff { margin: 4px 0 8px; padding: 8px 0; border-radius: var(--r12, 12px); background: var(--st-win); box-shadow: none; line-height: 20px; }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl :is(.cln, .sg) { line-height: 20px; }
-:root[data-theme="night"] :is(.transcript, .dlg) .cdl.del .tx { color: #cfc0c4; }
+:root[data-theme="night"] :is(.transcript, .dlg, .chg-review) :is(.cdl, .chg-cell).del .tx { color: #cfc0c4; }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl.add { background: rgb(var(--c-74ba68-rgb) / 0.13); }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl.del { background: rgb(var(--err-rgb) / 0.13); }
 :root[data-theme="night"] :is(.transcript, .dlg) .cdl.add .sg { color: var(--success); }
