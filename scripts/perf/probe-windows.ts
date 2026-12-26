@@ -341,9 +341,9 @@ await run('quiet', async (d, app) => {
   check('5 scrolled up, through focus mode, a card and back: the same line on top', !!top0 && new Set([top0, top1, top2, top3].map((t) => t.split(' @')[0])).size === 1 && Math.abs(+top3.split('@')[1]! - +top0.split('@')[1]!) <= 2, [top0, top1, top2, top3]);
 
   // Turned round in mid-flight: from where the windows are, not from an end.
-  const flip = await d.js<number[]>(`await (async () => { const p = ${d.P(LONG)}, w = []; const press = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); const frame = () => new Promise((r) => requestAnimationFrame(r)); press(); for (let i = 0; i < 40; i++) { await frame(); w.push(Math.round(p.getBoundingClientRect().width)); if (i === 2) press(); } return w; })()`);
-  const steps = flip.slice(1).map((v, i) => Math.abs(v - flip[i]!));
-  check('turned round in mid-flight: no jump, and back where it was', Math.max(...steps) < 130 && flip.at(-1) === Math.round((await d.boxes())[LONG]![2]!), flip.slice(0, 14).join(' '));
+  const flip = await d.js<number[]>(`await (async () => { const p = ${d.P(LONG)}, w = []; const press = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); const frame = () => new Promise((r) => requestAnimationFrame(r)); press(); for (let i = 0; i < 40; i++) { await frame(); w.push(Math.round(p.getBoundingClientRect().width)); if (i === 2) { press(); await null; await null; await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); w.push(Math.round(p.getBoundingClientRect().width)); } } return w; })()`);
+  // [2] and [3]: just before and just after the turn. Between frames the step is as large as the machine is slow.
+  check('turned round in mid-flight: from where it was, and back to the start', flip[2]! > flip.at(-1)! + 5 && Math.abs(flip[3]! - flip[2]!) < 40 && flip.at(-1) === Math.round((await d.boxes())[LONG]![2]!), flip.slice(0, 14).join(' '));
 
   // A tab that comes and goes.
   await d.key(`ctrl+${await d.nth(LONG)}`);
