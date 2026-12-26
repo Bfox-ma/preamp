@@ -173,6 +173,9 @@ export class AcpEngine implements Engine {
   /** Bumped when a turn starts and when it ends: whether the one an await belongs to is still on. */
   private turnSeq = 0;
   private own = new OwnTurn();
+  get ownAt() {
+    return this.own.place;
+  }
   private nextEntryId = 1;
   private nextPromptId = 1;
   private prompts: Pending[] = [];
@@ -301,7 +304,7 @@ export class AcpEngine implements Engine {
     const log = process.env.QUILL_ACP_LOG;
     s.onNotify = (m, p) => {
       if (log) appendFileSync(log, `${JSON.stringify({ m, p })}\n`);
-      if (m === 'session/update' && !(this.left && p?.sessionId === this.left)) this.onUpdate(p?.update ?? {});
+      if (m === 'session/update' && !(this.left && p?.sessionId === this.left)) this.onUpdate(p?.update ?? {}, p?.sessionId);
     };
     s.onRequest = (m, p) => this.onRequest(m, p);
     s.onExit = (why) => {
@@ -571,6 +574,7 @@ export class AcpEngine implements Engine {
     }
     if (this.compaction !== job || this.disposed) return; // the process ended meanwhile, and endTurn() said so
     this.compaction = undefined;
+    if (own && job.signal.aborted) how = 'cancelled'; // agy can end it as a finished turn all the same
     this.closeMsg();
     this.dropThinking();
     this.turnSeq++;
@@ -594,14 +598,14 @@ export class AcpEngine implements Engine {
     this.tell.push(text);
   }
   dropNote(text: string): boolean {
-    if (!this.state.queue.length || this.state.queue.at(-1) === this.own.waiting) return false;
+    if (!this.state.queue.length || this.own.place === this.state.queue.length - 1) return false;
     this.state.queue[this.state.queue.length - 1] += `\n\n${text}`;
     this.emit();
     return true;
   }
   unqueue(i: number) {
     this.state.queue.splice(i, 1);
-    this.own.check(this.state.queue);
+    this.own.removed(i);
     this.emit();
   }
 
@@ -616,8 +620,11 @@ export class AcpEngine implements Engine {
   /** Send what queued meanwhile, a slash command by itself; the rest waits when that starts a turn. */
   private async flush() {
     while (!this.disposed && !this.state.busy && this.state.queue.length) {
-      const sent = this.send(takeQueued(this.state.queue, this.own.waiting));
-      this.own.check(this.state.queue, 'failed');
+      const had = this.state.queue.length;
+      const next = takeQueued(this.state.queue, this.own.place);
+      this.own.taken(had - this.state.queue.length);
+      const sent = this.send(next);
+      this.own.sent();
       await sent;
     }
   }
@@ -707,7 +714,8 @@ export class AcpEngine implements Engine {
     this.thought.drop();
   }
 
-  private onUpdate(u: any) {
+  private onUpdate(u: any, sid?: string) {
+    const here = !!sid && sid === this.sid; // what counts for the wrap-up is this conversation's own word
     if (this.disposed) return;
     if (this.reloading && /_chunk$|^tool_call|^plan$/.test(String(u.sessionUpdate))) return;
     switch (u.sessionUpdate) {
@@ -728,6 +736,7 @@ export class AcpEngine implements Engine {
         break;
       }
       case 'agent_message_chunk':
+        if (here && u.content?.type === 'text' && u.content.text?.trim()) this.own.said = true;
         if (u.content?.type === 'text') this.chunk(String(u.messageId ?? 'm'), String(u.content.text ?? ''));
         break;
       case 'agent_thought_chunk':
@@ -744,7 +753,7 @@ export class AcpEngine implements Engine {
         break;
       case 'usage_update':
         if (typeof u.used === 'number') {
-          if (this.shrink && u.used < this.shrink.from) this.shrink.seen = true;
+          if (here && this.shrink && u.used < this.shrink.from) this.shrink.seen = true;
           this.state.ctxTokens = u.used;
         }
         if (typeof u.size === 'number' && u.size > 0) this.state.ctxMax = u.size;
@@ -853,7 +862,7 @@ export class AcpEngine implements Engine {
     this.state.waiting = Math.max(0, this.prompts.length - 1);
     this.state.queued = this.prompts.slice(1, 9);
     // As in CodexEngine: a box with no turn running.
-    if (!this.prompts.length && !this.state.busy && this.own.waiting) setImmediate(() => !this.prompts.length && void this.flush());
+    if (!this.prompts.length && !this.state.busy && this.own.place !== undefined) setImmediate(() => !this.prompts.length && void this.flush());
   }
 
   private clearPrompts() {

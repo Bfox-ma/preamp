@@ -63,7 +63,7 @@ function rig(kind: 'claude' | 'codex' | 'antigravity', opts: object = {}): Rig {
         if (m === 'turn/interrupt') return void stops.push(p.turnId);
         if (m === 'turn/steer') return void got.push(`steer: ${p.input[0].text}`);
         if (m === 'turn/start') return got.push(p.input[0].text), { turn: { id: (turn = `t${++n}`) } };
-        if (m === 'thread/compact/start') return got.push('/compact'), (turn = `c${++n}`), setImmediate(() => on('turn/started', { threadId: 'T', turn: { id: `c${n}` } })), {};
+        if (m === 'thread/compact/start') return got.push('/compact'), (turn = `c${++n}`), setImmediate(() => (on('turn/started', { threadId: 'T', turn: { id: `c${n}` } }), on('item/started', { threadId: 'T', turnId: `c${n}`, item: { type: 'contextCompaction', id: `i${n}` } }))), {};
         return {};
       },
       notify() {},
@@ -89,7 +89,7 @@ function rig(kind: 'claude' | 'codex' | 'antigravity', opts: object = {}): Rig {
     };
     Object.assign(a, { srv, ready: Promise.resolve() });
     (a as any).onUpdate({ sessionUpdate: 'available_commands_update', availableCommands: [{ name: 'compact' }] });
-    const up = (u: any) => (a as any).onUpdate(u);
+    const up = (u: any) => (a as any).onUpdate(u, 'S');
     end = async (how = 'ok', more = {}) => {
       await settle();
       const compact = got.at(-1)!.startsWith('/compact');
@@ -333,6 +333,39 @@ for (const kind of ['claude', 'codex', 'antigravity'] as const)
       assert.equal(line(r), 'Writing a handoff note', 'once the note is written, only Stop ends it');
     });
 
+    test('your own copy of the note, queued after the press, is never taken for it: after Cancel, after Stop, or once the note went', async () => {
+      const r = await talked(kind);
+      await say(r, 'work');
+      await press(r);
+      await say(r, HANDOFF, true);
+      assert.equal(r.w.wire?.row, 0);
+      r.w.cancel();
+      assert.deepEqual([r.w.wire, r.e.state.queue], [undefined, [HANDOFF]]);
+      await r.end();
+      assert.deepEqual([r.got, r.w.wire], [['work', HANDOFF], undefined], 'sent as a prompt of yours');
+      await r.end();
+      assert.deepEqual([r.got.length, r.e.state.busy], [2, false], 'and nothing is compacted after it');
+
+      const s = await talked(kind);
+      await say(s, 'work');
+      await say(s, 'before', true);
+      await press(s);
+      await say(s, HANDOFF, true);
+      s.e.unqueue(0);
+      assert.equal(s.w.wire?.row, 0, 'its place moves with the queue');
+      s.w.stop();
+      assert.deepEqual([s.w.wire, s.e.state.queue], [undefined, [HANDOFF]]);
+
+      const t = await talked(kind);
+      await say(t, 'work');
+      await press(t);
+      await say(t, HANDOFF, true);
+      for (let i = 0; i < 3; i++) await t.end();
+      assert.deepEqual([t.got, t.w.wire], [['work', HANDOFF, compact, HANDOFF], undefined]);
+      await t.end();
+      assert.equal(t.got.length, 4);
+    });
+
     test('a note with nothing in it is not compacted around', async () => {
       const r = await talked(kind);
       await press(r);
@@ -421,18 +454,13 @@ describe('Claude', () => {
     assert.deepEqual(r.got, [HANDOFF, COMPACT.claude]);
   });
 
-  test('a result that names no message never counts as the note: not the first one, nor after the note was being answered', async () => {
-    const r = await talked('claude');
-    (r.e as any).listsAnswers = false;
-    await press(r);
-    heard(r, {});
-    await result(r, {});
-    assert.deepEqual([r.got, line(r), count(r, NOT)], [[HANDOFF], undefined, 1]);
-    const s = await talked('claude');
-    await press(s);
-    heard(s, { user_message_uuid: (s.e as any).own.running });
-    await result(s, {});
-    assert.deepEqual([s.got, line(s), count(s, NOT)], [[HANDOFF], undefined, 1]);
+  test('a result that names no message ends it as failed, and leaves the session free', async () => {
+    for (const more of [{}, { origin: { kind: 'human' } }, { origin: { kind: 'unclassified' } }]) {
+      const r = await talked('claude'); // its first turn named its message: this Claude Code can
+      await press(r);
+      await result(r, more);
+      assert.deepEqual([r.got, line(r), count(r, NOT), r.e.state.busy], [[HANDOFF], undefined, 1, false], JSON.stringify(more));
+    }
   });
 
   test('an error result, or one without text, is no note', async () => {
@@ -473,8 +501,7 @@ describe('Claude', () => {
   test('a turn Claude Code starts itself is not the note', async () => {
     const r = await talked('claude');
     await press(r);
-    (r.e as any).handle({ type: 'result', subtype: 'success', duration_ms: 1 });
-    await settle();
+    for (const is_error of [false, true]) await result(r, { is_error, origin: { kind: 'task-notification' } });
     assert.equal(line(r), 'Writing a handoff note');
     await r.end();
     assert.deepEqual(r.got, [HANDOFF, COMPACT.claude]);
@@ -541,7 +568,7 @@ describe('Codex', () => {
     const r = await talked('codex');
     r.w.press();
     await settle();
-    (r.e as any).onNotify('item/completed', { turnId: 't2', item: { type: 'agentMessage', id: 'm', text: 'Note.' } });
+    (r.e as any).onNotify('item/completed', { threadId: 'T', turnId: 't2', item: { type: 'agentMessage', id: 'm', text: 'Note.' } });
     (r.e as any).onNotify('turn/completed', { turn: { id: 't2', status: 'completed' } });
     r.w.stop();
     r.e.interrupt();
@@ -612,13 +639,42 @@ describe('Codex: whose turn it is', () => {
     on('turn/started', { id: 'note' });
     r.w.stop();
     r.e.interrupt();
-    assert.deepEqual(r.stops(), ['late'], 'none of these is the compaction: Stop waits for it');
+    on('turn/started', { id: 'other' });
     on('turn/started', { id: 'compaction' });
+    const names = (turnId: string, threadId = 'T') => (r.e as any).onNotify('item/started', { threadId, turnId, item: { type: 'contextCompaction', id: turnId } });
+    names('late');
+    names('agent', 'sub');
+    assert.deepEqual(r.stops(), ['late'], 'none of these is known to be the compaction: Stop waits for it');
+    names('compaction');
     assert.deepEqual(r.stops(), ['late', 'compaction']);
     on('turn/completed', { id: 'agent', status: 'completed' }, 'sub');
     assert.equal(line(r), 'Compacting conversation');
     on('turn/completed', { id: 'compaction', status: 'interrupted' });
     assert.deepEqual([line(r), r.e.state.busy], [undefined, false]);
+  });
+
+  test("a message of another turn or thread is not the note's text", async () => {
+    const r = await talked('codex');
+    await press(r);
+    for (const [threadId, turnId] of [['sub', 't2'], ['T', 'other']]) (r.e as any).onNotify('item/completed', { threadId, turnId, item: { type: 'agentMessage', id: `${threadId}${turnId}`, text: 'Not the note.' } });
+    await r.end('ok', { text: '' });
+    assert.deepEqual([r.got, count(r, /not finished/)], [[HANDOFF], 1]);
+  });
+
+  test('an unrelated turn that starts and ends is not the compaction; one that fails before it names itself is', async () => {
+    const { r, starts, on, text } = await slow();
+    await press(r);
+    starts[0]!.yes('note');
+    await settle();
+    text('note');
+    (r.e as any).srv.request = async () => ({});
+    on('turn/completed', { id: 'note', status: 'completed' });
+    on('turn/started', { id: 'other' });
+    on('turn/completed', { id: 'other', status: 'completed' });
+    assert.deepEqual([line(r), r.e.state.busy], ['Compacting conversation', true]);
+    on('turn/started', { id: 'compaction' });
+    on('turn/completed', { id: 'compaction', status: 'failed' });
+    assert.deepEqual([line(r), r.e.state.busy, count(r, /^The compaction failed/)], [undefined, false, 1]);
   });
 
   test("another thread's compaction is no evidence", async () => {
@@ -684,11 +740,29 @@ describe('Antigravity', () => {
       let answer!: (v: object) => void;
       x.srv.request = async (_m: string, p: any) => (r.got.push(p.prompt[0].text), new Promise((ok) => (answer = ok)));
       await press(r);
-      x.onUpdate({ sessionUpdate: 'agent_message_chunk', messageId: 'n', content: { type: 'text', text: 'Half a note' } });
+      x.onUpdate({ sessionUpdate: 'agent_message_chunk', messageId: 'n', content: { type: 'text', text: 'Half a note' } }, 'S');
       answer({ stopReason });
       await settle();
       assert.deepEqual([r.got, r.w.wire, count(r, NOT)], [[HANDOFF], undefined, 1], String(stopReason));
     }
+  });
+
+  test("another conversation's smaller context is no evidence, and Stop counts even if agy ends the turn as finished", async () => {
+    const usage = (r: Rig, sid?: string) => (r.e as any).onUpdate({ sessionUpdate: 'usage_update', used: 900, size: 100_000 }, sid);
+    const r = await talked('antigravity');
+    await press(r);
+    await r.end();
+    usage(r, 'another');
+    usage(r);
+    await r.end('ok', { compacted: false });
+    assert.equal(count(r, /^The compaction failed, or was not confirmed/), 1);
+    const s = await talked('antigravity');
+    await press(s);
+    await s.end();
+    s.w.stop();
+    s.e.interrupt();
+    await s.end('ok');
+    assert.deepEqual([count(s, /^Compacting was stopped/), count(s, /^Conversation compacted$/), s.w.wire], [1, 0, undefined]);
   });
 
   test('a /compact that only prints a reply is not taken for a compaction; a typed one is as it was', async () => {

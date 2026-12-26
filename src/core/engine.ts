@@ -58,6 +58,8 @@ export interface Engine {
   state: State;
   /** Bumped by every reset(): two conversations without an id yet are told apart by it. */
   readonly resets: number;
+  /** The place in State.queue of the prompt sent with `turn`, while it waits there. */
+  readonly ownAt: number | undefined;
   subscribe(fn: () => void): () => void;
 
   // ---- conversation
@@ -138,11 +140,11 @@ export interface Engine {
   showContext(cmd: string): Promise<boolean>;
 }
 
-/** The next thing to send from the queue, taken off it: a slash command, or `alone` (OwnTurn.waiting), by itself, else every message up to the next one. */
-export function takeQueued(queue: string[], alone?: string): string {
-  const cmd = (t: string) => t === alone || t.trimStart().startsWith('/');
+/** The next thing to send from the queue, taken off it: a slash command, or the one at `alone` (OwnTurn.place), by itself, else every message up to the next one. */
+export function takeQueued(queue: string[], alone?: number): string {
+  const cmd = (t: string, i: number) => i === alone || t.trimStart().startsWith('/');
   let n = 1;
-  if (!cmd(queue[0] ?? '')) while (n < queue.length && !cmd(queue[n])) n++;
+  if (!cmd(queue[0] ?? '', 0)) while (n < queue.length && !cmd(queue[n], n)) n++;
   return queue.splice(0, n).join('\n\n');
 }
 

@@ -162,11 +162,10 @@ export class Session implements Engine {
   private turnSeq = 0;
   /** uuids of messages sent to the current process that no result has answered yet. */
   private inflight: string[] = [];
-  /** This Claude Code names the messages a result answers. */
-  private listsAnswers = false;
-  /** A frame said the turn now running answers the followed prompt. */
-  private ownSeen = false;
   private own = new OwnTurn();
+  get ownAt() {
+    return this.own.place;
+  }
   /** The latest transcript entry uuid (assistant / user), i.e. where a fork taken now would cut. */
   private lastChainUuid?: string;
   /** Set by rewind/fork: the next process resumes here instead of the plain session. */
@@ -357,7 +356,7 @@ export class Session implements Engine {
     this.state.waiting = Math.max(0, this.prompts.length - 1);
     this.state.queued = this.prompts.slice(1, 1 + QUEUED_MAX);
     // A background agent's box waits while no turn runs: what it held up goes once it is answered.
-    if (!this.prompts.length && !this.state.busy && this.own.waiting) setImmediate(() => !this.prompts.length && !this.state.busy && !this.disposed && this.drain());
+    if (!this.prompts.length && !this.state.busy && this.own.place !== undefined) setImmediate(() => !this.prompts.length && !this.state.busy && !this.disposed && this.drain());
   }
 
   /**
@@ -523,7 +522,7 @@ export class Session implements Engine {
 
   unqueue(i: number) {
     this.state.queue = this.state.queue.filter((_, j) => j !== i);
-    this.own.check(this.state.queue);
+    this.own.removed(i);
     this.emit();
   }
 
@@ -1635,7 +1634,7 @@ export class Session implements Engine {
       this.state.lastPrompt = text;
     }
     this.beginTurn();
-    if (this.own.start(text, uuid)) this.ownSeen = false;
+    this.own.start(text, uuid);
     this.slashTurn = !expanded && /^\/[^\s/]/.test(text);
     this.emit();
 
@@ -2286,12 +2285,13 @@ export class Session implements Engine {
   private drain() {
     const q = this.state.queue;
     if (!q.length) return;
-    const alone = q.findIndex((x) => x.startsWith('/') || x === this.own.waiting);
+    const alone = q.findIndex((x, i) => x.startsWith('/') || i === this.own.place);
     const n = alone === 0 ? 1 : alone === -1 ? q.length : alone;
     const next = q.splice(0, n).join('\n\n');
+    this.own.taken(n);
     this.emit();
     void this.send(next);
-    this.own.check(this.state.queue, 'failed');
+    this.own.sent();
   }
 
   private endStream() {
@@ -3438,7 +3438,6 @@ export class Session implements Engine {
   private handle(m: SDKMessage) {
     const s = this.state;
     const now = new Date();
-    if ((m.type === 'assistant' || m.type === 'stream_event') && this.own.running && answeredBy(m).includes(this.own.running)) this.ownSeen = true;
     switch (m.type) {
       case 'system':
         if (m.subtype === 'init') {
@@ -3670,14 +3669,14 @@ export class Session implements Engine {
         // new turn, so one send can produce two results). Stay busy until everything is answered.
         const answered = answeredBy(m);
         const own = this.own.running;
-        this.listsAnswers ||= answered.length > 0;
         if (answered.length) this.inflight = this.inflight.filter((u) => !answered.includes(u));
-        // A turn Claude Code started itself (a finished background task) names none. Not the note's, then, unless a frame
-        // said that the note was being answered, or this Claude Code never names any: the note's end is not known then.
-        else if (!(own && own === this.inflight[0] && this.listsAnswers && !this.ownSeen && !this.slashTurn && m.subtype === 'success' && !m.is_error)) this.inflight.shift();
+        // A turn that Claude Code started itself (a finished background task) names none, but says where it came from. Any other
+        // that names none can be the note's end: never waited past, or the session stays busy for good.
+        else if (!(own && own === this.inflight[0] && m.origin && !/^(human|unclassified)$/.test(m.origin.kind))) this.inflight.shift();
         if (this.interrupted) this.inflight = [];
         if (own && !this.inflight.includes(own)) {
-          const whole = answered.includes(own) && m.subtype === 'success' && !m.is_error && !this.limitHit && !!m.result?.trim();
+          const whole = answered.includes(own) && m.subtype === 'success' && !m.is_error && !this.limitHit;
+          this.own.said = m.subtype === 'success' && !!m.result?.trim();
           // A /compact's evidence is its compact_boundary (OwnTurn.compacted), not its result.
           this.own.end(this.interrupted ? 'stopped' : whole || this.slashTurn ? 'ok' : 'failed');
         }

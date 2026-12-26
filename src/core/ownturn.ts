@@ -13,16 +13,23 @@ export type TurnEvent =
 export type OnTurn = (e: TurnEvent) => void;
 
 export class OwnTurn {
-  private job?: { text: string; on: OnTurn; id?: string };
+  /** at: its place in the queue while it waits. due: off the queue, being sent now. id: its turn runs. */
+  private job?: { text: string; on: OnTurn; at?: number; due?: boolean; id?: string };
   /** The running /compact really compacted: a slash command that only printed also ends well. */
   compacted = false;
+  /** Its own turn wrote something: compacting around an empty note loses what the note was for. */
+  said = false;
 
-  /** The prompt still in the queue. The queue holds plain text, so this text is what marks it there. */
-  get waiting(): string | undefined {
-    return this.job && this.job.id === undefined ? this.job.text : undefined;
+  /** By place, never by text: the queue is plain text, and yours can hold the very same. */
+  get place(): number | undefined {
+    return this.job?.at;
   }
   get running(): string | undefined {
     return this.job?.id;
+  }
+  /** Whether the text now being sent is it. */
+  is(text: string): boolean {
+    return !!this.job?.due && this.job.text === text;
   }
 
   /** Engine.send with `turn`. now: sends the text as typed. */
@@ -32,19 +39,41 @@ export class OwnTurn {
       // The compaction goes ahead of prompts queued behind the note: they start on the compacted conversation.
       if (text.startsWith('/')) queue.unshift(text);
       else queue.push(text);
+      this.job.at = text.startsWith('/') ? 0 : queue.length - 1;
       return;
     }
+    this.job.due = true;
     const sent = now(); // on Claude it resolves only when the turn ends
-    this.check(queue, 'failed');
+    this.sent();
     await sent;
-    this.check(queue, 'failed');
+  }
+
+  /** The engine took n prompts off the front of the queue, to send them. */
+  taken(n: number) {
+    const { job } = this;
+    if (job?.at === undefined) return;
+    if (job.at >= n) return void (job.at -= n);
+    job.at = undefined;
+    job.due = true;
+  }
+  /** After that send: one that started no turn was refused. */
+  sent() {
+    if (this.job?.due) this.drop('failed');
+  }
+  /** The prompt at i was taken out of the queue. */
+  removed(i: number) {
+    const { job } = this;
+    if (job?.at === undefined || i > job.at) return;
+    if (i === job.at) this.drop('stopped');
+    else job.at--;
   }
 
   /** The engine starts a turn on this text; true when it is the followed prompt. */
   start(text: string, id: string = randomUUID()): boolean {
-    if (this.waiting !== text) return false;
+    if (!this.is(text)) return false;
+    this.job!.due = false;
     this.job!.id = id;
-    this.compacted = false;
+    this.compacted = this.said = false;
     this.job!.on({ type: 'turnStarted', id });
     return true;
   }
@@ -53,32 +82,29 @@ export class OwnTurn {
     const { job } = this;
     if (!job?.id) return;
     this.job = undefined;
-    if (job.text.startsWith('/')) {
-      if (this.compacted) outcome = 'ok';
-      else if (outcome === 'ok') outcome = 'failed';
-    }
+    if (!job.text.startsWith('/')) {
+      if (outcome === 'ok' && !this.said) outcome = 'failed';
+    } else if (this.compacted) outcome = 'ok';
+    else if (outcome === 'ok') outcome = 'failed';
     job.on({ type: 'turnEnded', id: job.id, outcome });
-  }
-  /** Waiting, and gone from the queue without having started. */
-  check(queue: string[], outcome: 'stopped' | 'failed' = 'stopped') {
-    const { job } = this;
-    if (this.waiting === undefined || queue.includes(job!.text)) return;
-    this.job = undefined;
-    job!.on({ type: 'turnDropped', outcome });
   }
   /** The turn before it was stopped, or hit a limit: it does not go out later by itself. */
   leave(queue: string[], outcome: 'stopped' | 'failed') {
-    const i = this.waiting === undefined ? -1 : queue.indexOf(this.waiting);
-    if (i >= 0) queue.splice(i, 1);
-    this.check(queue, outcome);
+    if (this.place === undefined) return;
+    queue.splice(this.place, 1);
+    this.drop(outcome);
   }
   /** The conversation it was for goes. Every such path of an engine comes here: a wrap-up left active keeps Compact off for good. */
   forget(queue: string[], why?: string) {
-    const { job, waiting } = this;
+    const { job } = this;
     if (!job) return;
+    if (job.at !== undefined) queue.splice(job.at, 1);
     this.job = undefined;
-    const i = waiting === undefined ? -1 : queue.indexOf(waiting);
-    if (i >= 0) queue.splice(i, 1);
     job.on({ type: 'reset', why });
+  }
+  private drop(outcome: 'stopped' | 'failed') {
+    const { on } = this.job!;
+    this.job = undefined;
+    on({ type: 'turnDropped', outcome });
   }
 }

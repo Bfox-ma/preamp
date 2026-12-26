@@ -85,26 +85,24 @@ export type WrapupWire = {
 /** One session's wrap-up (ADR 0049): the reducer, tied to its engine. */
 export class Wrapup {
   private state: WrapupState = { phase: 'idle' };
-  /** The prompt last sent, to find it in the engine's queue. */
-  private sent = '';
   /** A run's events count for that run only. */
   private run = 0;
 
   constructor(
-    private engine: Pick<Engine, 'kind' | 'state' | 'send' | 'unqueue' | 'note'>,
+    private engine: Pick<Engine, 'kind' | 'state' | 'ownAt' | 'send' | 'unqueue' | 'note'>,
     private changed: () => void,
   ) {}
 
   get wire(): WrapupWire | undefined {
     if (!isActive(this.state)) return undefined;
-    const row = waits(this.state) ? this.engine.state.queue.indexOf(this.sent) : -1;
-    return { queued: this.state.phase === 'queued', line: statusLine(this.state), ...(row >= 0 ? { row } : {}) };
+    const row = waits(this.state) ? this.engine.ownAt : undefined;
+    return { queued: this.state.phase === 'queued', line: statusLine(this.state), ...(row === undefined ? {} : { row }) };
   }
 
   /** Whether it may start, looked at when the press arrives: the window's picture of the session can be old. */
   get allowed(): boolean {
     const s = this.engine.state;
-    // The queue holds plain text: beside your own copy of the note, the app's could not be told apart.
+    // Your own copy of the note, queued ahead: one note is enough.
     return !isActive(this.state) && !s.follow && !s.loading && !s.compacting && s.ctxTokens > 0 && !s.queue.includes(HANDOFF);
   }
 
@@ -125,39 +123,33 @@ export class Wrapup {
   /** Only while its prompt waits: the running work goes on. */
   cancel() {
     if (!isActive(this.state) || this.state.turn !== undefined) return;
-    const i = this.engine.state.queue.indexOf(this.sent);
-    if (i >= 0) this.engine.unqueue(i);
+    this.takeBack();
+    // Over, whatever the engine made of that.
+    if (isActive(this.state)) this.step({ type: 'turnDropped', outcome: 'stopped' });
   }
 
   /** The session closes, or its account changes (`why`). A compaction already running ends by itself. */
   reset(why?: string) {
     if (!isActive(this.state) || (why && this.state.phase === 'compacting' && this.state.turn)) return;
     this.run++;
-    const queued = this.state.turn === undefined;
     this.step({ type: 'reset', why });
-    const i = queued ? this.engine.state.queue.indexOf(this.sent) : -1;
-    if (i >= 0) this.engine.unqueue(i);
+    this.takeBack();
+  }
+
+  private takeBack() {
+    if (this.engine.ownAt !== undefined) this.engine.unqueue(this.engine.ownAt);
   }
 
   private step(event: WrapupEvent) {
     const at = this.state;
-    if (event.type === 'turnEnded' && event.outcome === 'ok' && at.phase === 'handoff' && !this.noted()) event = { ...event, outcome: 'failed' };
     const { state, effect } = reduceWrapup(at, event, this.engine.kind);
     this.state = isActive(state) ? state : { phase: 'idle' };
     if (state.phase === 'stopped' || state.phase === 'failed') this.engine.note(endNote(at, state.phase));
     if (event.type === 'reset' && event.why && isActive(at)) this.engine.note(event.why);
     if (effect) {
       const { run } = this;
-      this.sent = effect.text;
       void this.engine.send(effect.text, { turn: (e) => void (run === this.run && this.step(e)) });
     }
     this.changed();
-  }
-
-  /** The turn wrote something: compacting around an empty note loses what the note was for. */
-  private noted(): boolean {
-    const es = this.engine.state.entries;
-    const from = es.map((e) => e.kind === 'user' && e.text === HANDOFF).lastIndexOf(true);
-    return from >= 0 && es.slice(from).some((e) => e.kind === 'assistant' && !!e.text.trim());
   }
 }
