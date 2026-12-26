@@ -65,10 +65,14 @@ export function reopenDemo(x: SessionSummary, agent: { engine?: 'codex' | 'antig
 
 export function seedDemo() {
   const at = (minAgo: number) => new Date(Date.now() - minAgo * 60_000);
+  const made = new Set<string>();
   /** A demo project that isn't on this machine gets a small stand-in folder in the throwaway profile, so the rail's file tree has something to show. */
   const standIn = (cwd: string): string => {
     if (cwd === DEV || isDir(cwd) || !DEMO_PROFILE) return cwd;
     const dir = join(DEMO_PROFILE, 'demo', base(cwd));
+    // Once: git runs in sync, and with a dozen sessions in a few folders shots.sh ran into its time limit.
+    if (made.has(dir)) return dir;
+    made.add(dir);
     const files: Record<string, string> = {
       'README.md': `# ${base(cwd)}\n\nDemo project.\n`,
       'package.json': `{\n  "name": "${base(cwd)}",\n  "private": true,\n  "scripts": { "dev": "vite", "build": "vite build" }\n}\n`,
