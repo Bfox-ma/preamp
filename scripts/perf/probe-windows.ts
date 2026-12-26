@@ -1,15 +1,12 @@
 // Focus mode and windows without the keyboard (ADR 0047), with real key and mouse input in demo runs.
-//   npx electron-vite build && npx tsx scripts/perf/probe-windows.ts [--motion <outDir>] [--app <dir>] [--only <n,n>]
-// Prints PASS / FAIL per check; --motion also writes frames of the two transitions as PNGs.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+//   npx electron-vite build && npx tsx scripts/perf/probe-windows.ts [--app <dir>] [--only <n,n>]
+// Prints PASS / FAIL per check. Frames of the motion: scripts/audit-motion.ts --frames.
 import { sleep } from './cdp';
 import { driver, MOD, NAME } from './driver';
 import { launch, type App } from './launch';
 
 const args = process.argv.slice(2);
 const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
-const motionDir = opt('--motion');
 /** --app <dir>: another build, to see what a check says of it. */
 const appPath = opt('--app');
 let failed = 0;
@@ -750,32 +747,6 @@ await run('', async (d, app) => {
   await sleep(100);
   check('8 the preview card: a click as it opens answers nothing, a later one does', soon === 0 && (await answers(app)).length === 1, [soon, (await answers(app)).length]);
 });
-
-if (motionDir) {
-  mkdirSync(motionDir, { recursive: true });
-  const film = (view: string, name: string, act: (d: ReturnType<typeof driver>) => Promise<string>, seek: number[]) =>
-    run(view, async (d, app) => {
-      await act(d);
-      // Frames at fixed times: the running animations are held and wound to each.
-      for (const [i, t] of seek.entries()) {
-        await d.js(`(() => { for (const a of document.getAnimations()) if (a.effect.getComputedTiming().endTime < 1000) { a.pause(); a.currentTime = ${t}; } return 1; })()`);
-        await sleep(60);
-        const { data } = await app.page.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
-        writeFileSync(join(motionDir, `${name}-${i + 1}-${t}ms.png`), Buffer.from(data, 'base64'));
-      }
-    });
-  const go = (combo: { key: string; code: string; shift?: boolean }) => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${combo.key}', code: '${combo.code}', ctrlKey: true, shiftKey: ${!!combo.shift}, bubbles: true, cancelable: true }));`;
-  const hold = `await new Promise((r) => requestAnimationFrame(r)); for (const a of document.getAnimations()) if (a.effect.getComputedTiming().endTime < 1000) a.pause();`;
-  await film('quiet', 'focus', (d) => d.js(`await (async () => { ${go({ key: 'M', code: 'KeyM', shift: true })} ${hold} return ''; })()`), [0, 50, 110, 180, 261]);
-  await film('quiet', 'rise', async (d) => { const n = await d.nth(NOTES); return d.js(`await (async () => { ${go({ key: String(n), code: `Digit${n}` })} ${hold} return ''; })()`); }, [0, 25, 60, 100, 149]);
-  await run('quiet', async (d) => {
-    const pace = async (act: string) => d.js<number[]>(`await (async () => { const out = []; let last = performance.now(); ${act} const t0 = performance.now(); while (performance.now() - t0 < 300) { await new Promise((r) => requestAnimationFrame(r)); const n = performance.now(); out.push(+(n - last).toFixed(1)); last = n; } return out; })()`);
-    const n = await d.nth(NOTES);
-    const log = { focusOn: await pace(go({ key: 'M', code: 'KeyM', shift: true })), focusOff: (await sleep(400), await pace(go({ key: 'M', code: 'KeyM', shift: true }))), rise: (await sleep(400), await pace(go({ key: String(n), code: `Digit${n}` }))) };
-    writeFileSync(join(motionDir, 'frames.json'), JSON.stringify(log, null, 2));
-    for (const [k, v] of Object.entries(log)) console.log(`${k}: ${v.length} frames, first ${v[0]} ms, longest after it ${Math.max(...v.slice(1))} ms`);
-  });
-}
 
 console.log(failed ? `\n${failed} FAILED` : '\nALL PASS');
 process.exitCode = failed ? 1 : 0;

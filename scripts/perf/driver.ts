@@ -1,4 +1,4 @@
-// Real key and mouse input on the demo's windows, for the probes (probe-windows.ts, probe-meters.ts, probe-skills.ts).
+// Real key and mouse input on the demo's windows, for the probes (probe-windows.ts, probe-meters.ts, probe-skills.ts) and audit-motion.ts.
 import { sleep } from './cdp';
 import type { App } from './launch';
 
@@ -7,6 +7,21 @@ export const MOD = { alt: 1, ctrl: 2, shift: 8 } as const;
 
 /** A session's name without the emoji it may open with. */
 export const NAME = `(e) => (e?.getAttribute('aria-label') ?? '').replace(/^[^\\w]+ /, '')`;
+
+/** What main says of a session, changed on its way to the window (__patch, by id), or kept back (__hold). */
+export const WIRE = `(() => {
+  const wc = __perfElectron.BrowserWindow.getAllWindows()[0].webContents, orig = wc.send;
+  globalThis.__patch = {}; globalThis.__hold = false; globalThis.__lanes = null;
+  let n = 1e6; const kept = [];
+  const edit = (x) => ({ ...x, lanes: x.lanes.map((l) => __patch[l.id] ? { ...l, ...__patch[l.id], v: ++n } : l) });
+  const out = (ch, a) => orig.call(wc, ch, ch === 'lanes' ? edit(a[0]) : a[0], ...a.slice(1));
+  wc.send = (ch, ...a) => { if (ch === 'lanes') globalThis.__lanes = a[0]; return __hold ? void kept.push([ch, a]) : out(ch, a); };
+  globalThis.__again = () => { if (__lanes) out('lanes', [__lanes]); return true; };
+  globalThis.__free = () => { __hold = false; for (const [ch, a] of kept.splice(0)) out(ch, a); return true; };
+  return true;
+})()`;
+export const mainOf = <T = unknown>(app: App, x: string) => app.main.eval<T>(x, { commandLineAPI: true });
+export const patch = (app: App, id: string, more: object) => mainOf(app, `(() => { __patch[${JSON.stringify(id)}] = { ...__patch[${JSON.stringify(id)}], ...${JSON.stringify(more)} }; return __again(); })()`);
 
 export function driver(app: App) {
   const { page } = app;

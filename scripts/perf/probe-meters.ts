@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sleep } from './cdp';
-import { driver } from './driver';
+import { driver, mainOf as main, patch, WIRE } from './driver';
 import { launch, type App } from './launch';
 
 const opt = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
@@ -19,20 +19,6 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
 };
 type D = ReturnType<typeof driver>;
-/** What main says of a session, changed on its way to the window (__patch, by id), or kept back (__hold). */
-const WIRE = `(() => {
-  const wc = __perfElectron.BrowserWindow.getAllWindows()[0].webContents, orig = wc.send;
-  globalThis.__patch = {}; globalThis.__hold = false; globalThis.__lanes = null;
-  let n = 1e6; const kept = [];
-  const edit = (x) => ({ ...x, lanes: x.lanes.map((l) => __patch[l.id] ? { ...l, ...__patch[l.id], v: ++n } : l) });
-  const out = (ch, a) => orig.call(wc, ch, ch === 'lanes' ? edit(a[0]) : a[0], ...a.slice(1));
-  wc.send = (ch, ...a) => { if (ch === 'lanes') globalThis.__lanes = a[0]; return __hold ? void kept.push([ch, a]) : out(ch, a); };
-  globalThis.__again = () => { if (__lanes) out('lanes', [__lanes]); return true; };
-  globalThis.__free = () => { __hold = false; for (const [ch, a] of kept.splice(0)) out(ch, a); return true; };
-  return true;
-})()`;
-const main = <T = unknown>(app: App, x: string) => app.main.eval<T>(x, { commandLineAPI: true });
-const patch = (app: App, id: string, more: object) => main(app, `(() => { __patch[${JSON.stringify(id)}] = { ...__patch[${JSON.stringify(id)}], ...${JSON.stringify(more)} }; return __again(); })()`);
 const until = async (what: string, fn: () => Promise<unknown>, ms = 20_000) => {
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(50)) if (await fn()) return;
   throw new Error(`never: ${what}`);
