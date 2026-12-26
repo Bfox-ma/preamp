@@ -30,6 +30,7 @@ another layer it lists as unmeasured; weights and line lengths it does not judge
 
 - Fewer steps: a label and an aside are the same ink now. Size, weight and place tell them apart.
 - Code and diffs take 1px more per line, so a window of diffs shows slightly fewer; a short reply line leaves the right of a wide window empty.
-- Syntax colours and account colours are not on this scale. Nord's blue (Lc 46 to 49) and comments (43) in code, and a user's own dark account colour, stay
-  under 55; the audit lists them apart and does not fail on them.
+- State, syntax and account colours are not on this scale: the audit lists them apart when under Lc 55 and does not fail on them for contrast
+  (size and the ceiling still apply). Code comments and Nord's blue are lifted to 55 on the code well (`RECOLOR`); on a diff's tinted line the
+  blue is 53, and a user's own dark account colour can be lower. The lists match by colour, so unrelated text in the same colour is listed too.
 - A new upstream rule with a literal white, a size under 12px or its own opacity is not caught by the tokens, only by the audit.
