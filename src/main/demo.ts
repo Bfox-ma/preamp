@@ -579,7 +579,9 @@ export function seedDemo() {
   // Details views (ADR 0044): a session with a plan, agents, servers and a diff; details-done, that plan finished and
   // nothing running; details-quiet, a session with none of them.
   const finished = process.env.QUILL_VIEW === 'details-done';
-  const details = !process.env.QUILL_VIEW?.startsWith('details-') ? undefined : process.env.QUILL_VIEW === 'details-quiet'
+  /** Focus mode and windows without the keyboard (ADR 0047); App deals these sessions out over the windows. */
+  const windowsView = /^(focus|quiet)/.test(process.env.QUILL_VIEW ?? '');
+  const details = !windowsView && !process.env.QUILL_VIEW?.startsWith('details-') ? undefined : process.env.QUILL_VIEW === 'details-quiet'
     ? mk('C:\\Dev\\acme-notes', 'Release notes wording', 'n4t6e2', (s) => {
         push(s, { kind: 'user', at: at(6), text: 'Is "ships with" or "comes with" better in the release notes?', uuid: 'dq1' });
         push(s, { kind: 'assistant', at: at(6), text: '"Comes with" reads plainer. Keep "ships" for the date a release goes out.' });
@@ -611,10 +613,31 @@ export function seedDemo() {
         Object.assign(s.state, { sessionId: 'demo-atlas', model: 'claude-opus-5-5', ctxTokens: 460_000, totalTokens: 48_000, limits: rs.state.limits });
       }, finished ? undefined : 134);
   if (details && process.env.QUILL_VIEW !== 'details-quiet') marked(details, 0x1f9ed);
-  if (details && !finished && process.env.QUILL_VIEW !== 'details-quiet') {
+  if (details && !windowsView && !finished && process.env.QUILL_VIEW !== 'details-quiet') {
     const server = { laneId: details.id, folder: details.meta.cwd, startedAt: Date.now() - 22 * 60_000 };
     seedServer({ ...server, id: 'demo-atlas-web', name: 'web', command: 'npx vite --port 5173 --strictPort', port: 5173, status: 'running' }, ['VITE ready in 412 ms']);
     seedServer({ ...server, id: 'demo-atlas-api', name: 'api', command: 'node api.js', port: 8010, status: 'exited', code: 1 }, ['Listening on 8010', "Error: Cannot find module './orders'", '    at api.js:3:16']);
+  }
+  if (windowsView) {
+    const said = (where: string, name: string, seed: string, pct: number, ask: string, rest: (s: Engine) => void) => mk(where, name, seed, (s) => {
+      push(s, { kind: 'user', at: at(20), text: ask, uuid: `w-${seed}` });
+      rest(s);
+      Object.assign(s.state, { sessionId: `demo-${seed}`, model: 'claude-opus-5-5', ctxTokens: pct * 10_000, ctxMax: 1_000_000, limits: rs.state.limits });
+    });
+    const notes = said('C:\\Dev\\acme-notes', 'Release notes', 'n4t6e2', 86, 'Write the release notes for 2.4 from the merged work.', (s) => {
+      push(s, { kind: 'assistant', at: at(18), text: 'The notes for **2.4** are in `docs/releases/2.4.md`: six features, nine fixes and one breaking change.\n\n- The export format change is first, with how to move to it\n- Two fixes have no issue number, so I left those out of the list\n\nRead the breaking change before you publish.' });
+      push(s, { kind: 'turn', at: at(18), text: '2m 9s' });
+      s.state.touched = [join(s.cwd, 'docs', 'releases', '2.4.md')];
+    });
+    notes.finishedAt = Date.now() - 18 * 60_000;
+    const sync = said('C:\\Dev\\acme-sync', 'Order sync retries', 's8y2n3', 64, 'Retry failed order syncs three times, then park them.', (s) => {
+      push(s, { kind: 'assistant', at: at(7), text: 'The retry queue is in. I was moving the parked orders to their own table.' });
+      push(s, { kind: 'error', at: at(6), text: 'API error: 529 overloaded. The turn stopped before the parked orders were moved.' });
+    });
+    Object.assign(sync, { errored: true, finishedAt: Date.now() - 6 * 60_000 });
+    harbor.session.state.trace.push({ at: at(0), name: 'Update', summary: 'src/app/reports/story_card.tsx' });
+    Object.assign(reach, { pendingId: 1, waitingSince: Date.now() - 130_000 });
+    if (process.env.QUILL_VIEW === 'quiet-marks') harbor.session.state.queue = ['Then run the drill-in tests', 'And compare it with the Lunch page'];
   }
   // Walkthrough: Claude's show_code steps over the stand-in Reach files, on step 2 of 3.
   const demoView = process.env.QUILL_VIEW;
@@ -659,6 +682,9 @@ export function seedDemo() {
   const R = reach.meta.root; // the stand-in folder, so the asks read as inside the project
   if (demoView === 'ask-shell')
     rs.state.pending = ask(1, 'Bash', { command: 'npm test -- reach', description: 'Run the Reach onboarding tests after the copy change' }, { suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'npm test:*' }], behavior: 'allow', destination: 'localSettings' }] });
+  // focus-2: a command on the card, longer than its lines.
+  if (demoView === 'focus-2')
+    rs.state.pending = ask(1, 'Bash', { command: 'npm test -- reach --coverage --reporter=verbose\nnpx tsc --noEmit -p tsconfig.reach.json\nnpx eslint src/reach --max-warnings 0', description: 'Test, type-check and lint the Reach folder' });
   if (demoView === 'ask-push') rs.state.pending = ask(1, 'Bash', { command: 'git push origin feature/reach', description: 'Push the Reach branch' });
   if (demoView === 'ask-fetch')
     rs.state.pending = ask(1, 'WebFetch', { url: 'https://help.textly.com/sms-templates', prompt: 'Summarise the tone of their SMS templates' }, { suggestions: [{ type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: 'domain:help.textly.com' }], behavior: 'allow', destination: 'localSettings' }] });
