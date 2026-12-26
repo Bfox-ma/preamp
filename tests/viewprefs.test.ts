@@ -17,11 +17,11 @@ test('a rack left on a preset from before Git and the rest moves to that preset 
   for (const [k, r] of Object.entries(old)) assert.deepEqual(detailsRack(r), DETAILS_PRESETS[k as keyof typeof old], k);
 });
 
-test('a rack of your own keeps its choices; new units join it, folded but for Git', () => {
+test('a rack of your own keeps its choices; new units join it folded', () => {
   const r = detailsRack({ order: ['work', 'tasks', 'coord', 'session', 'notes', 'actions', 'project'], hidden: ['coord'], folds: ['tasks'], display: 'slim' });
   assert.deepEqual(r.order, ['work', 'scripts', 'limits', 'tasks', 'git', 'coord', 'session', 'notes', 'files', 'outline', 'actions', 'project']);
   assert.deepEqual(r.hidden, ['coord']);
-  assert.deepEqual(r.folds, ['tasks', 'scripts', 'limits', 'outline', 'files']);
+  assert.deepEqual(r.folds, ['tasks', 'git', 'scripts', 'limits', 'outline', 'files']);
   assert.deepEqual(detailsRack(r), r);
 });
 
@@ -33,7 +33,7 @@ test('nothing stored is the Studio preset', () => {
 test('choices from before the rack keep, without Context, and Actions still starts off', () => {
   const r = detailsRack({ hidden: ['context', 'project'], folds: ['context', 'session'] });
   assert.deepEqual(r.hidden, ['project', 'actions']);
-  assert.deepEqual(r.folds, ['session', 'scripts', 'limits', 'outline', 'files']);
+  assert.deepEqual(r.folds, ['session', 'git', 'scripts', 'limits', 'outline', 'files']);
 });
 
 test('Actions turned on stays on', () => {
@@ -54,9 +54,26 @@ test('every preset names each unit once and comes back as itself', () => {
   }
   assert.deepEqual(DETAILS_PRESETS.minimal.order.filter((u) => !DETAILS_PRESETS.minimal.hidden.includes(u)), ['git', 'work', 'tasks']);
   assert.deepEqual(DETAILS_PRESETS.studio.hidden, ['actions']);
-  // Only Git is open under the Now block.
-  assert.deepEqual(DETAILS_PRESETS.studio.order.filter((u) => ![...DETAILS_PRESETS.studio.folds, ...DETAILS_PRESETS.studio.hidden, ...IN_NOW].includes(u)), ['git']);
+  // All of them folded under the Now block.
+  assert.deepEqual(DETAILS_PRESETS.studio.order.filter((u) => ![...DETAILS_PRESETS.studio.folds, ...DETAILS_PRESETS.studio.hidden, ...IN_NOW].includes(u)), []);
   assert.ok(!DETAILS_PRESETS.builder.folds.includes('files'));
+});
+
+test('a rack from before Git on a preset but for its folds keeps the folds, on that preset as it is now', () => {
+  const old = {
+    studio: { order: ['tasks', 'work', 'coord', 'session', 'notes', 'actions', 'project'], hidden: ['actions'], display: 'full' },
+    builder: { order: ['work', 'tasks', 'notes', 'actions', 'coord', 'session', 'project'], hidden: [], display: 'slim' },
+    orchestrator: { order: ['coord', 'tasks', 'work', 'session', 'notes', 'actions', 'project'], hidden: ['actions'], display: 'full' },
+    minimal: { order: ['work', 'tasks', 'coord', 'session', 'notes', 'actions', 'project'], hidden: ['coord', 'session', 'notes', 'actions', 'project'], display: 'slim' },
+  } as const;
+  const joined = { studio: ['git', 'scripts', 'limits', 'outline', 'files'], builder: ['outline', 'limits'], orchestrator: ['scripts', 'outline', 'files'], minimal: [] };
+  for (const k of Object.keys(old) as (keyof typeof old)[]) {
+    const r = detailsRack({ ...old[k], folds: ['work', 'notes'] });
+    assert.deepEqual(r, { ...DETAILS_PRESETS[k], folds: ['work', 'notes', ...joined[k]] }, k);
+    assert.equal(presetOf(r), k);
+    assert.deepEqual(detailsRack(r), r, k);
+    assert.deepEqual(detailsRack({ ...old[k], folds: undefined }), DETAILS_PRESETS[k], k);
+  }
 });
 
 test('Studio as stored before the Now block moves to Studio; one fold of your own keeps the rack', () => {

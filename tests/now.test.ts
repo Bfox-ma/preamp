@@ -4,7 +4,7 @@ import { diffLine, nowSummary, planLine } from '../src/core/now';
 
 test('empty sections are quiet and have no summary lines', () => {
   assert.deepEqual(nowSummary({}, 0), {
-    plan: null, agents: [], agentCount: 0, servers: [], changes: null, needsYou: false, quiet: true,
+    plan: null, agents: [], agentCount: 0, servers: [], crashed: [], changes: null, needsYou: false, quiet: true,
   });
   assert.equal(nowSummary({ taskList: [], ports: [], files: [] }, 0).quiet, true);
   assert.equal(planLine(null), '');
@@ -61,16 +61,16 @@ test('agents are oldest first and elapsed time excludes gaps between runs', () =
     ],
   }, 1000);
   assert.deepEqual(summary.agents, [
-    { id: 'a', name: 'Scout', doing: 'Two files left', ms: 300 },
-    { id: 'b', name: 'Plan', doing: 'Reading a.ts', ms: 300 },
+    { id: 'a', name: 'Scout', task: 'Find files', step: 'Two files left', ms: 300 },
+    { id: 'b', name: 'Plan', task: 'Draft tests', step: 'Reading a.ts', ms: 300 },
   ]);
   assert.equal(summary.agentCount, 2);
   assert.equal(summary.quiet, false);
 });
 
-test('an agent with no step yet is described by its task', () => {
+test('an agent with no step yet has only its task', () => {
   const { agents } = nowSummary({ agents: [{ id: 'a', name: 'Explore', description: 'Find files', summary: '', startedAt: 0, status: 'running' }] }, 0);
-  assert.equal(agents[0]!.doing, 'Find files');
+  assert.deepEqual(agents, [{ id: 'a', name: 'Explore', task: 'Find files', ms: 0 }]);
 });
 
 test('a lane count can report active agents without individual rows', () => {
@@ -80,8 +80,8 @@ test('a lane count can report active agents without individual rows', () => {
   assert.equal(summary.quiet, false);
 });
 
-test('live servers precede crashes and only numeric nonzero exits are crashes', () => {
-  const { servers, quiet } = nowSummary({
+test('live servers and crashes are apart, and only numeric nonzero exits are crashes', () => {
+  const { servers, crashed, quiet } = nowSummary({
     servers: [
       { id: 'a', name: 'dev', port: 5170, status: 'exited', code: 1 },
       { id: 'b', name: 'build', port: 5171, status: 'exited', code: 0 },
@@ -98,6 +98,8 @@ test('live servers precede crashes and only numeric nonzero exits are crashes', 
   assert.deepEqual(servers, [
     { id: 'c', name: 'preview', port: 5172, state: 'starting' },
     { id: 'd', name: 'api', port: 8000, url: 'http://localhost:8000/', state: 'running' },
+  ]);
+  assert.deepEqual(crashed, [
     { id: 'a', name: 'dev', port: 5170, state: 'crashed' },
     { id: 'h', name: 'api', port: 8001, state: 'crashed' },
   ]);
@@ -105,7 +107,7 @@ test('live servers precede crashes and only numeric nonzero exits are crashes', 
 });
 
 test('one row per port prefers live server records and the best available listener name', () => {
-  const { servers } = nowSummary({
+  const { servers, crashed } = nowSummary({
     servers: [{ id: 'a', name: 'dev', port: 5170, status: 'starting' }],
     ports: [
       { port: 5170, name: 'node', server: 'a' },
@@ -121,9 +123,20 @@ test('one row per port prefers live server records and the best available listen
     { id: 'b', name: 'preview', port: 5171, url: 'http://localhost:5171', state: 'running' },
     { id: 'port:8000', name: 'api', port: 8000, url: 'http://localhost:8000', state: 'running' },
   ]);
+  assert.deepEqual(crashed, [{ id: 'c', name: 'old', port: 5171, state: 'crashed' }]);
 });
 
-test('changes sum line counts, sort by churn then path, and include unknown counts', () => {
+test('a server the app starts stays starting; a crash outlives another listener on its port', () => {
+  const now = nowSummary({
+    ports: [{ port: 5170, name: 'web', server: 'a', starting: true }, { port: 8000, name: 'node' }],
+    crashed: [{ server: 'b', name: 'api', port: 8000, code: 1 }, { server: 'c', name: 'api2', port: 8000, code: 2 }],
+  }, 0);
+  assert.deepEqual(now.servers.map((x) => [x.name, x.state]), [['web', 'starting'], ['node', 'running']]);
+  assert.deepEqual(now.crashed.map((x) => x.id), ['b', 'c']);
+  assert.equal(nowSummary({ crashed: [{ server: 'b', name: 'api', port: 8000, code: 1 }] }, 0).quiet, false);
+});
+
+test('changes sum line counts, sort by churn then path, and count what is not measured', () => {
   const files = [
     { path: 'c', added: 12, removed: 3 },
     { path: 'a', added: 2, removed: 13 },
@@ -132,12 +145,12 @@ test('changes sum line counts, sort by churn then path, and include unknown coun
   ];
   const { changes, quiet } = nowSummary({ files }, 0);
   assert.deepEqual(changes, {
-    files: 4, added: 128, removed: 34,
+    files: 4, added: 128, removed: 34, unmeasured: 1,
     rows: [
       { path: 'b', added: 114, removed: 18 },
       { path: 'a', added: 2, removed: 13 },
       { path: 'c', added: 12, removed: 3 },
-      { path: 'd', added: 0, removed: 0 },
+      { path: 'd' },
     ],
   });
   assert.deepEqual(files.map((f) => f.path), ['c', 'a', 'd', 'b']);
@@ -145,12 +158,20 @@ test('changes sum line counts, sort by churn then path, and include unknown coun
   assert.equal(quiet, false);
 });
 
+test('a measured zero is not a missing count', () => {
+  const zero = nowSummary({ files: [{ path: 'a', added: 0, removed: 0 }, { path: 'b' }] }, 0).changes!;
+  assert.deepEqual(zero.rows, [{ path: 'a', added: 0, removed: 0 }, { path: 'b' }]);
+  assert.equal(zero.unmeasured, 1);
+  assert.equal(diffLine(zero), '+0 \u22120');
+  assert.equal(diffLine(nowSummary({ files: [{ path: 'b' }] }, 0).changes), '');
+});
+
 test('snapshot paths are usable without separate line counts', () => {
   assert.deepEqual(nowSummary({ touched: ['a'] }, 0).changes, {
-    files: 1, added: 0, removed: 0, rows: [{ path: 'a', added: 0, removed: 0 }],
+    files: 1, added: 0, removed: 0, unmeasured: 1, rows: [{ path: 'a' }],
   });
   assert.deepEqual(nowSummary({ peek: { edited: ['b'], editedN: 2 } }, 0).changes, {
-    files: 2, added: 0, removed: 0, rows: [{ path: 'b', added: 0, removed: 0 }],
+    files: 2, added: 0, removed: 0, unmeasured: 2, rows: [{ path: 'b' }],
   });
 });
 

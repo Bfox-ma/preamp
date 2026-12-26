@@ -9,6 +9,7 @@ type ServerInput = {
   status: 'starting' | 'running' | 'exited';
   code?: number | null;
 };
+/** No counts: not measured (outside the project, binary, no git). Never read as zero. */
 type FileInput = { path: string; added?: number; removed?: number };
 
 export type NowInput = {
@@ -16,7 +17,7 @@ export type NowInput = {
   todos?: readonly Todo[];
   agents?: readonly AgentInput[] | number;
   servers?: readonly ServerInput[];
-  ports?: readonly { port: number; name?: string; server?: string }[];
+  ports?: readonly { port: number; name?: string; server?: string; starting?: boolean }[];
   crashed?: readonly { server: string; name: string; port: number; code?: number | null }[];
   files?: readonly FileInput[];
   touched?: readonly string[];
@@ -32,15 +33,18 @@ type Plan = {
   current: string | null;
   items: { id: string; text: string; state: 'done' | 'current' | 'next' }[];
 };
-type Agent = { id: string; name: string; doing: string; ms: number };
+type Agent = { id: string; name: string; task: string; step?: string; ms: number };
 type Server = { id: string; name: string; port: number; url?: string; state: 'starting' | 'running' | 'crashed' };
-type Changes = { files: number; added: number; removed: number; rows: Required<FileInput>[] };
+type Changes = { files: number; added: number; removed: number; unmeasured: number; rows: FileInput[] };
 
 export type Now = {
   plan: Plan | null;
   agents: Agent[];
   agentCount: number;
+  /** Starting and running only. */
   servers: Server[];
+  /** Until restarted or dismissed, whatever listens on the port since. */
+  crashed: Server[];
   changes: Changes | null;
   needsYou: boolean;
   quiet: boolean;
@@ -64,40 +68,44 @@ function planOf({ taskList, todos }: NowInput): Plan | null {
   };
 }
 
-function serversOf({ servers = [], ports = [], crashed = [] }: NowInput): Server[] {
+function serversOf({ servers = [], ports = [], crashed = [] }: NowInput): { live: Server[]; down: Server[] } {
   const active: Server[] = [];
-  const exited: Server[] = [];
+  const down: Server[] = [];
   for (const { id, name, port, url, status, code } of servers) {
     const row = { id, name, port, ...(url === undefined ? {} : { url }) };
     if (status !== 'exited') active.push({ ...row, state: status });
-    else if (code != null && code !== 0) exited.push({ ...row, state: 'crashed' });
+    else if (code != null && code !== 0) down.push({ ...row, state: 'crashed' });
   }
   // Full server records, then app-owned ports, then discovered listeners.
   const listeners = [...ports].sort((a, b) => Number(!!b.server) - Number(!!a.server) || Number(!!b.name) - Number(!!a.name));
-  for (const { server, name, port } of listeners) {
-    active.push({ id: server ?? `port:${port}`, name: name || 'dev server', port, url: `http://localhost:${port}`, state: 'running' });
+  for (const { server, name, port, starting } of listeners) {
+    active.push({ id: server ?? `port:${port}`, name: name || 'dev server', port, url: `http://localhost:${port}`, state: starting ? 'starting' : 'running' });
   }
   for (const { server, name, port, code } of crashed) {
-    if (code != null && code !== 0) exited.push({ id: server, name, port, state: 'crashed' });
+    if (code != null && code !== 0 && !down.some((x) => x.id === server)) down.push({ id: server, name, port, state: 'crashed' });
   }
   const seen = new Set<number>();
-  return [...active, ...exited].filter(({ port }) => {
+  const live = active.filter(({ port }) => {
     if (seen.has(port)) return false;
     seen.add(port);
     return true;
   });
+  return { live, down };
 }
 
 function changesOf({ files, touched, peek }: NowInput): Changes | null {
   const source = files ?? (touched ?? peek?.edited ?? []).map((path): FileInput => ({ path }));
   const count = files || touched ? source.length : peek?.editedN ?? source.length;
   if (!count) return null;
-  const rows = source.map(({ path, added = 0, removed = 0 }) => ({ path, added, removed }));
-  rows.sort((a, b) => b.added + b.removed - a.added - a.removed || a.path.localeCompare(b.path));
+  const measured = ({ added, removed }: FileInput) => added !== undefined && removed !== undefined;
+  const churn = (f: FileInput) => (measured(f) ? f.added! + f.removed! : -1);
+  const rows = source.map((f): FileInput => (measured(f) ? { path: f.path, added: f.added, removed: f.removed } : { path: f.path }));
+  rows.sort((a, b) => churn(b) - churn(a) || a.path.localeCompare(b.path));
   return {
     files: count,
-    added: rows.reduce((sum, row) => sum + row.added, 0),
-    removed: rows.reduce((sum, row) => sum + row.removed, 0),
+    added: rows.reduce((sum, row) => sum + (row.added ?? 0), 0),
+    removed: rows.reduce((sum, row) => sum + (row.removed ?? 0), 0),
+    unmeasured: count - rows.filter(measured).length,
     rows,
   };
 }
@@ -110,20 +118,22 @@ export function nowSummary(input: NowInput, now: number): Now {
     .map((a) => ({
       id: a.id,
       name: a.given || a.name,
-      doing: a.summary || a.lastTool || a.description,
+      task: a.description,
+      ...(a.summary || a.lastTool ? { step: a.summary || a.lastTool } : {}),
       ms: (a.priorMs ?? 0) + Math.max(0, now - (a.runFrom ?? a.startedAt)),
     }));
   const agentCount = typeof input.agents === 'number' ? input.agents : agents.length;
-  const servers = serversOf(input);
+  const { live: servers, down: crashed } = serversOf(input);
   const changes = changesOf(input);
   return {
     plan,
     agents,
     agentCount,
     servers,
+    crashed,
     changes,
     needsYou: !!input.pending || input.status === 'waiting',
-    quiet: !plan && !agentCount && !servers.length && !changes,
+    quiet: !plan && !agentCount && !servers.length && !crashed.length && !changes,
   };
 }
 
@@ -131,4 +141,4 @@ export const planLine = (plan: Now['plan']): string =>
   !plan ? '' : plan.step === null ? `${plan.done} of ${plan.total} complete` : `Step ${plan.step} of ${plan.total}`;
 
 export const diffLine = (changes: Now['changes']): string =>
-  changes ? `+${changes.added} \u2212${changes.removed}` : '';
+  changes && changes.unmeasured < changes.files ? `+${changes.added} \u2212${changes.removed}` : '';

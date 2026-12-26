@@ -16,21 +16,22 @@ const units = (v: unknown): DetailsUnit[] => (Array.isArray(v) ? [...new Set(v.f
 
 export type DetailsPreset = 'studio' | 'builder' | 'orchestrator' | 'minimal';
 const HIDDEN: DetailsUnit[] = ['actions'];
-/** Studio's folds before the Now block. Compared as text: the new list keeps these four in another order, so unfolding down to them is not mistaken for it. */
+/** Studio's folds before the Now block. Compared as text: the new list keeps these four in another order, so unfolding
+ *  down to them is not mistaken for it. */
 const OLD_FOLDS = 'files,outline,session,project';
 export const DETAILS_PRESETS: Record<DetailsPreset, DetailsRack> = {
-  studio: { display: 'full', order: [...DETAILS_UNITS], hidden: HIDDEN, folds: ['work', 'scripts', 'limits', 'notes', 'project', 'session', 'coord', 'outline', 'files'] },
+  studio: { display: 'full', order: [...DETAILS_UNITS], hidden: HIDDEN, folds: ['git', 'work', 'scripts', 'limits', 'notes', 'project', 'session', 'coord', 'outline', 'files'] },
   builder: { display: 'slim', order: ['git', 'work', 'scripts', 'files', 'tasks', 'notes', 'actions', 'outline', 'limits', 'coord', 'session', 'project'], hidden: [], folds: ['outline', 'limits', 'coord', 'session', 'project'] },
   orchestrator: { display: 'full', order: ['coord', 'limits', 'tasks', 'git', 'work', 'notes', 'scripts', 'outline', 'files', 'session', 'actions', 'project'], hidden: HIDDEN, folds: ['scripts', 'outline', 'files', 'session', 'project'] },
   minimal: { display: 'slim', order: ['git', 'work', 'tasks', 'scripts', 'limits', 'notes', 'files', 'outline', 'coord', 'session', 'actions', 'project'], hidden: ['scripts', 'limits', 'notes', 'files', 'outline', 'coord', 'session', 'actions', 'project'], folds: [] },
 };
 /** The presets as they were before Git, Scripts, Limits, Files and Outline (2026-12-23): a rack left on one moves to
- *  that preset as it is now. */
-const BEFORE: Record<DetailsPreset, { order: string; hidden: DetailsUnit[] }> = {
-  studio: { order: 'tasks,work,coord,session,notes,actions,project', hidden: HIDDEN },
-  builder: { order: 'work,tasks,notes,actions,coord,session,project', hidden: [] },
-  orchestrator: { order: 'coord,tasks,work,session,notes,actions,project', hidden: HIDDEN },
-  minimal: { order: 'work,tasks,coord,session,notes,actions,project', hidden: ['coord', 'session', 'notes', 'actions', 'project'] },
+ *  that preset as it is now, but for folds of your own. */
+const BEFORE: Record<DetailsPreset, { order: string; hidden: DetailsUnit[]; folds: DetailsUnit[] }> = {
+  studio: { order: 'tasks,work,coord,session,notes,actions,project', hidden: HIDDEN, folds: ['project'] },
+  builder: { order: 'work,tasks,notes,actions,coord,session,project', hidden: [], folds: ['session', 'project'] },
+  orchestrator: { order: 'coord,tasks,work,session,notes,actions,project', hidden: HIDDEN, folds: ['project'] },
+  minimal: { order: 'work,tasks,coord,session,notes,actions,project', hidden: ['coord', 'session', 'notes', 'actions', 'project'], folds: [] },
 };
 /** Units added then: never offered to a rack stored before them. */
 const ADDED: DetailsUnit[] = DETAILS_UNITS.filter((u) => !BEFORE.studio.order.split(',').includes(u));
@@ -47,14 +48,20 @@ export function validOrder(v: unknown): DetailsUnit[] {
 }
 /**
  * The rack from what was stored (each value parsed, undefined when never stored). A unit the stored order does not
- * name has never been offered on this machine, so it starts as it does by default (Actions off, the rest folded but Git). Studio as it was before the Now block moves to Studio.
+ * name has never been offered on this machine, so it starts as it does by default (Actions off, the rest folded).
+ * Studio exactly as it was before the Now block moves to Studio.
  */
 export function detailsRack(stored: { order?: unknown; hidden?: unknown; folds?: unknown; display?: unknown }): DetailsRack {
   const offered = units(stored.order);
   const hidden = units(stored.hidden);
   const display = validDisplayMode(stored.display);
   const was = (Object.keys(BEFORE) as DetailsPreset[]).find((k) => BEFORE[k].order === offered.join() && same(BEFORE[k].hidden, hidden) && DETAILS_PRESETS[k].display === display);
-  if (was) return DETAILS_PRESETS[was];
+  if (was) {
+    const now = DETAILS_PRESETS[was];
+    const mine = units(stored.folds);
+    if (!Array.isArray(stored.folds) || same(mine, BEFORE[was].folds)) return now;
+    return { ...now, folds: [...mine, ...now.folds.filter((u) => ADDED.includes(u))] };
+  }
   const { studio } = DETAILS_PRESETS;
   if (offered.join() === studio.order.join() && same(studio.hidden, hidden) && display === studio.display && units(stored.folds).join() === OLD_FOLDS) return studio;
   const start = studio.folds;
