@@ -273,11 +273,17 @@ function Tour({ onClose }: { onClose: () => void }) {
   const last = i === STOPS.length - 1;
 
   useLayoutEffect(() => {
+    // .l-tour / .r-tour (custom.css) hold a compact rail or Details out, with no slide: findTarget measures at once.
+    const at = stop.sel ? document.querySelector(stop.sel) : null;
+    const body = document.querySelector('.body');
+    body?.classList.toggle('l-tour', !!at?.closest('.rail'));
+    body?.classList.toggle('r-tour', !!at?.closest('.df-tab'));
     setRect(findTarget(stop.sel));
     const on = () => (setRect(findTarget(stop.sel)), bump((n) => n + 1));
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, [stop.sel]);
+  useEffect(() => () => document.querySelector('.body')?.classList.remove('l-tour', 'r-tour'), []);
   useLayoutEffect(() => {
     if (card.current) setCardH(card.current.offsetHeight);
     card.current?.focus();

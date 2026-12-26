@@ -77,7 +77,7 @@ export const presetOf = (r: DetailsRack): DetailsPreset | undefined =>
   });
 
 /** The open rail's and Details' widths in px (dragged at their inner edge): the default and the limits. */
-export const COLUMN_WIDTHS = { rail: { def: 248, min: 180, max: 340 }, details: { def: 240, min: 200, max: 380 } } as const;
+export const COLUMN_WIDTHS = { rail: { def: 268, min: 180, max: 340 }, details: { def: 240, min: 200, max: 380 } } as const;
 export type Column = keyof typeof COLUMN_WIDTHS;
 /** A stored or dragged width within its limits; the default for anything that is not a number. */
 export const columnWidth = (c: Column, v: unknown): number => {

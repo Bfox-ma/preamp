@@ -349,10 +349,10 @@
  */
 :root[data-theme="night"] :is(
   .lbl, .hf-label, .wfm-seg > span, .hv-phases, :is(.df-sec-session, .df-sec-project) .df-well .df-line:not(.sub) .df-main, .wfd-ph > span, .oc-tag, .oc-ch, .sc-head, .chg-cols, .dlg-tag, .pc-queue-tag, .lt-saved, .pk-g,
-  .transcript .reply .codeblock-head .codeblock-lang, .cli-ihead > .cli-kind, .doc-table th, .pc-cell.pc-acct-lit .chip-select, .peek-acct-name, .cs-k, .srv-k, .rl-uvt, .rc-mile, .sw-head, .hm-step, .hm-key, .rl-view button,
+  .transcript .reply .codeblock-head .codeblock-lang, .cli-ihead > .cli-kind, .doc-table th, .pc-cell.pc-acct-lit .chip-select, .peek-acct-name, .cs-k, .srv-k, .rl-uvt, .rc-mile, .hm-step, .hm-key, .rl-view button,
   .hm-hd h2, .hm-when, .hm-eng, .hm-fk button, .us-tab, .us-heads, .us-rn, .dr-h, .rk-name, .rk-grp, .smenu-grp, .rr-name, .rr-btn, .rr-lab, .cx-k, .cx-ann > span, .lc-tag, .lc-lbl, .lc-k, .lc-ann > span, .gh-tag,
   .rl-fly-head, .rl-fly-need, .wl-eyebrow, .wl-lbl, .tour-step, .feat-gname, .acct-ann span, .acct-kind, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .us-ann span, .cs-sw > span, .cs-keys > button, .th-grp, .ho-key,
-  .cn-label, .cn-btn, .cn-seg > button, .cn-node, .cn-state, .cn-pill, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-round, .cn-take, .cn-menu-h, .view-back, .rl-sort, .sw-wait, .rail .sw-servers, .sd-k,
+  .cn-label, .cn-btn, .cn-seg > button, .cn-node, .cn-state, .cn-pill, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-round, .cn-take, .cn-menu-h, .view-back, .rl-sort, .sw-wait, .sd-k,
   .sd-ann > span, .pc-strip .pc-cell, .mbar-title, .sc-picker .sc-title, .sc-picker .sc-effort, .st-pin-you, .st-pin-kind, .st-at-n, .st-at-g, .st-ah-tag, .st-ah-k, .st-ctx-of, .chg-sum, .chg-fold, .qtab, .qhead, .ask-notes-k,
   .chip-menu .mbar-item:has(.mbar-led, .mbar-acct-mark) .mbar-label, .qd-drop .qd-title, .st-result-k, .set-nav-foot, .wl-key, .wl-hint, .set-nav-label, .wd-from button, .wd-shuffle, .jump-latest, .team-ev-kind, .rl-link,
   .acm-tag, .acm-by, .st-turn-from, .goal-tag, .goal-crit-s, .goal-log li > span:first-child
@@ -370,7 +370,7 @@
   .transcript .you.you-turn .you-meta .chip, .cli-ihead > .cli-kind, .cli-ihead > .cli-right, :is(.transcript, .dlg) .cdl .cln, .cli-strip-arg, .cli-strip-cell > :is(.cli-plus, .cli-minus), .cli-strip-t,
   .transcript .turn-sum .hf-ro, .transcript .turn-sum .turn-done, .dlg-hint-key, .doc-table th, .pc-cell.pc-acct-lit .chip-select, .pc-acct-left, .pc-acct-pct, .peek-acct-name, .pc-acct-caret, .acct-custom, .acct-grad-sep,
   .cs-desc, .cs-key, .cs-prev.dense .cs-prev-b, .cs-ro, .cs-tool, .cs-k, .cs-diff, .cs-code, .cs-vim, .cs-follow, .srv-k, .srv-sub, .srv-ann > span, .srv-rh span, .srv-log, .rl-uvt, .rl-unote, .rl-uempty, .rl-rkey, .rl-newproj,
-  .rc-disp i, .rc-now-h, .rc-k, .rc-mile, .rc-tm, .rc-sub, .rc-q, .sw-head, .sw-code, .hm-mtr, .hm-step, .hm-key, .hm-chip, .hm-ctx, .hm-note, .hm-hd h2, .hm-hv, .hm-cmd, .hm-when,
+  .rc-disp i, .rc-now-h, .rc-k, .rc-mile, .rc-tm, .rc-sub, .rc-q, .sw-code, .hm-mtr, .hm-step, .hm-key, .hm-chip, .hm-ctx, .hm-note, .hm-hd h2, .hm-hv, .hm-cmd, .hm-when,
   .hm-eng, .hm-cp, .hm-cb, .hm-ca, .hm-go, .hm-fk button, .hm-all, .hm-more, .hm-foot, .us-tab, .us-note, .us-disp i, .us-disp em, .us-ax, .us-run, .us-heads, .us-m, .us-v, .us-rn, .us-rd, .us-foot, .rl-cron, .dr-r i, .dr-wake,
   .dr-wake b, .dr-h, .dr-row, .dr-v, .rk-name, .rk-grp, .smenu-grp, .rk-key, .rk-fold, .rk-fold-k, .rk-fold-x, .rk-seg button, .rk-note, .rr-name, .rr-n, .rr-btn, .rr-dim, .rr-lab, .rr-stat, .ba-lab, .rr-chip, .vr-quiet, .vr-url,
   .vr-note, .vr-method, .sg-k, .sg-s, .ctx-k, .ctx-arg, .cx-k, .cx-sub, .cx-ann > span, .cx-r, .cx-scale > span, .cx-step, .cx-step .cx-t, .cx-yax, .lc-tag, .lc-sess, .lc-lbl, .lc-k, .lc-t, .lc-ann > span, .gh-tag,
@@ -378,7 +378,7 @@
   .acct-meter, .acct-n, .acct-keys .btn, .acct-switch .btn, .acct-add .btn, .us-ann span, .us-gh span, .cs-sw > span, .cs-keys > button, .wd-rh span, .wd-sub, .wd-src, .th-ch, .set-page .th-glow-note, .th-grp, .th-card-note,
   .th-tune-sw code, .th-tune-note, .th-disp-top b, .ghl-wait, .ghl-ok, .ghl-err, .lane-head.pnx-head .head-title .sub, .ho-key, .cn-label, .cn-acct, .cn-btn, .cn-link, .cn-mi-m, .cn-seg > button, .cn-seg.compact > button,
   .cn-motion-meta, .cn-node, .cn-state, .cn-pill, .cn-to, .cn-st, .cn-you, .cn-dt-k, .cn-pt-sub, .cn-disputed, .cn-strip-chip, .cn-round, .cn-take, .cn-menu-h, .cn-dt-points .cn-point code, .cn-chair-m, .cn-dt-guide code,
-  .view-back, .view-back > kbd, .team-role, .team-note-n, .pal-group, .pal-keys, .rl-sort, .rl-pill, .rl-pill b, .rl-eng, .sw-wait, .rail .sw-servers, .sd-k, .sd-sub, .sd-ann > span, .sd-r, .pc-strip .pc-cell, .mbar-title,
+  .view-back, .view-back > kbd, .team-role, .team-note-n, .pal-group, .pal-keys, .rl-sort, .rl-pill, .rl-pill b, .rl-eng, .sw-wait, .sd-k, .sd-sub, .sd-ann > span, .sd-r, .pc-strip .pc-cell, .mbar-title,
   .wd-count, .rl-key-n, .sc-picker .sc-title, .sc-picker .sc-num, .sc-picker .sc-model > .dim, .sc-picker .sc-effort, .sc-picker .sc-key, .st-pin-you, .st-pin-kind, .st-pin-arg, .st-pin-time, .st-pin-n, .st-pin-index, .st-pin-hh,
   .st-pin-hf, .st-pin-hh > .chip, .st-turn-n, .st-turn-f, .tx-find-n, .tx-quote, .reply-acts > .chip, .tx-thought-h, .transcript .you.you-turn .you-head .you-time, .sc-head, .sc-sheet .sc-arg, .st-at-n, .st-at-g, .st-at-dir,
   .st-at-foot, .st-at-foot kbd, .dlg-tab, .dlg-box .dlg-foot, .st-rw-n, .st-rw-t, .st-rw-foot, .st-rw-foot kbd, .st-ah-tag, .st-ah-st, .st-ah-k, .st-ah-v, .st-ah-back kbd, .st-ctx-model, .st-ctx-of, .st-ctx-tok, .st-ctx-share,
@@ -502,7 +502,7 @@
 :root[data-theme="night"] .rl-unit { padding: 4px 0; border-radius: 0; background: none; }
 :root[data-theme="night"] .rl-unit:not(.rl-drop) { box-shadow: none; }
 :root[data-theme="night"] .rl-well > .lane + .lane { border-top-color: transparent; }
-:root[data-theme="night"] :is(.rl-unit:not(.tinted) .rl-uvt, .sw-head) { color: var(--proj, var(--ink-3)); }
+:root[data-theme="night"] :is(.rl-unit:not(.tinted) .rl-uvt) { color: var(--proj, var(--ink-3)); }
 :root[data-theme="night"] .rl-unit > .rl-ugut { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 25px; padding: 0 48px 0 12px; }
 :root[data-theme="night"] .rl-unit > .rl-ugut > .hf-lamp { position: static; }
 :root[data-theme="night"] .rl-unit .rl-uvt { position: static; writing-mode: horizontal-tb; max-width: none; max-height: none; min-width: 0; line-height: 18px; }
@@ -535,7 +535,6 @@
 :root[data-theme="night"] .dock > :is(.composer.pc-card.pc-work:not(.pc-tiered), .lt-tier) { margin-top: 0; }
 /* Upstream runs the rail's wave across five to seven cells; ADR 0024's mark is two. */
 :root[data-theme="night"] .st-glyph.sw-wave { max-width: 17px; }
-:root[data-theme="night"] .sw-head i { display: none; }
 
 /* Upstream drops the hover fade to 0s and lights a press at once. Scale is for buttons: a list row that shrinks looks broken. */
 :root[data-theme="night"] :is(
@@ -585,7 +584,6 @@
 :root[data-theme="night"] .mbar-item:has(.mbar-keys > kbd) .mbar-label::after { border-bottom-color: transparent; }
 :root[data-theme="night"] .pnx-word { line-height: 16px; }
 :root[data-theme="night"] .pk-k { gap: 1px; }
-:root[data-theme="night"] .sw-head > .ellipsis { min-width: 0; }
 :root[data-theme="night"] .qtab:not(.on) { color: var(--ink-4); }
 :root[data-theme="night"] .cbox.st-rw > .cbox-sub { margin-top: 0; }
 :root[data-theme="night"] .dlg-batch-row .dlg-wait { display: flex; }
@@ -926,41 +924,53 @@
 /* The rail lies on the canvas, not on a card. */
 :root[data-theme="night"] .body > .rail { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; margin-top: calc(-1 * var(--gap-top)); }
 :root[data-theme="night"] .body.l-auto > .rail { margin-top: 0; border-radius: 0 var(--r14, 14px) var(--r14, 14px) 0; background: var(--st-bg); }
-/* Upstream sets these classes (peekSide in App.tsx) but has no rule for them: a compact rail never slid out. */
-:root[data-theme="night"] .body.l-auto.l-peek > .rail, :root[data-theme="night"] .body.r-auto.r-peek > .df-tab > * { transform: none; box-shadow: var(--float-edge); }
+/* Upstream sets the peek classes (peekSide in App.tsx) with no rule for them: without this a compact rail never slides out. */
+:root[data-theme="night"] .body.l-auto:is(.l-peek, .l-tour, :has(> .rail :is(:focus-visible, [aria-haspopup][aria-expanded='true']))) > .rail,
+:root[data-theme="night"] .mbar.keyed ~ .body.l-auto > .rail,
+:root[data-theme="night"] .body.r-auto:is(.r-peek, .r-tour, :has(> .df-tab :focus-visible)) > .df-tab > * { transform: none; box-shadow: var(--float-edge); }
+:root[data-theme="night"] .body:is(.l-tour, .r-tour) :is(.rail, .df-tab > *) { transition: none; }
 :root[data-theme="night"] .edge-hot.l.needs::after { content: ''; position: absolute; left: 0; top: calc(50% - 40px); width: 3px; height: 80px; border-radius: 0 3px 3px 0; background: var(--need); }
 :root[data-theme="night"] .l-peek > .edge-hot.l.needs::after { content: none; }
 :root[data-theme="night"] .rail :is(.icon-btn, .rl-find, .rl-new, .rl-nav > button, .rl-tools > .rl-key, .ru-row, .lane.rl-row, .strip-item.rl-sg):focus-visible { outline: 1.5px solid var(--action); outline-offset: -1.5px; box-shadow: none; }
 
-:root[data-theme="night"] .ru { flex: none; padding: 0 6px 6px 10px; -webkit-app-region: drag; user-select: none; }
+:root[data-theme="night"] .ru { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 88px; container: ru / inline-size; padding: 0 6px 6px 10px; -webkit-app-region: drag; user-select: none; }
 :root[data-theme="night"] .ru button { -webkit-app-region: no-drag; }
-:root[data-theme="night"] .ru-head { height: 44px; padding: 8px 8px 0 10px; font-size: 12px; color: var(--ink-4); }
-:root[data-theme="night"] :is(.ru-head, .ru-row) { display: grid; grid-template-columns: minmax(0, 1fr) 68px 68px; align-items: center; column-gap: 10px; }
+:root[data-theme="night"] .ru-head { flex: none; height: 44px; padding: 8px 6px 0 8px; font-size: 12px; color: var(--ink-4); }
+:root[data-theme="night"] :is(.ru-head, .ru-row) { display: grid; grid-template-columns: minmax(max-content, 1fr) 68px 58px; align-items: center; column-gap: 12px; }
 :root[data-theme="night"] .ru-keys { display: flex; gap: 2px; margin-left: -6px; }
 :root[data-theme="night"] .ru .icon-btn { width: 26px; height: 26px; border-radius: var(--r7, 7px); color: var(--ink-3); }
 :root[data-theme="night"] .ru .icon-btn:hover { background: var(--st-hover); color: var(--ink-0); }
-:root[data-theme="night"] .ru-rows { max-height: 190px; overflow: hidden auto; }
-:root[data-theme="night"] .ru-row { width: 100%; padding: 6px 8px 6px 10px; border-radius: var(--r8, 8px); font: 400 13px/16px var(--ui-font); color: var(--ink-1); text-align: left; transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .ru-rows { min-height: 0; max-height: 250px; overflow: hidden auto; }
+:root[data-theme="night"] .ru-row { width: 100%; padding: 6px 6px 7px 8px; border-radius: var(--r8, 8px); font: 400 13px/16px var(--ui-font); color: var(--ink-1); text-align: left; transition: background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] .ru-row:hover { background: var(--st-hover); }
-:root[data-theme="night"] .ru-who { display: flex; align-items: center; gap: 7px; min-width: 0; font-weight: 500; }
-:root[data-theme="night"] .ru-who .acct-mark { flex: none; color: var(--ink-3); }
+:root[data-theme="night"] .ru-who { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-3); }
+:root[data-theme="night"] .ru-who .acct-mark { flex: none; }
+:root[data-theme="night"] .ru-row.cur { background: rgb(255 255 255 / 0.05); }
+:root[data-theme="night"] .ru-row.cur .ru-who { color: var(--ink-0); font-weight: 600; }
 :root[data-theme="night"] .ru-cell { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
 :root[data-theme="night"] .ru-cell b { font-weight: 500; color: var(--ink-0); }
 :root[data-theme="night"] .ru-cell small { font-size: 12px; color: var(--ink-4); text-align: right; white-space: nowrap; }
 :root[data-theme="night"] .ru-cell.none { color: var(--ink-4); }
 :root[data-theme="night"] .ru-cell > i { grid-column: 1 / -1; height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.1); }
 :root[data-theme="night"] .ru-cell > i::after { content: ''; display: block; width: var(--v); height: 100%; border-radius: 2px; background: var(--ink-3); }
+:root[data-theme="night"] .ru-cell > i.none { background: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
 :root[data-theme="night"] .ru-cell.warm > i::after { background: var(--warn); }
 :root[data-theme="night"] .ru-cell.hot > i::after { background: var(--err); }
 :root[data-theme="night"] :is(.ru-cell.warm > b, .ru-top.warm) { color: var(--warn); }
 :root[data-theme="night"] :is(.ru-cell.hot > b, .ru-top.hot) { color: var(--err); }
 :root[data-theme="night"] .ru-strip .ru-head { display: flex; padding: 8px 0 0; }
 :root[data-theme="night"] .ru-strip .ru-keys { flex: 1; margin: 0; justify-content: space-between; }
-:root[data-theme="night"] .ru-strip .ru-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 4px; padding: 5px 8px; }
-:root[data-theme="night"] .ru-strip .ru-who { gap: 4px; font-size: 12px; color: var(--ink-3); }
-:root[data-theme="night"] .ru-top { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-:root[data-theme="night"] .ru-strip .ru-cell { grid-column: 1 / -1; display: block; }
+:root[data-theme="night"] .ru-strip .ru-row { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 52px; margin: 0 auto; padding: 5px 0 4px; }
+:root[data-theme="night"] .ru-strip .ru-who { gap: 4px; font-size: 12px; line-height: 14px; }
+:root[data-theme="night"] .ru-strip .ru-name { text-transform: capitalize; }
+:root[data-theme="night"] .ru-strip .ru-cell { display: block; width: 36px; }
 :root[data-theme="night"] .ru-strip .ru-cell > i { display: block; }
+:root[data-theme="night"] .ru-top { font-size: 12px; line-height: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+@container ru (max-width: 249px) {
+  :root[data-theme="night"] .ru:not(.ru-strip) :is(.ru-head, .ru-row) { grid-template-columns: 1fr 1fr; row-gap: 4px; }
+  :root[data-theme="night"] .ru:not(.ru-strip) :is(.ru-keys, .ru-who) { grid-column: 1 / -1; }
+  :root[data-theme="night"] .ru:not(.ru-strip) .ru-head { height: auto; }
+}
 
 :root[data-theme="night"] .rl-new { flex: none; display: flex; align-items: center; gap: 10px; height: 34px; margin: 2px 6px 6px 10px; padding: 0 10px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.06); font: 500 13.5px/1 var(--ui-font); color: var(--ink-0); transition: background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] .rl-new:hover { background: rgb(255 255 255 / 0.11); }
@@ -977,12 +987,15 @@
 :root[data-theme="night"] .rl-view button:hover { color: var(--ink-0); }
 :root[data-theme="night"] .rl-view button.on { background: rgb(255 255 255 / 0.09); box-shadow: none; color: var(--ink-0); }
 
-:root[data-theme="night"] .rail .rl-scroll { padding: 0 0 10px 10px; gap: 0; scrollbar-gutter: stable; scroll-padding-block: 4px 14px; mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
+:root[data-theme="night"] .rail .rail-sessions { min-height: 150px; }
+:root[data-theme="night"] .rail .rail-sessions:not(.with-files) { flex: 1 1 0; }
+:root[data-theme="night"] .rail .rail-files { min-height: 72px; }
+:root[data-theme="night"] .rail .rl-scroll { padding: 0 0 6px 10px; gap: 0; scrollbar-gutter: stable; scroll-padding-block: 4px; }
 :root[data-theme="night"] .rail .rl-scroll::-webkit-scrollbar { width: 6px; }
 :root[data-theme="night"] .rail .rl-scroll::-webkit-scrollbar-thumb { border-width: 1px; }
 :root[data-theme="night"] .rail .rl-well.rl-flat { margin: 0; }
 :root[data-theme="night"] .rail .rl-well { box-shadow: none; gap: 1px; }
-:root[data-theme="night"] .rail .rl-well > .lane.rl-row { padding: 7px 10px; border: 0; border-radius: var(--r8, 8px); box-shadow: none; background: none; }
+:root[data-theme="night"] .rail .rl-well > .lane.rl-row { padding: 5px 10px; border: 0; border-radius: var(--r8, 8px); box-shadow: none; background: none; }
 :root[data-theme="night"] .rail .rl-well > .lane.rl-row.rl-worker { padding-left: 28px; }
 :root[data-theme="night"] .rail .rl-well > .lane.rl-row:is(:hover, .peeking, .menu) { background: var(--st-hover); }
 :root[data-theme="night"] .rail .rl-well > .lane.rl-row.shown:not(.on) { background: rgb(255 255 255 / 0.035); }
@@ -999,7 +1012,7 @@
 :root[data-theme="night"] .rl-end { flex: none; display: flex; align-items: center; justify-content: flex-end; min-width: 18px; margin-left: auto; }
 :root[data-theme="night"] .rail .rl-end .lane-time { display: block; font: 400 12px/18px var(--ui-font); color: var(--ink-4); }
 :root[data-theme="night"] .rl-ask { width: 15px; height: 15px; color: var(--need); }
-:root[data-theme="night"] .rail .rl-row .lane-slot { position: absolute; right: 8px; top: 8px; margin: 0; }
+:root[data-theme="night"] .rail .rl-row .lane-slot { position: absolute; right: 8px; top: 6px; margin: 0; }
 :root[data-theme="night"] .rail .rl-row:is(:hover, :focus-within) .rl-end { visibility: hidden; }
 :root[data-theme="night"] .rail .rl-row .lane-split { background: none; }
 :root[data-theme="night"] .rail .rl-ex { margin-top: 1px; padding-left: 26px; }
@@ -1007,14 +1020,16 @@
 
 /* A project's rows say their own state; its lamp is for the folded line. */
 :root[data-theme="night"] .rl-unit:not(.folded) > .rl-ugut > .hf-lamp { display: none; }
-:root[data-theme="night"] .rail .rl-unit { padding: 6px 0 2px; background: none; }
-:root[data-theme="night"] .rail .rl-unit > .rl-ugut { padding-left: 10px; border-radius: var(--r8, 8px); }
-:root[data-theme="night"] .rail .rl-unit .rl-uvt { font-weight: 500; }
+:root[data-theme="night"] .rail .rl-unit { padding: 5px 0 1px; background: none; }
+:root[data-theme="night"] .rail .rl-unit > .rl-ugut { height: 21px; padding-left: 10px; border-radius: var(--r8, 8px); }
+:root[data-theme="night"] .rail .rl-unit .rl-uvt { font-weight: 400; line-height: 16px; }
+:root[data-theme="night"] .rail .rl-unit:not(.tinted) .rl-uvt { color: var(--ink-4); }
+:root[data-theme="night"] .rail .rl-unit .rl-ukey { top: 5px; }
 :root[data-theme="night"] .rail .rl-unit .rl-uempty { padding: 2px 10px 6px; }
 :root[data-theme="night"] .rail .rl-newproj.rl-rkey { margin: 6px 0 4px; padding: 7px 10px; border-radius: var(--r8, 8px); box-shadow: none; }
 :root[data-theme="night"] .rail .rl-newproj.rl-rkey:hover { background: var(--st-hover); }
 
-:root[data-theme="night"] .rail .rail-foot.rl-foot { gap: 0; margin-top: auto; padding: 4px 6px 8px 10px; border: 0; }
+:root[data-theme="night"] .rail .rail-foot.rl-foot { gap: 0; margin: auto 6px 0 10px; padding: 6px 0 8px; border: 0; border-top: 1px solid var(--st-line); }
 :root[data-theme="night"] .rl-tools { display: flex; gap: 2px; margin-bottom: 2px; }
 :root[data-theme="night"] .rl-tools > .pk-k.rl-key { flex-direction: row; gap: 6px; min-width: 0; height: 30px; padding: 0 9px 0 10px; border-radius: var(--r8, 8px); color: var(--ink-3); }
 :root[data-theme="night"] .rl-tools > .pk-k.rl-key::before { content: none; }
@@ -1034,31 +1049,40 @@
 :root[data-theme="night"] .rl-layout > button:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--action); }
 
 :root[data-theme="night"] .rail.rail-strip { align-items: stretch; padding: 0 0 8px; }
-:root[data-theme="night"] .rail-strip .strip-list { gap: 2px; padding: 0 2px 10px 10px; scrollbar-width: none; scroll-padding-block: 4px 14px; mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
+:root[data-theme="night"] .sw-sessions { flex: 1 1 0; min-height: 118px; display: flex; flex-direction: column; }
+:root[data-theme="night"] .rail-strip .strip-list { flex: 0 1 auto; align-items: center; gap: 4px; padding: 2px 0 4px; scrollbar-gutter: stable both-edges; }
+:root[data-theme="night"] .rail-strip .strip-list::-webkit-scrollbar { width: 4px; }
+:root[data-theme="night"] .rail-strip .strip-list::-webkit-scrollbar-thumb { border-width: 0; }
 :root[data-theme="night"] .rail-strip .strip-list > * { flex: none; }
-:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg { height: 30px; padding: 0 8px; gap: 6px; border-radius: var(--r8, 8px); box-shadow: none; background: none; }
+:root[data-theme="night"] .rail-strip :is(.rl-new, .sw-wait, .strip-btn, .rl-nav > button) { position: relative; display: grid; place-items: center; align-self: center; width: 36px; height: 32px; margin: 0; padding: 0; border-radius: var(--r8, 8px); box-shadow: none; }
+:root[data-theme="night"] .rail.rail-strip :is(.rl-new, .sw-wait) { flex: none; margin-bottom: 6px; }
+:root[data-theme="night"] .rail-strip .sw-wait { background: rgb(var(--need-rgb) / 0.12); color: var(--need); }
+:root[data-theme="night"] .rail-strip .strip-btn { color: var(--ink-3); }
+:root[data-theme="night"] .rail-strip .strip-btn > svg { width: 15px; height: 15px; }
+:root[data-theme="night"] .rail-strip .strip-btn.on { background: rgb(255 255 255 / 0.09); }
+:root[data-theme="night"] .sw-badge { position: absolute; right: 1px; top: 1px; min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--st-float); font: 500 11px/14px var(--ui-font); text-align: center; color: var(--ink-1); }
+:root[data-theme="night"] .sw-badge.err { color: var(--err); }
+:root[data-theme="night"] :is(.sw-badge.warn, .sw-wait > .sw-badge) { color: var(--need); }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg { justify-content: center; width: 36px; height: 34px; padding: 0; border-radius: var(--r8, 8px); box-shadow: none; background: none; }
 :root[data-theme="night"] .rail .strip-item.sw-row.rl-sg:is(:hover, .peeking, .menu) { background: var(--st-hover); }
 :root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.shown:not(.on) { background: rgb(255 255 255 / 0.035); box-shadow: none; }
-:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.on { background: rgb(255 255 255 / 0.1); box-shadow: none; }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.on { background: rgb(255 255 255 / 0.12); box-shadow: none; }
 :root[data-theme="night"] .rail .strip-item.sw-row.rl-sg:is(.rl-is-working, .rl-is-compacting, .rl-is-background)[data-lane] { box-shadow: inset 0 0 0 1.5px rgb(var(--work-rgb) / 0.6); }
 :root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.rl-is-waiting[data-lane] { box-shadow: inset 0 0 0 1.5px var(--need); }
 :root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.rl-is-limit[data-lane] { box-shadow: inset 0 0 0 1.5px rgb(var(--warn-rgb) / 0.4); }
 :root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.rl-is-error[data-lane] { box-shadow: inset 0 0 0 1.5px var(--err); }
-:root[data-theme="night"] .rail-strip .rl-swatch { margin: 0; }
-:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg .sw-code { flex: 1; width: auto; font: 500 12.5px/18px var(--ui-font); letter-spacing: normal; color: var(--ink-1); }
+:root[data-theme="night"] .rail-strip .rl-swatch { width: auto; margin: 0; font-size: 14px; }
+:root[data-theme="night"] .rail-strip .rl-swatch > i { width: 13px; height: 13px; }
+:root[data-theme="night"] .rail .strip-item.sw-row.rl-sg .sw-code { width: auto; font: 500 12.5px/18px var(--ui-font); letter-spacing: normal; color: var(--ink-2); }
 :root[data-theme="night"] .rail .strip-item.sw-row.rl-sg.on .sw-code { color: var(--ink-0); }
-:root[data-theme="night"] .rail-strip .sw-head { padding: 7px 2px 2px 8px; line-height: 16px; overflow: hidden; white-space: nowrap; }
-:root[data-theme="night"] .rail-strip .sw-wait { height: 28px; margin: 0 2px 6px 10px; border-radius: var(--r8, 8px); box-shadow: none; background: rgb(var(--need-rgb) / 0.12); color: var(--need); font: 500 12px/1 var(--ui-font); }
-:root[data-theme="night"] .rail-strip .strip-list + .grow { min-height: 6px; }
-:root[data-theme="night"] .rail-strip .strip-btn { width: auto; height: 30px; margin: 0 2px 0 10px; border-radius: var(--r8, 8px); box-shadow: none; font: 400 12px/1 var(--ui-font); }
-:root[data-theme="night"] .rail-strip .strip-btn.on { background: rgb(255 255 255 / 0.09); box-shadow: none; }
-:root[data-theme="night"] .rail-strip .rl-nav { padding: 0 2px 0 10px; }
-:root[data-theme="night"] .rail-strip .rl-nav > button { justify-content: center; height: 30px; padding: 0; }
+:root[data-theme="night"] .rail-strip .strip-item .rl-pin { position: absolute; left: 3px; top: 3px; }
+:root[data-theme="night"] .sw-foot { flex: none; display: grid; justify-items: center; gap: 2px; margin: 0 12px; padding-top: 6px; border-top: 1px solid var(--st-line); }
+:root[data-theme="night"] .rail-strip .rl-nav { display: contents; }
 :root[data-theme="night"] .rail-strip .rl-word { display: none; }
-/* A short window: the sessions get the height the project names and a one-column foot would take. */
-@media (max-height: 780px) {
-  :root[data-theme="night"] .rail-strip .rl-nav { display: grid; grid-template-columns: 1fr 1fr; }
-  :root[data-theme="night"] .rail-strip .sw-head { visibility: hidden; height: 6px; padding: 0; }
+/* A short window: two columns, so the sessions keep some height. */
+@media (max-height: 900px) {
+  :root[data-theme="night"] .sw-foot { grid-template-columns: 1fr 1fr; margin: 0 6px; }
+  :root[data-theme="night"] .sw-foot:has(> .sw-team) .rl-menu { grid-column: 1 / -1; }
 }
 
 /* The Menu key's list. No transform, filter or backdrop-filter: each would make .mbar-menu's fixed position count from this box. */
@@ -1067,4 +1091,4 @@
 :root[data-theme="night"] .mbar-title { display: flex; align-items: center; height: 30px; padding: 0 10px; border-radius: var(--r7, 7px); font: 400 13px/1 var(--ui-font); color: var(--ink-1); }
 :root[data-theme="night"] .mbar-title::after { content: '\203a'; margin-left: auto; color: var(--ink-4); }
 :root[data-theme="night"] :is(.mbar-title:hover, .mbar.active .mbar-title:focus, .mbar-title.open) { background: rgb(255 255 255 / 0.08); box-shadow: none; color: var(--ink-0); outline: none; }
-:root[data-theme="night"] .mbar-menu:not(.chip-menu):not(.mbar-sub) { margin-top: 0; }
+:root[data-theme="night"] .mbar > .mbar-menu { position: fixed; margin-top: 0; max-height: calc(100vh - 20px); overflow-y: auto; }

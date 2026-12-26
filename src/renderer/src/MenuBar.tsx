@@ -13,16 +13,9 @@ import { OPEN_FEATURES, OPEN_TOUR, OPEN_WELCOME } from './Welcome';
 import { OPEN_PALETTE, Palette, type PaletteEntry } from './Palette';
 import type { LaneStatus, WinAction, WinInfo } from '../../main/index';
 
-/**
- * The app's menus (ADR 0042): a list of titles over the rail's Menu key, each opening its menu beside it. Every item
- * calls the same function as its shortcut (`App` passes them in `MenuApp`). Always mounted: it owns the command
- * palette, About and the Alt tap.
- *
- * Keys: Up / Down move between titles, Right / Enter / Space or the access letter (S E V G W T H) open; in a menu
- * Left goes back to the titles, disabled rows are skipped, Esc closes and gives focus back to where it was.
- */
+/** Keep `MenuBar` mounted while its list is hidden: it owns the command palette, About and the Alt tap (ADR 0042). */
 
-/** The rail's Menu key opens and closes the list; `.rl-menu` on that key is also where the list is placed. */
+/** From the rail's Menu key, `.rl-menu`, which also anchors the list. */
 export const OPEN_MENUS = 'quill:menus';
 
 /** What the focused pane offers the menus (a subset of `PaneApi` in `App.tsx`). */
@@ -293,6 +286,8 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
   /** The open menu, or -1; `active` is the bar holding the keyboard (Alt tap or a menu open). */
   const [open, setOpen] = useState(-1);
   const [active, setActive] = useState(false);
+  /** Opened from the Menu key: a compact rail stays out under the list. */
+  const [keyed, setKeyed] = useState(false);
   /** Access-key underlines: only when the bar was reached from the keyboard (Alt), as in Windows. */
   const [cues, setCues] = useState(false);
   const [bar, setBar] = useState(0);
@@ -308,6 +303,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
   const [anchor, setAnchor] = useState({ left: 8, bottom: 8 });
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hovered = useRef(-1);
+  const overRow = useRef('');
   /** Open submenus: the item index at each level, and the highlighted row in each (Right opens, Left closes). */
   const [chain, setChain] = useState<number[]>([]);
   const [subHl, setSubHl] = useState<number[]>([]);
@@ -386,16 +382,24 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
 
   useLayoutEffect(() => {
     if (!active) return;
-    const k = document.querySelector('.rl-menu')?.getBoundingClientRect();
-    // A compact rail is off screen: the window's corner then.
-    setAnchor(k && k.right > 0 ? { left: k.left, bottom: window.innerHeight - k.top + 6 } : { left: 8, bottom: 8 });
+    const place = () => {
+      const k = document.querySelector('.rl-menu')?.getBoundingClientRect();
+      // A compact rail is off screen: the window's corner then.
+      setAnchor(k && k.right > 0 ? { left: k.left, bottom: window.innerHeight - k.top + 6 } : { left: 8, bottom: 8 });
+      setChain([]);
+      setSubHl([]);
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
   }, [active]);
+  useEffect(() => navRef.current?.querySelectorAll('.mbar-item.hl').forEach((x) => x.scrollIntoView({ block: 'nearest' })), [hl, subHl]);
   // Not measured in openAt: the titles have no box until the list shows.
   useLayoutEffect(() => {
     const el = dd.current;
     const r = btns.current[open]?.getBoundingClientRect();
     if (!el || !r) return;
-    setPos({ left: Math.max(8, Math.min(r.right + 8, window.innerWidth - el.offsetWidth - 8)), top: Math.max(8, Math.min(r.top - 6, window.innerHeight - el.offsetHeight - 8)) });
+    setPos({ left: Math.max(8, Math.min(r.right + 8, window.innerWidth - el.offsetWidth - 8)), top: Math.max(8, Math.min(r.top - 6, window.innerHeight - el.offsetHeight - 12)) });
   }, [open, anchor]);
   // The keyboard goes to the open menu, or to the bar's focused title in Alt mode.
   useEffect(() => {
@@ -436,6 +440,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       before.current = readBefore();
       setBar(0);
       setActive(true);
+      setKeyed(!alt);
       setCues(alt);
     };
     const key = () => toggle(false);
@@ -516,13 +521,14 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
     }
   };
 
-  /** A submenu near the window's foot moves up by what would hang below it. */
-  const keepInside = useCallback((el: HTMLDivElement | null) => {
-    const over = el ? el.getBoundingClientRect().bottom - (window.innerHeight - 8) : 0;
-    if (over > 0) el!.style.top = `${-6 - over}px`;
+  /** A submenu is its menu's next sibling, not a child: a menu that scrolls would clip it. */
+  const placeSub = useCallback((el: HTMLDivElement | null) => {
+    const r = el?.previousElementSibling?.querySelector('.sub-open')?.getBoundingClientRect();
+    if (!el || !r) return;
+    el.style.left = `${Math.max(8, Math.min(r.right + 8, window.innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(r.top - 6, window.innerHeight - el.offsetHeight - 12))}px`;
   }, []);
 
-  /** A level's rows; a row with a submenu carries its open submenu beside it (positioned by CSS, .mbar-sub). */
   const renderRows = (list: Item[], d: number): React.ReactNode =>
     list.map((it, i) =>
       it === 'sep' ? (
@@ -539,11 +545,15 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
             tabIndex={-1}
             title={it.title}
             onPointerDown={(e) => e.preventDefault()}
-            onPointerEnter={() => {
+            // As on the titles: a menu that opens under a pointer at rest keeps the keyboard's row.
+            onPointerMove={(e) => {
+              if (overRow.current === `${d}:${i}` || (!e.movementX && !e.movementY)) return;
+              overRow.current = `${d}:${i}`;
               setHlAt(d, it.disabled ? -1 : i);
               if (it.sub) openSub(d, i, false);
               else if (chain.length > d) (setChain(chain.slice(0, d)), setSubHl(subHl.slice(0, d)));
             }}
+            onPointerLeave={() => (overRow.current = '')}
             onClick={() => (it.run ? run(it) : openSub(d, i, true))}
           >
             <span className="mbar-check" aria-hidden="true">{it.checked ? '✓' : ''}</span>
@@ -553,11 +563,6 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
             </span>
             <span className="mbar-keys">{it.sub ? <span className="mbar-more-ico" aria-hidden="true">›</span> : it.keys && <kbd className="hf-key">{it.keys}</kbd>}</span>
           </button>
-          {it.sub && chain[d] === i && (
-            <div ref={keepInside} className="mbar-menu mbar-sub" role="menu" aria-label={it.label}>
-              {renderRows(it.sub(), d + 1)}
-            </div>
-          )}
         </div>
       ),
     );
@@ -567,7 +572,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       {/* Deliberate: aria-modal while the bar holds the keyboard. The app's other key layers (the global handler,
           the transcript pager, waiting boxes) stand down while anything aria-modal is on screen, so arrows and
           Esc go to the menu and never scroll, leave transcript mode or interrupt a session behind it. */}
-      <nav ref={navRef} className={`mbar${active ? ' active' : ''}`} aria-label="Menu" aria-modal={active ? true : undefined} style={anchor} onKeyDown={onKey}>
+      <nav ref={navRef} className={`mbar${active ? ` active${keyed ? ' keyed' : ''}` : ''}`} aria-label="Menu" aria-modal={active ? true : undefined} style={anchor} onKeyDown={onKey}>
         {menus.map((m, i) => (
           <button
             key={m.label}
@@ -618,6 +623,15 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
             {renderRows(items, 0)}
           </div>
         )}
+        {open >= 0 &&
+          chain.map((i, d) => {
+            const it = levelItems(d)[i];
+            return it && it !== 'sep' && it.sub ? (
+              <div key={chain.slice(0, d + 1).join()} ref={placeSub} className="mbar-menu mbar-sub" role="menu" aria-label={it.label}>
+                {renderRows(it.sub(), d + 1)}
+              </div>
+            ) : null;
+          })}
       </nav>
       {palOpen && (
         <Palette

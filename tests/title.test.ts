@@ -69,17 +69,14 @@ test('only Claude has a custom title of its own; an inherited one ranks below it
   assert.equal(customTitleFor('codex'), undefined);
 });
 
-test('the strip code is letters beside the swatch, never a keycap digit', () => {
-  const swatch = '\u{1F7E6}';
-  assert.equal(stripLabel('Demo | Report'), 'Demo');
-  assert.equal(stripLabel('A plan'), 'Apla');
-  assert.equal(stripLabel(`${swatch} Demo | Report`, swatch), 'De');
-  assert.equal(stripLabel('1\uFE0F\u20E3 Demo', '1\uFE0F\u20E3'), 'De');
-  assert.equal(stripLabel(swatch, swatch), '');
-  assert.equal(stripLabel(`${swatch} \u65E5\u672C`, swatch), '\u65E5');
-  assert.equal(stripLabel(`${swatch} \uFF21\uFF22`, swatch), '\uFF21');
-  assert.equal(stripLabel(`${swatch} \u{20000}\u{20001}`, swatch), '\u{20000}');
-  assert.equal(stripLabel(`${swatch} \u00DFa`, swatch), '\u00DFa');
+test('the collapsed rail names a session without a swatch in two letters, or one wide', () => {
+  assert.equal(stripLabel('Demo | Report'), 'De');
+  assert.equal(stripLabel('A plan'), 'Ap');
+  assert.equal(stripLabel('\u65E5\u672C'), '\u65E5');
+  assert.equal(stripLabel('\uFF21\uFF22'), '\uFF21');
+  assert.equal(stripLabel('\u{20000}\u{20001}'), '\u{20000}');
+  assert.equal(stripLabel('\u00DFa'), '\u00DFa');
+  assert.equal(stripLabel('\u{1F7E6}'), '');
 });
 
 test('a row writes the name without its swatch, empty when that is all there is', () => {

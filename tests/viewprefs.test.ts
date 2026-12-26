@@ -65,9 +65,9 @@ test('moving a unit stops at the ends', () => {
 });
 
 test('column widths stay within their limits', () => {
-  assert.equal(columnWidth('rail', undefined), 248);
-  assert.equal(columnWidth('rail', ''), 248);
-  assert.equal(columnWidth('rail', 'x'), 248);
+  assert.equal(columnWidth('rail', undefined), 268);
+  assert.equal(columnWidth('rail', ''), 268);
+  assert.equal(columnWidth('rail', 'x'), 268);
   assert.equal(columnWidth('rail', '90'), 180);
   assert.equal(columnWidth('details', 999), 380);
   assert.equal(columnWidth('details', '300.4'), 300);

@@ -141,23 +141,23 @@ function LimitCard({ L, shown, cur, at }: { L: LanesWire; shown: LanesWire['acco
 }
 
 const liveWindow = (w?: Limits[string]) => (w && !(w.resetsAt && w.resetsAt * 1000 <= Date.now()) ? w : undefined);
-/** '3:40p' within a day, 'Mon' beyond. */
-const resetShort = (sec: number) => {
+/** '3:40p', or 'Mon' for the week. */
+const resetShort = (sec: number, week?: boolean) => {
   const d = new Date(sec * 1000);
-  if (sec * 1000 - Date.now() >= 86_400_000) return d.toLocaleDateString([], { weekday: 'short' });
+  if (week) return d.toLocaleDateString([], { weekday: 'short' });
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s*([ap])\.?m\.?$/i, (_, h: string) => h.toLowerCase());
 };
 const windowWords = (name: string, w?: Limits[string]) => `${name} ${w ? `${Math.round(w.pct)}% used${w.resetsAt ? `, ${resetsPhrase(w.resetsAt)}` : ''}` : 'no reading yet'}`;
 
-const usageBar = (w: Limits[string]) => <i style={{ '--v': `${Math.min(100, Math.round(w.pct))}%` } as React.CSSProperties} />;
+const usageBar = (w?: Limits[string]) => <i className={w ? undefined : 'none'} style={{ '--v': `${Math.min(100, Math.round(w?.pct ?? 0))}%` } as React.CSSProperties} />;
 
 /** No reading, or its window has reset: a dash and no bar, since an empty bar reads as 0%. */
-function UsageCell({ w }: { w?: Limits[string] }) {
+function UsageCell({ w, week }: { w?: Limits[string]; week?: boolean }) {
   if (!w) return <span className="ru-cell none">-</span>;
   return (
     <span className={`ru-cell${meterTone(w.pct)}`}>
       <b>{Math.round(w.pct)}%</b>
-      {w.resetsAt && <small>{resetShort(w.resetsAt)}</small>}
+      {w.resetsAt && <small>{resetShort(w.resetsAt, week)}</small>}
       {usageBar(w)}
     </span>
   );
@@ -207,23 +207,21 @@ export function UsageTable({ L, onOpen, onToggle, strip }: { L: LanesWire; onOpe
           const w = liveWindow(L.limitsByAccount[a.id]?.seven_day);
           const name = shortAccount(a.label);
           const top = f || w ? Math.max(f?.pct ?? 0, w?.pct ?? 0) : undefined;
-          // The mark is the provider's: two logins of one provider need their initial.
-          const twin = accounts.some((x) => x !== a && (x.kind ?? 'claude') === (a.kind ?? 'claude'));
           return (
-            <button key={a.id} className="ru-row" onClick={onOpen} aria-label={`${name}: ${windowWords('5 hours', f)}; ${windowWords('week', w)}. Open accounts`}>
+            <button key={a.id} className={`ru-row${a.id === cur ? ' cur' : ''}`} aria-current={a.id === cur || undefined} onClick={onOpen} aria-label={`${name}${a.id === cur ? ', this session' : ''}: ${windowWords('5 hours', f)}; ${windowWords('week', w)}. Open accounts`}>
               <span className="ru-who">
                 <AccountMark kind={a.kind} size={13} glow={false} />
-                {strip ? twin && <span className="ru-name">{name.slice(0, 1)}</span> : <span className="ru-name ellipsis">{name}</span>}
+                <span className="ru-name ellipsis">{strip ? name.slice(0, 2) : name}</span>
               </span>
               {strip ? (
                 <>
+                  {[f, w].map((x, i) => <span key={i} className={`ru-cell${meterTone(x?.pct)}`}>{usageBar(x)}</span>)}
                   <b className={`ru-top${meterTone(top)}`}>{top === undefined ? '-' : `${Math.round(top)}%`}</b>
-                  {[f, w].map((x, i) => x && <span key={i} className={`ru-cell${meterTone(x.pct)}`}>{usageBar(x)}</span>)}
                 </>
               ) : (
                 <>
                   <UsageCell w={f} />
-                  <UsageCell w={w} />
+                  <UsageCell w={w} week />
                 </>
               )}
             </button>
