@@ -76,16 +76,39 @@ export function useCached<T>(key: string, read: () => Promise<T>, fallback: T, d
 }
 
 // ---- motion run from code, on the tokens of custom.css.
+type Time = '--spring-t' | '--spring-small-t' | '--fade-t' | '--shut-t' | '--quick-t' | '--clear-t';
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** For Element.animate(). Nothing under reduced motion: then nothing may run. */
-export function motion(time: '--spring-t' | '--spring-small-t' | '--fade-t' | '--shut-t', curve: '--spring' | '--spring-small' | '--ease-out'): KeyframeAnimationOptions | undefined {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+export function motion(time: Time, curve: '--spring' | '--spring-small' | '--ease-out'): KeyframeAnimationOptions | undefined {
+  if (calm()) return undefined;
   const css = getComputedStyle(document.documentElement);
   return { duration: parseFloat(css.getPropertyValue(time)), easing: css.getPropertyValue(curve).trim() };
 }
-/** From code, not a CSS class: a kept pane shown again would run that once more. */
-export function arrive(el: Element, as: 'fade' | 'pop' | 'slide' = 'fade') {
-  const how = as === 'pop' ? motion('--spring-small-t', '--spring-small') : motion('--fade-t', '--ease-out');
-  if (how) el.animate([{ opacity: 0, ...(as === 'pop' && { scale: 0.96 }), ...(as === 'slide' && { translate: '0 -4px' }), offset: 0 }], how);
+/** For scrollTo() and scrollIntoView(): no CSS rule stops a scroll that asks to be smooth. */
+export const glide = (): ScrollBehavior => (calm() ? 'instant' : 'smooth');
+/** From code, not a CSS class: a kept pane shown again would run that once more. ask: opacity only, its keys stand still. */
+export function arrive(el: Element, as: 'fade' | 'pop' | 'slide' | 'ask' = 'fade') {
+  const from = (frame: Keyframe, time: Time, curve: '--spring-small' | '--ease-out' = '--ease-out') => {
+    const how = motion(time, curve);
+    if (how) el.animate([{ ...frame, offset: 0 }], how);
+  };
+  from({ opacity: 0 }, as === 'pop' ? '--clear-t' : as === 'ask' ? '--quick-t' : '--fade-t');
+  if (as === 'pop') from({ scale: 0.96 }, '--spring-small-t', '--spring-small');
+  if (as === 'slide') from({ translate: '0 -4px' }, '--fade-t');
+}
+/** In the cleanup of a layout effect: React takes el away at once, and an inert copy fades in its place. */
+export function leave(el: HTMLElement, time: '--shut-t' | '--quick-t', scale = 1) {
+  const how = motion(time, '--ease-out');
+  if (!how) return;
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.inert = true;
+  const [was, now] = [el, copy].map((x) => [x, ...x.querySelectorAll<HTMLElement>('*')]);
+  for (const x of now) for (const a of ['id', 'aria-modal']) x.removeAttribute(a); // modalOpen() and getElementById must not find it
+  el.before(copy);
+  if (el.popover) copy.showPopover();
+  was.forEach((x, i) => x.scrollTop && (now[i].scrollTop = x.scrollTop));
+  for (const a of copy.getAnimations({ subtree: true })) a.cancel(); // its entrance would run again
+  copy.animate({ opacity: [+getComputedStyle(el).opacity, 0], scale: [1, scale] }, how).onfinish = () => copy.remove();
 }
 
 // ---- one clock per interval for every ticking label ('2m 14s', '4m ago', spinners).

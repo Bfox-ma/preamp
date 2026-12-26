@@ -14,6 +14,7 @@ import { ANTIGRAVITY_GRADIENT, colorCss, colorSolid } from '../../core/app';
 import { AccountMark, Ico } from './icons';
 import { BackToSessions, CallHead, Ro, Vfd } from './ui';
 import { DetailsToggle } from './DetailsNow';
+import { glide } from './instant';
 import type { ToolCall } from '../../core/session';
 
 export const OPEN_COUNCIL = 'quill:council-toggle';
@@ -939,9 +940,9 @@ function Thread({ w, colour, cOf, seatOf, onTrace, hand, handed }: { w: CouncilW
     }
     if (isNew && lastKey) {
       const card = el.querySelector<HTMLElement>(`[data-k="${lastKey}"]`);
-      if (card) return void el.scrollTo({ top: card.offsetTop - 8, behavior: 'smooth' });
+      if (card) return void el.scrollTo({ top: card.offsetTop - 8, behavior: glide() });
     }
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    el.scrollTo({ top: el.scrollHeight, behavior: glide() });
   }, [lastKey, answers, pending.length, w.reactingTo]);
   const onScroll = () => {
     const el = box.current!;
@@ -950,7 +951,7 @@ function Thread({ w, colour, cOf, seatOf, onTrace, hand, handed }: { w: CouncilW
   };
   const jump = () => {
     const card = fresh && box.current?.querySelector<HTMLElement>(`[data-k="${fresh}"]`);
-    if (card) box.current!.scrollTo({ top: card.offsetTop - 8, behavior: 'smooth' });
+    if (card) box.current!.scrollTo({ top: card.offsetTop - 8, behavior: glide() });
     setFresh(undefined);
   };
   useEffect(() => {
@@ -959,7 +960,7 @@ function Thread({ w, colour, cOf, seatOf, onTrace, hand, handed }: { w: CouncilW
       const last = [...w.turns].reverse().find((t) => t.seat === seat);
       if (!last) return;
       const card = box.current?.querySelector<HTMLElement>(`[data-k="t${last.id}"]`);
-      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (card) card.scrollIntoView({ behavior: glide(), block: 'start' });
     };
     window.addEventListener(JUMP_SEAT_EVENT, onJump);
     return () => window.removeEventListener(JUMP_SEAT_EVENT, onJump);

@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Ico, type IconName } from './icons';
 import { focusSession, motion, openConversation, useAnswerGuard } from './instant';
 import { openAgentIn, useTick, useViewingAgent } from './Agents';
-import { askWords, detailsNext, detailsPress, DetailsToggle, NowBlock, REVEAL_EVENT, RunTime, SHOT_OPEN, slideIn, useNow } from './DetailsNow';
+import { askWords, detailsNext, DetailsToggle, NowBlock, openBy, Opened, REVEAL_EVENT, RunTime, SHOT_OPEN, useNow } from './DetailsNow';
 import { detailsRuns, openRunIn, WorkflowSection } from './Workflow';
 import { engineModes } from './Composer';
 import { ServerKeys, ServerLog } from './Servers';
@@ -362,10 +362,10 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
       value: `exit ${me?.crashed?.find((c) => c.server === x.id)?.code}`,
       title: `${x.name} on :${x.port}\n${on ? 'Hide' : 'Show'} its output, Restart, Dismiss`,
       open: on,
-      run: () => setSrvOpen(on ? undefined : x.id),
+      run: () => (on || openBy(`srv:${x.id}`), setSrvOpen(on ? undefined : x.id)),
     });
     if (on)
-      rows.push({ id: `srv:${x.id}`, sec: 'wait', label: '', block: <div className="srv-open in-df" ref={slideIn}><ServerLog id={x.id} live={false} /><ServerKeys laneId={s.laneId} id={x.id} url={`http://localhost:${x.port}`} exited /></div> });
+      rows.push({ id: `srv:${x.id}`, sec: 'wait', label: '', block: <Opened k={`srv:${x.id}`} className="srv-open in-df"><ServerLog id={x.id} live={false} /><ServerKeys laneId={s.laneId} id={x.id} url={`http://localhost:${x.port}`} exited /></Opened> });
   }
   const checkSec = shows('scripts') ? 'scripts' : 'work';
   if (check.cmd && last && !last.ok && !checking)
@@ -974,7 +974,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
         </div>
       )}
 
-      <div className="df-list" ref={list} onClickCapture={() => (detailsPress.at = performance.now())} onKeyDown={(e) => (e.target as HTMLElement).matches('.now-b') && rowKey(e)}>
+      <div className="df-list" ref={list} onKeyDown={(e) => (e.target as HTMLElement).matches('.now-b') && rowKey(e)}>
         <NowBlock
           s={s}
           me={me}

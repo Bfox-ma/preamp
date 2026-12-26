@@ -14,7 +14,7 @@ import { type RewindAsk } from './Rewind';
 import { PaneDisplay, useDisplayScope, type DisplayId } from './Themes';
 import { ChipSelect, CopyButton, Icon, Ro } from './ui';
 import { AccountMark, Ico, type IconName } from './icons';
-import { focusSession, useOpening, clearOpening, takesKeys, useSteady } from './instant';
+import { arrive, focusSession, useOpening, clearOpening, takesKeys, useSteady } from './instant';
 import { AGENT_EVENT, AgentPanel, AgentView, panelAgents, setViewingAgent, TickPause, useTick } from './Agents';
 import { RUN_EVENT, runKey, runMatches, visibleRuns, WorkflowView, type RunViewMem } from './Workflow';
 import { Composer, makeDraft, type HistoryItem } from './Composer';
@@ -645,6 +645,12 @@ export const Pane = React.memo(function Pane({
   const still = split && !card && (!active || held);
   const lit = useRef(false);
   useEffect(() => void (lit.current = active && !still));
+  const asked = useRef(s.pending?.id);
+  useLayoutEffect(() => {
+    const box = s.pending && s.pending.id !== asked.current && document.querySelector(`[data-pane="${id}"] .pcard`);
+    asked.current = s.pending?.id;
+    if (box) arrive(box, 'ask');
+  }, [s.pending?.id]);
   const pressed = useRef({ at: 0, large: false, card: false });
   const focusMe = () => !active && !card && focusSession(id);
   useEffect(() => {

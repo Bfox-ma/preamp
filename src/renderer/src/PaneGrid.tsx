@@ -105,8 +105,10 @@ export class PaneGrid extends React.Component<React.ComponentProps<'main'> & { w
     stampMove(); // without motion too: something else stands under the pointer all the same
     const time = motion('--spring-t', '--spring');
     if (!time || !from.size) return; // the windows of a launch are there at once
-    for (const { p, a, b } of steps) {
-      if (a) this.move(p, a, b, time);
+    // Measured before any of them moves: a container query on the way would change the agents' row half-way.
+    const chats = steps.map(({ p }) => p.querySelector('.fpcol-chat')?.clientHeight ?? 0);
+    for (const [i, { p, a, b }] of steps.entries()) {
+      if (a) this.move(p, a, b, chats[i], time);
       else arrive(p);
     }
   }
@@ -116,8 +118,9 @@ export class PaneGrid extends React.Component<React.ComponentProps<'main'> & { w
   }
 
   /** The real width and height, never a scale: text must not stretch. --hold keeps what is inside at its final width, so it wraps once. */
-  private move(p: HTMLElement, a: Box, b: Box, time: KeyframeAnimationOptions) {
+  private move(p: HTMLElement, a: Box, b: Box, chat: number, time: KeyframeAnimationOptions) {
     p.style.setProperty('--hold', `${b.w}px`);
+    if (chat) p.style.setProperty('--form', chat > 440 ? 'tall' : 'low');
     p.dataset.moving = '';
     const anim = p.animate(
       [
@@ -132,6 +135,7 @@ export class PaneGrid extends React.Component<React.ComponentProps<'main'> & { w
       this.moving.delete(p);
       delete p.dataset.moving;
       p.style.removeProperty('--hold');
+      p.style.removeProperty('--form');
     };
     anim.onfinish = done;
     anim.oncancel = done;

@@ -31,8 +31,8 @@ export function RackMenu({ at, name, lamp, label, row, onClose, children }: {
     if (paused) close.current();
   }, [paused]);
   useLayoutEffect(() => {
-    const r = box.current?.getBoundingClientRect();
-    if (r) setPos({ x: Math.max(4, Math.min(at.x, window.innerWidth - r.width - 8)), y: Math.max(4, Math.min(at.y, window.innerHeight - r.height - 8)) });
+    const r = box.current; // offsetWidth, not its rectangle: it opens scaled
+    if (r) setPos({ x: Math.max(4, Math.min(at.x, window.innerWidth - r.offsetWidth - 8)), y: Math.max(4, Math.min(at.y, window.innerHeight - r.offsetHeight - 8)) });
     // A text field takes focus (ready to type over); otherwise the menu itself, so a mouse-opened menu shows no
     // focused row and the arrow keys still start at the first.
     const field = box.current?.querySelector<HTMLInputElement>('input');

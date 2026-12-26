@@ -2,7 +2,7 @@
  * The Now block at the top of Details (ADR 0044): what this session is doing, from nowSummary() (src/core/now.ts).
  * A section with nothing to show is absent. useNow() also feeds the slim strip (DetailsRail in Rails.tsx).
  */
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChangeStat, LaneSummary, WireState } from '../../main/index';
 import { nowSummary, planLine, type Now } from '../../core/now';
 import { agentLabel, fmtDuration } from '../../core/tools';
@@ -26,12 +26,22 @@ const useKept = (key: string) => useSyncExternalStore((f) => (subs.add(f), () =>
 export const SHOT_OPEN = INITIAL_VIEW === 'details-open';
 function useFold(laneId: string, id: string, fallback = SHOT_OPEN): [boolean, () => void] {
   const open = (useKept(`${laneId}:${id}`) as boolean | undefined) ?? fallback;
-  return [open, () => keep(`${laneId}:${id}`, !open)];
+  return [open, () => (open || openBy(`${laneId}:${id}`), keep(`${laneId}:${id}`, !open))];
 }
-/** Set by a click anywhere in Details. */
-export const detailsPress = { at: -1e9 };
-/** For what that click opened. What another session is drawn open with stays still. */
-export const slideIn = (el: HTMLElement | null) => void (el && performance.now() - detailsPress.at < 150 && arrive(el, 'slide'));
+let opening: string | undefined;
+/** By the press that opens section `k`, for that press alone. */
+export function openBy(k: string) {
+  opening = k;
+  setTimeout(() => (opening = undefined));
+}
+/** What a section opens to. It slides in when openBy() named it; drawn open by a push or another session it stands still. */
+export function Opened({ k, className, children }: { k: string; className?: string; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (opening === k) arrive(box.current!, 'slide');
+  }, []);
+  return <div ref={box} className={className}>{children}</div>;
+}
 const planKey = (plan: Now['plan']) => plan?.items.map((t) => `${t.id}:${t.state}`).join('|') ?? '';
 
 /** Where the full Details should go next: a Now section, a unit or a row. `focus`: the keyboard asked, so it goes along. */
@@ -233,14 +243,14 @@ function PlanSec({ laneId, plan }: { laneId: string; plan: NonNullable<Now['plan
         {plan.items.map((t) => <i key={t.id} className={t.state} />)}
       </div>
       {open && (
-        <ol className="now-steps" ref={slideIn}>
+        <Opened k={`${laneId}:plan`}><ol className="now-steps">
           {plan.items.map((t) => (
             <li key={t.id} className={t.state} title={t.text} aria-current={t.state === 'current' ? 'step' : undefined}>
               <span className="now-mark" aria-hidden="true">{t.state === 'done' && <Ico n="check" size={11} />}</span>
               <span className="now-t">{t.text}</span>
             </li>
           ))}
-        </ol>
+        </ol></Opened>
       )}
     </Sec>
   );
@@ -299,7 +309,7 @@ function ChangesSec({ s, c, data: { outside, stats, settled } }: { s: WireState;
       </Fold>
       {!none && missing > 0 && <p className="now-note" title="No line counts: outside the project, binary, or ignored by git">{missing} not measured</p>}
       {open && (
-        <div ref={slideIn}>
+        <Opened k={`${s.laneId}:changes`}>
           {(all ? rows : rows.slice(0, FILES_CAP)).map((f) => {
             const st = statOf(stats, f.path);
             const cut = f.path.lastIndexOf('/') + 1;
@@ -318,7 +328,7 @@ function ChangesSec({ s, c, data: { outside, stats, settled } }: { s: WireState;
               <span className="now-t">{files(outside.length)} outside the project</span>
             </button>
           )}
-        </div>
+        </Opened>
       )}
     </Sec>
   );
@@ -346,7 +356,7 @@ function ServersSec({ s, me, now, shown, onShow }: { s: WireState; me?: LaneSumm
           <React.Fragment key={x.id}>
             <div className="now-row">
               {own ? (
-                <button className="now-b now-srv" aria-expanded={on} title={`${on ? 'Hide' : 'Show'} its output, Restart, Stop`} onClick={() => onShow(on ? undefined : x.id)}>{name}</button>
+                <button className="now-b now-srv" aria-expanded={on} title={`${on ? 'Hide' : 'Show'} its output, Restart, Stop`} onClick={() => (on || openBy(`srv:${x.id}`), onShow(on ? undefined : x.id))}>{name}</button>
               ) : (
                 <span className="now-srv" title="Not started by the app">{name}</span>
               )}
@@ -356,10 +366,10 @@ function ServersSec({ s, me, now, shown, onShow }: { s: WireState; me?: LaneSumm
               <button className="now-b now-port" title={`Open ${url} in the browser`} onClick={() => window.open(url)}>:{x.port}</button>
             </div>
             {on && own && (
-              <div className="srv-open in-df" ref={slideIn}>
+              <Opened k={`srv:${x.id}`} className="srv-open in-df">
                 <ServerLog id={x.id} live />
                 <ServerKeys laneId={s.laneId} id={x.id} url={url} exited={false} />
-              </div>
+              </Opened>
             )}
           </React.Fragment>
         );

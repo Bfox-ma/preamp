@@ -15,7 +15,7 @@ import { base, browseCommands, FOLLOW_NOTE, INITIAL_VIEW, openNewProject, store 
 import { useUnsaved } from './Files';
 import { goalsByLead, goalTitle } from './Goals';
 import { titleOf } from './Home';
-import { useTick } from './instant';
+import { glide, useTick } from './instant';
 import { OPEN_MENUS } from './MenuBar';
 import { openingId, openingOf, pastById, reopen, useSidebarModel } from './past';
 import { ProjectMenu, type ProjectMenuAt } from './ProjectMenu';
@@ -411,7 +411,6 @@ let draggedProject = '';
 const PROJECT_DRAG = 'text/x-quill-project';
 /** The fold key of the conversations in no project. Not a project's id, which starts with p. */
 const LOOSE = 'none';
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PROJECT_VIEWS = ['projects-open', 'usage-card', 'strip-projects'];
 
 function Projects({ L, model, stop, onOpen, events }: { L: LanesWire; model: SidebarModel; stop: string; onOpen: OpenPast; /** This copy answers PROJECT_MENU_EVENT. */ events?: boolean }) {
@@ -623,7 +622,7 @@ const Lists = React.memo(function Lists({ L, open, beside, close, say, filterOn,
   }, []);
   const toProjects = (byKey: boolean) => {
     const first = nav.box.current?.querySelector<HTMLElement>('[data-project]');
-    first?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    first?.scrollIntoView({ block: 'center', behavior: glide() });
     if (byKey) first?.focus({ preventScroll: true });
   };
   const room = roomFor(L, height);
@@ -1021,7 +1020,7 @@ function useHiddenAsks(box: React.RefObject<HTMLDivElement | null>, lanes: LaneS
   /** The nearest one first. By key the keyboard goes along: the marker you pressed is gone once the tile shows. */
   const show = (end: 'up' | 'down', byKey: boolean) => {
     const t = past(end).at(end === 'up' ? -1 : 0);
-    t?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    t?.scrollIntoView({ block: 'center', behavior: glide() });
     if (byKey) t?.focus({ preventScroll: true });
   };
   return { ...at, look, show };

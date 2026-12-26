@@ -8,6 +8,7 @@ import { Ico } from './icons';
 import { byGroup, groupHeads } from './commandGroups';
 import { sourceOf } from '../../core/commandsource';
 import { modalOpen } from './common';
+import { leave } from './instant';
 
 /*
  * Slash commands like terminal Claude Code: the '/' menu under the prompt (Claude Code's own list from
@@ -319,6 +320,12 @@ export function SlashMenu({ items, at, onPick, onPin, onClose, query = '', pinne
   const find = useRef<HTMLInputElement>(null);
   useSheetPlace(box, scrim, !!browse);
   useNoModal(onClose);
+  useLayoutEffect(() => {
+    if (!browse) return;
+    const [dim, el] = [scrim.current!, box.current!];
+    // Not for a dialog: the copies would be over it, in the top layer.
+    return () => void (modalOpen() || (leave(dim, '--quick-t'), leave(el, '--quick-t', 0.98)));
+  }, [!!browse]);
   useLayoutEffect(() => {
     // The first row brings its heading along.
     if (at <= 0) list.current!.scrollTop = 0;

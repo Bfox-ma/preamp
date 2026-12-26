@@ -7,7 +7,7 @@ import { cliTool, EDIT, mcpServerLabel, relPath } from '../../core/tools';
 import { ORCH_ASK } from '../../core/orchestration';
 import { SECRET_ASK } from '../../core/secrets';
 import { Rich } from './Rich';
-import { TickPause, useAnswerGuard, useTick, type AnswerGuard } from './instant';
+import { glide, TickPause, useAnswerGuard, useTick, type AnswerGuard } from './instant';
 import { Ro } from './ui';
 import { langForPath, tokenize, tokenStyle } from './highlight';
 import type { ThemedToken } from 'shiki';
@@ -1330,7 +1330,7 @@ function PlanCard({ p, waiting, respond, active = true, prePlan, canBypass, lane
     setOutlineAt(i);
     const want = shape.heads[i]?.text;
     const el = [...(docBody.current?.querySelectorAll<HTMLElement>('h1, h2, h3') ?? [])].find((h) => h.textContent?.trim() === want);
-    el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'start', behavior: glide() });
   };
   const r = riskOf(p);
   const guard = useCardKeys(

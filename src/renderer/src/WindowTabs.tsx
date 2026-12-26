@@ -9,6 +9,7 @@ import { MenuGroup, RackMenu } from './RackMenu';
 import { markKind, StateMark } from './ActivityMark';
 import { sessionDrag, STATE_WORD, Swatch } from './SessionList';
 import { INITIAL_VIEW } from './common';
+import { motion } from './instant';
 
 export type TabActions = {
   pick: (id: string) => void;
@@ -22,7 +23,7 @@ export type TabActions = {
   focus: (id: string) => void;
 };
 export const focusWord = (on: boolean) => (on ? 'Back to equal windows' : 'Focus this window');
-/** wt-open and wt-shut in custom.css, and a frame to spare. */
+/** wt-open in custom.css (--spring-small-t), and two frames to spare. */
 export const TAB_MS = 220;
 type Moves = { from: number; opened: string[]; closed: { l: LaneSummary; q: number; at: number }[] };
 export const WindowTabsCtx = createContext<{ wins: Panes; lanes: LaneSummary[]; large: string | null; moves?: Moves; act: TabActions } | undefined>(undefined);
@@ -163,6 +164,17 @@ function AddMenu({ id, at, onClose }: { id: string; at: { x: number; y: number }
 
 let initialMenuShown = false;
 
+/** A tab on its way out. Unmounted as wt-shut ends, not with TAB_MS: at no width it is still a gap, and a tab to the :has() rules of the meters. */
+function Gone({ l, from }: { l: LaneSummary; from: number }) {
+  const [on, setOn] = useState(() => !!motion('--shut-t', '--ease-out'));
+  const [lag] = useState(() => ({ animationDelay: `${from - performance.now()}ms` }));
+  return on && (
+    <div className="wt-tab wt-gone" style={lag} aria-hidden="true" onAnimationEnd={() => setOn(false)}>
+      <span className="wt-name"><Swatch l={l} /><span className="wt-text">{rowText(l.name, l.swatch)}</span></span>
+    </div>
+  );
+}
+
 /** The strip of the window that shows `id`; nothing for a pane that is only kept mounted. */
 export const WindowTabs = React.memo(function WindowTabs({ id, active, renaming = false, onRename }: { id: string; active: boolean; renaming?: boolean; onRename?: (on: boolean) => void }) {
   const ctx = useContext(WindowTabsCtx);
@@ -222,9 +234,7 @@ export const WindowTabs = React.memo(function WindowTabs({ id, active, renaming 
         }}
       >
         {strip.map((x) => typeof x !== 'string' ? (
-          <div key={`gone:${x.id}`} className="wt-tab wt-gone" aria-hidden="true">
-            <span className="wt-name"><Swatch l={x} /><span className="wt-text">{rowText(x.name, x.swatch)}</span></span>
-          </div>
+          <Gone key={`gone:${x.id}`} l={x} from={ctx.moves!.from} />
         ) : (
           <Tab key={x} l={byId.get(x)!} on={x === id} fresh={ctx.moves?.opened.includes(x) ? ctx.moves.from : undefined} focusable={x === stop} closable={closable} renaming={renaming && x === id} act={act} onRename={x === id ? onRename : undefined} />
         ))}

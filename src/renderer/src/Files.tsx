@@ -7,6 +7,7 @@ import { CliDiff, SideDiff, type DiffRow } from './Prompts';
 import { Icon } from './ui';
 import { Ico, type IconName } from './icons';
 import { addComment, commentsOf, dropComment, hunkSnippet, subscribeComments, whereOf, type DiffComment } from './diffComments';
+import { glide } from './instant';
 
 const join = (a: string, b: string) => (a ? `${a}/${b}` : b);
 const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase();
@@ -569,7 +570,7 @@ function ChangesReview({ rel, laneId, hunks, hash, canRevert, why, onRevert, tot
                 className={add && del ? 'm' : add ? 'a' : 'd'}
                 title={`Hunk ${i + 1} · ${hunkLines(h.newStart, h.newCount)}`}
                 style={{ top: `${(Math.max(0, h.newStart - 1) / total) * 100}%`, height: `max(4px, ${(Math.max(1, h.newCount) / total) * 100}%)` }}
-                onClick={() => box.current?.querySelectorAll('.chg-hunk:not(.chg-reverted)')[i]?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
+                onClick={() => box.current?.querySelectorAll('.chg-hunk:not(.chg-reverted)')[i]?.scrollIntoView({ block: 'start', behavior: glide() })}
               />
             );
           })}

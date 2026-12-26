@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorSolid } from '../../core/app';
 import { meterTone } from './common';
-import { TickPause } from './instant';
+import { leave, TickPause } from './instant';
 
 // ---- soft line wrapping for code everywhere (editor, previews, diffs, code blocks); Alt+Z toggles it.
 // Deliberate: see docs/decisions/0017-wrap-on-by-default.md
@@ -426,8 +426,13 @@ export function Modal({ label, onClose, children, wide, busy, className }: { lab
       if (!now || now === document.body) document.querySelector<HTMLElement>('.pane.active .composer textarea')?.focus();
     };
   }, []);
+  const all = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = all.current!;
+    return () => leave(el, '--quick-t');
+  }, []);
   return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && !typed.current && !busyRef.current && onClose()}>
+    <div ref={all} className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && !typed.current && !busyRef.current && onClose()}>
       <div ref={box} className={`modal${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={label} onInput={() => (typed.current = true)}>
         {children}
       </div>
