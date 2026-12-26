@@ -76,7 +76,7 @@ Not applied and not offered on this fork (`FIXED_LOOK`, ADR 0038); a stored one 
 `UserProject.display`: a Display (`src/core/themes.ts`) its sessions show instead of the app's;
 Follow app (left out) is the default, and main drops an unknown one (`knownDisplay()`). `App` looks it up per session and
 puts it as `data-palette` on the session's pane and on the Details column (Custom also brings its variables inline,
-`useDisplayScope()`), so a split can show two. The rail, the title bar and menus keep the app's; Chassis and Glow are
+`useDisplayScope()`), so a split can show two. The rail and the menus keep the app's; Chassis and Glow are
 the app's everywhere. `npx tsx --experimental-test-module-mocks --test scripts/check-userprojects.ts` checks keeping and
 clearing it.
 

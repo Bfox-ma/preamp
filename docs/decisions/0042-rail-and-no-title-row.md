@@ -16,21 +16,21 @@ and led each session with a project heading and a number, not with the mark the 
 - `MenuBar` stays mounted in `App`: it owns the command palette, About and the Alt tap. Its titles are a list over the **Menu** key
   in the rail's foot; each opens its menu beside it. Same menus, same items, same access letters. Up / Down now move
   between titles and Right opens, since the list is vertical.
-- The needs-you button sits in the rail above the sessions; the collapsed rail keeps its Wait key. A compact (hidden) rail shows a yellow
-  bar at the window's edge while something needs you.
+- The needs-you button sits in the rail above the sessions; the collapsed rail has a key with the count. A compact (hidden) rail shows a yellow
+  bar at the window's edge while something needs you, and comes out for keyboard focus and for the tour.
 - **Dragging**: the rail head, the 12px gutter along the top, and the empty band over Details drag the window. A pane header never does: a
   drag region swallows every mouse event and maximizes on a double-click. The gutter is 12px, not `--gap`, because Windows
   keeps the first 6 to 8px of it for resizing.
 - **Windows' own buttons** lie over the top right corner. Details starts 32px down; with Details thin or compact, the
   top right pane's header ends before them (`--corner`, `--cap-over`).
 
-**The rail**, 248px by default (was 232px, too narrow for the table), on the canvas instead of on a card:
+**The rail**, 268px by default (was 232px, too narrow for the table with whole account names), on the canvas instead of on a card:
 - Head: a table of every signed-in account, 5 hours and week, each a percent, its reset and a bar; a dash where there is no
-  reading. Sync and collapse in its heading row. The click still opens Accounts and the hover card is unchanged. Collapsed: the
-  mark, the higher percent, two bars.
+  reading. Sync and collapse in its heading row; the focused session's account is marked. The click still opens Accounts. The hover card has the same facts
+  and now opens beside the rail. Collapsed: the mark with two letters of the name, 5 hours over week as bars, the higher percent.
 - New session, then the sessions. A row is its swatch (title emoji, else tab colour, else a plain mark), its name, and at the end its state while it
-  works, needs you or has stopped, else how long ago it finished. No Ctrl number: it is in the hover card. Collapsed: the swatch, a
-  short name, and a ring in the state's colour.
+  works, needs you or has stopped, else how long ago it finished. No Ctrl number: it is in the hover card. Collapsed: the swatch alone, or two letters
+  without one, in a ring of the state's colour; no project names.
 - Foot: Files, Servers and Team, then Layout, Commands, Settings, Menu. No key caps; shortcuts are in the tooltips.
 - Layout shows one to four windows through the split that was already there.
 

@@ -281,7 +281,7 @@ back from the end of the transcript instead of copying it.
 | `src/core/railorder.ts` | the rail's order: the sorts, pins first, workers under their boss, where a drag may land (`sortLanes()`, `canDropBeside()`, `movedBeside()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/titletail.ts` | a conversation's newest `custom-title`, read from its transcript while the session is open (`TitleTail`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/title.ts` | session name precedence (`pickName()`), which titles count as yours (`customTitleFor()`) and leading title swatches (`splitSwatch()`); main only | [sessions-and-panes](systems/sessions-and-panes.md) |
-| `src/core/rowname.ts` | a session's name in a rail row: beside its swatch (`rowText()`), the strip's short name (`stripLabel()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/core/rowname.ts` | a session's name in a rail row: beside its swatch (`rowText()`), its two letters in the strip (`stripLabel()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/wave.ts` | the Fine wave frames and still marks, shared by the rail, the window title and the working line | ADR 0024 |
 | `src/core/words.ts` | Settings > Chat, Words: the word lists (`Words`), cleaning (`cleanWords()`) and picking (`wordPool()`, `pickWord()`); main keeps them in words.json | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/renderer/src/icons.tsx` | the icon set (`Ico`): one 1px line on a 13px pixel grid, always drawn at 13px; every chrome icon comes from here | ADR 0023 |
@@ -339,7 +339,7 @@ brackets where it differs.
 | needs-you button | the yellow button in the rail naming the next session waiting on you (Ctrl+J) |
 | limits | each account's 5-hour and weekly use with its reset, at the head of the rail (`UsageTable`) |
 | rail | the left column: limits, New session, session list, filter, Files / Servers / Team, Layout / Commands / Settings / Menu (`Rail`, `RailSessions`, `RailNav`) |
-| strip | the rail collapsed to 84px: swatches and short names, ringed by state (`RailStrip`) |
+| strip | the rail collapsed to 84px: a swatch per session, ringed by state (`RailStrip`) |
 | preview card | the card that opens when hovering a rail row or strip item, answerable in place (`PreviewCard`) |
 | project group | a project heading in the rail with its sessions under it |
 | work area | the middle: every pane together |

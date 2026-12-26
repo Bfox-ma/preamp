@@ -29,7 +29,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   (/clear, typed or from a menu) drops it, and `load()` drops it once the other conversation is bound: a failed resume
   keeps it.
 - Swatch: when a rename or custom title opens with exactly one emoji, `LaneSummary.swatch` has it (`splitSwatch()`).
-  It leads the rail row and the strip's short name, there with two letters, or one of a wide script (`src/core/rowname.ts`). `LaneSummary.name` keeps the emoji,
+  It leads the rail row (`src/core/rowname.ts`) and is all the strip shows of the session. `LaneSummary.name` keeps the emoji,
   so the pane header, window title, hover card and search show it too. It never changes the tab colour.
 - Each Claude process gets `QUILL_LANE=<id>` plus the account's env, so hooks and scripts can tell
   which session they run in.
@@ -96,7 +96,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 - Ctrl+1-9 and Ctrl+Tab follow the rail's displayed order (`railOrder()`: grouped by project, see below); Ctrl+J walks every blocker in that order (in
   the other pane while split; `blockerOf()` in `App`): a permission, plan or question box, an error, and a finished
   worktree session with commits its main branch lacks (ready to merge); a toast names what it is and 'N of M'; Ctrl+Shift+N new session (Ctrl+T opens Details on Claude's task list).
-- Layout (ADR 0020, 0042): `Rail` is 248px (`--rail-w`); below `STRIP_BELOW` (1440px) window width or while split,
+- Layout (ADR 0020, 0042): `Rail` is 268px (`--rail-w`); below `STRIP_BELOW` (1440px) window width or while split,
   `RailStrip` replaces it (84px) and the file
   tree opens in `FilesOverlay`, which closes when the strip goes (wider window, unsplit). `Details` is 240px, on by default (`DETAILS_KEY`), Ctrl+I hides it.
 - Manual rail toggle: the button at the left of the rail's head, or Ctrl+Shift+L, expands or collapses the rail (`toggleRail()` in `App`). The pick (`railPick`,
@@ -162,28 +162,23 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 - `StatusGlyph` is the Fine wave (ADR 0024, `src/core/wave.ts`): the braille frames drawn as 2px pixel dots (12 x 11px SVG); while
   working the 24 frames slide in a one-line clip by a stepped transform (`.st-wave`, delay from the wall clock so
   every row rolls in step), waiting `⣿⣿` pulses in two steps, done `⣠⣾`, error `⣷⣄`, idle `⣀⣀` are still; coloured by state
-  (teal working, coral needs you, green done, rose error, grey idle). A picked tab colour shows as the left
-  stripe (`--tab`, class `tabbed`; dulled for sessions not on screen, as in Windows Terminal); without one
-  there is no stripe.
-- Expanded rail look (designs F1 / F2, 2026-12-08): the head is a small display (sessions working, needing you, done;
-  `RailDisplay` shows only accounts near their 5-hour limit, `NEAR_LIMIT` 80%, since 2026-12-21) and each session row ends in the app's wave (`StripWave`,
-  seven cells compact, five with details; no wave when idle, the name dimmed instead). Right-click the rail (not a
+  (teal working, coral needs you, green done, rose error, grey idle). A picked tab colour is the row's
+  swatch (`--tab`, class `tabbed`); beside an emoji, which has taken the swatch, it is a bar at the row's edge.
+- Right-click the rail (not a
   session or a project, which have their own menus) for `RailMenu`: Show what each session is doing (the second line
   for every session; compact, the default, keeps it only for a session that needs you or stopped), Flat / Projects, Sort, Fold all projects
   (Show all projects once every one is folded), Collapse the rail (`RAIL_TOGGLE_EVENT`). The tick is kept per machine (localStorage `quill.railDetails`).
-- Strip (`StripItem`, design W5, 2026-12-08; numbers and labels 2026-12-22): `Wait N` in coral on top while something needs
-  you (a click goes to the next, as Ctrl+J), then each project
-  group under its short name and a rule in its colour (`sw-head`; your name and colour for it when set), and per session
-  its Ctrl number (`·` past 9, underlined when pinned), the first four letters of its name (`stripLabel()`; its swatch and one or two letters when it has one) and the app's
-  Fine wave five cells long as the second half of the row (`StripWave`, `railKind()` picks the drawing, `railFrames()` in `src/core/wave.ts`
-  draws it, 120 ms a frame; design round 4, 2026-12-09): working rolls; background (agents or shells after the turn) a
-  lower roll, dimmed; compacting every bar up, pressed in from both ends nearly flat and back; needs you a knock (every
-  bar up twice, then a pause); limit (waiting for the reset, `LaneSummary.limited`) a dot walking the flat line,
-  dimmed; error a jagged line that dims once a loop; done a staircase to full, lit while unread and dimmed once seen;
-  idle a dotted line. The colour is the state. The expanded rail uses the same drawings. No words. An amber lamp top-right for an overlap or hidden-text
-  warning; the tab colour as the bar on its left; the current session lit with a bright left bar, one on screen in
-  another pane tinted with a dimmer, thinner bar. The foot: Servers (live count), Files, New, open the rail. Before 2026-12-08: a `Sigil`, the Ctrl
-  number and a state lamp, with the state counts at the foot.
+- Strip (`StripItem`, ADR 0042): sessions in the rail's order without their projects' names, each one centred `Swatch` ringed by its state (`rl-is-*`:
+  working, compacting and waiting on its agents in the working colour, needs you, at a limit, stopped); without a swatch or a tab colour, two letters
+  of its name (`stripLabel()`). Pinned, a scheduled job, a goal, links and an overlap or hidden-text warning are small marks at its corners. Above them the
+  limits, New session, and while something needs you a key with the count that goes to the next, as Ctrl+J. The foot has the open rail's keys as icons, Servers and
+  Team with a count; in a window up to 900px high, in two columns.
+- `StripWave` (`railKind()` picks the drawing, `railFrames()` in `src/core/wave.ts` draws it, 120 ms a frame): working rolls; background (agents or shells
+  after the turn) a lower roll, dimmed; compacting every bar up, pressed in from both ends nearly flat and back; needs you a knock (every bar up
+  twice, then a pause); limit (waiting for the reset, `LaneSummary.limited`) a dot walking the flat line, dimmed; error a jagged line that dims once a
+  loop; done a staircase to full, lit while unread and dimmed once seen; idle a dotted line. The colour is the state.
+- A list that does not fit ends on a whole row while it is at its top (`useWholeRows()`). In a low window the limits and the file tree give way and scroll; the foot
+  is always whole.
 - Preview card (`PreviewCard` in `SessionRail.tsx`, opened by `usePeek()`): hovering a rail row or strip item
   for 250 ms, or giving it keyboard focus, opens a card beside it. It is interactive: it stays open while the
   pointer is over the row or the card (160 ms to cross the gap), Right arrow on the focused row moves focus
@@ -216,7 +211,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   + value rows under Session / Work / Project heads, quiet ones dimmed; hover cards).
   It follows the Details rack: the same units in the same order, without the hidden ones, and no display when that is
   off (Scripts, Limits, Notes, Files, Outline and Quick actions have nothing to show at this width). GIT (what is ahead and behind, else how many files
-  are not committed) opens Details at the Git unit. Ctrl+I, Ctrl+Shift+I or the button in the Details head switches, remembered per machine (`DETAILS_THIN_KEY`). Details never hides completely: the thin rail is its mini form (2026-11-15, the Details button in the old title bar was removed). CHG opens the Changes tab, SRV the lowest port in your browser, CHK (only with a check
+  are not committed) opens Details at the Git unit. Ctrl+I, Ctrl+Shift+I or the button in the Details head switches, remembered per machine (`DETAILS_THIN_KEY`). The thin rail is its mini form; only Compact (its right-click menu) hides it, until the pointer or the keyboard reaches it. CHG opens the Changes tab, SRV the lowest port in your browser, CHK (only with a check
   command: PASS, FAIL, RUN or --) runs the check; the hover cards say so (2026-12-22). Tiles: context ring, branch and changed files, model letter and effort glyph, permission mode, ports, then live work (workflow ring, agents, background tasks, todos), then plan limit, connectors, conversations, stash, warnings. A tile with nothing to say is dim; each has a hover card with the full facts; a click opens the full column (at that fold, for Connectors and Conversations). In dev builds devtools moved to F12 only.
 - The rail's foot (ADR 0013 amendment 2026-11-15): a `Files · <project>` row (with the count of files this
   session changed) shows or hides the file tree under the session list, as Ctrl+Shift+E does; closed by
@@ -228,7 +223,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   row are gone (the QUEUE key too, ADR 0033). Under them (`RailNav`, ADR 0042): Layout (one to four windows, `setWindows()` in `App`: the split's own
   steps, never dropping the focused session), Commands (Ctrl+K), Settings, Menu. The collapse key is in the head, New session above the list.
 - Widths (2026-12-22): the inner edge of the open rail and of open Details drags (`ColumnGrip` in `App`, double-click for
-  the usual width), 180 to 340px (248) and 200 to 380px (240), clamped by `columnWidth()` in `src/core/viewprefs.ts`, kept
+  the usual width), 180 to 340px (268) and 200 to 380px (240), clamped by `columnWidth()` in `src/core/viewprefs.ts`, kept
   per machine (`quill.railWidth`, `quill.detailsWidth`) and set as `--rail-w` / `--details-w` on `<html>` before the
   first paint. No grip on a collapsed or compact rail.
 - In strip mode F2 renames from the pane title (no card to rename in).
@@ -263,7 +258,7 @@ Both rails (the session rail on the left, Details on the right) follow the same 
 expect it on either side. New rail controls follow them too.
 
 1. Three forms, the same words everywhere: **Open** (full width), **Collapsed** (84px), **Compact** (no width; slides
-   out over the work area from its window edge, always in its Open form). Menus say "Collapse the rail" / "Open the
+   out over the work area from its window edge for the pointer, for keyboard focus inside it and for the tour). Menus say "Collapse the rail" / "Open the
    rail", "Collapse Details" / "Open Details", "Compact: hide until hovered".
 2. One key per rail toggles Open and Collapsed: Ctrl+Shift+L (sessions), Ctrl+Shift+I (Details).
 3. The collapse / open button has the panel icon of its side (`panel-left-*`, `panel-right-*`): the session rail's is first in its head
@@ -339,8 +334,8 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
   hue x saturation square, preview, brightness slider (pointer drag and arrow keys, Shift for bigger
   steps), More for hex and R/G/B, OK commits; Esc goes back to the swatches with the colour unchanged (focus on Custom). OK is the
   accent button, not the picked colour. A swatch's tooltip shows on hover or keyboard focus only.
-- The colour is saved with the lane (`setLaneColor` IPC, `LaneSummary.color`). It is the row's stripe
-  and the `Sigil` colour in the strip and the pane header, never a row fill (ADR 0002 amendment, 0004).
+- The colour is saved with the lane (`setLaneColor` IPC, `LaneSummary.color`). It is the row's swatch
+  in the rail and the strip, and the `Sigil` colour in the pane header, never a row fill (ADR 0002 amendment, 0004).
 - Rename tab is the F2 rename (`RENAME_EVENT`); in strip mode the session comes into its pane and the
   pane title takes it. Duplicate tab (`duplicateLane` IPC) opens a new session right after the source
   in the same folder, with its account, colour, mark, model and effort and a fresh conversation, and

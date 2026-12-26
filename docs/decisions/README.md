@@ -30,7 +30,7 @@ with the folder; a Superseded ADR comes off the list).
 - [0017](0017-wrap-on-by-default.md) long lines wrap by default (Alt+Z)
 - [0018](0018-no-remote-control-bridge.md) no in-app Remote Control bridge
 - [0019](0019-walkthrough-tool-row.md) the app's show_code tool draws as Walkthrough(file:lines)
-- [0020](0020-rail-strip-and-details-column.md) rail 232px, a 44px strip below 1440px or when split; preview card on hover; Details 240px or its thin rail, never hidden (Ctrl+I switches); Ctrl+Shift+L expands / collapses the rail
+- [0020](0020-rail-strip-and-details-column.md) rail 232px (268px here), an 84px strip below 1440px or when split; preview card on hover; Details 240px or its thin rail, never hidden (Ctrl+I switches); Ctrl+Shift+L expands / collapses the rail
 - [0021](0021-collapsed-groups-where-the-cli-is-not-copied.md) collapsed tool groups: open group keeps its summary; paths relative to the session root; thinking not drawn
 - [0022](0022-glass-prompt-card.md) the prompt area is a glass prompt card (tool row, hint row), not the CLI's rules and footer; revert to tag `before-prompt-card`
 - [0023](0023-hifi-round-5-instrument-language.md) HiFi Round 5: six chrome pieces (label, rule, LED ladder, lamp, key, readout) at one strength everywhere; revert to tag `before-hifi`

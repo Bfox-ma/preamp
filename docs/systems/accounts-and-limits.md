@@ -146,7 +146,8 @@ Thinking on the reply and draft edits: [chat-transcript](chat-transcript.md). Co
 - `UsageTable` is the rail's head ([ADR 0042](../decisions/0042-rail-and-no-title-row.md)): a row per signed-in account (`limitAccounts()`), 5 hours and
   week, each a percent, its reset ('3:40p' within a day, else the weekday) and a bar toned by `meterTone`. No reading, or a
   window that has reset: a dash and no bar. Sync and the collapse key are in its heading row; a click on a row opens Accounts.
-  Collapsed, a row is the provider's mark (with the account's initial when two share it), the higher percent and the two bars.
+  The focused session's account is filled and bold. Under 266px of rail the readings go below the name. Collapsed, an account is the provider's mark with two
+  letters of its name, a bar for 5 hours over one for the week (an outline where there is no reading) and the higher percent.
 - Hovering the rows (a quarter second) opens `LimitCard` beside the rail: per account its 5-hour figure, its meter running
   faintly on to where this pace lands by the reset (`limitPace()` in `src/main/usage.ts`: the rise over the last hour of
   samples in this window, IPC `limitPace`; 'runs out' and the time when it would pass 100 first), the week under it, a

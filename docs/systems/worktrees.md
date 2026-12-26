@@ -7,7 +7,7 @@ away by themselves.
 ## Making one
 
 - Right-click a session (`SessionMenu`): New session in a worktree; or Session > New session in a worktree in the
-  title bar (`MenuApp.newWorktree`, disabled without a project). Main's `newWorktreeSession` channel makes it from the
+  menus (`MenuApp.newWorktree`, disabled without a project). Main's `newWorktreeSession` channel makes it from the
   session's repo (a worktree session's own repo when made from one) and opens the new session right after the
   source, focused, with its account, model and effort.
 - Use worktree on the start screen (`Before` in `Home.tsx`), for a blank session in a repo's plain checkout: it makes one
