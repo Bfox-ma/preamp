@@ -1210,7 +1210,7 @@ export const RailStrip = React.memo(function RailStrip({ L, open, beside, onNext
           <React.Fragment key={g.key || 'none'}>
             {!g.flat && (
               <span className="sw-head" style={g.project?.color ? ({ '--proj': g.project.color } as React.CSSProperties) : undefined}>
-                {g.name.slice(0, 6)}
+                <span className="ellipsis">{g.name}</span>
                 <i />
               </span>
             )}

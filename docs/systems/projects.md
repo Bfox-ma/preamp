@@ -66,12 +66,14 @@ it; a search shows every unit open. Folds are kept per machine as before.
 `ProjectMenu`: name, note (also the Notes unit of its sessions' Details, `UserProject.notes`), folders (the first is where its new sessions start; Add a folder, remove), the agent its new
 sessions run on (`UserProject.engine`, applied in `newLaneIn()` when the caller names none; left out: Claude Code), the
 check command of its first folder (`projectCheck` / `setProjectCheck`, by project id, never a path), colour from the
-sessions' tab colours or none, its Display, the GitHub account of its first folder, Move up / Move down, Delete (its sessions stay
+sessions' tab colours or none, the GitHub account of its first folder, Move up / Move down, Delete (its sessions stay
 open, in Unsorted).
 
 ## A project's own Display
 
-`UserProject.display`: a Display (Settings > Appearance; `src/core/themes.ts`) its sessions show instead of the app's;
+Not applied and not offered on this fork (`FIXED_LOOK`, ADR 0038); a stored one is kept. Upstream's behaviour:
+
+`UserProject.display`: a Display (`src/core/themes.ts`) its sessions show instead of the app's;
 Follow app (left out) is the default, and main drops an unknown one (`knownDisplay()`). `App` looks it up per session and
 puts it as `data-palette` on the session's pane and on the Details column (Custom also brings its variables inline,
 `useDisplayScope()`), so a split can show two. The rail, the title bar and menus keep the app's; Chassis and Glow are

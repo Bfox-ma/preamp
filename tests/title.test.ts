@@ -71,15 +71,15 @@ test('only Claude has a custom title of its own; an inherited one ranks below it
 
 test('the strip code is letters beside the swatch, never a keycap digit', () => {
   const swatch = '\u{1F7E6}';
-  assert.equal(stripLabel('Demo | Report'), 'DEMO');
-  assert.equal(stripLabel('A plan'), 'APLA');
-  assert.equal(stripLabel(`${swatch} Demo | Report`, swatch), 'DE');
-  assert.equal(stripLabel('1\uFE0F\u20E3 Demo', '1\uFE0F\u20E3'), 'DE');
+  assert.equal(stripLabel('Demo | Report'), 'Demo');
+  assert.equal(stripLabel('A plan'), 'Apla');
+  assert.equal(stripLabel(`${swatch} Demo | Report`, swatch), 'De');
+  assert.equal(stripLabel('1\uFE0F\u20E3 Demo', '1\uFE0F\u20E3'), 'De');
   assert.equal(stripLabel(swatch, swatch), '');
   assert.equal(stripLabel(`${swatch} \u65E5\u672C`, swatch), '\u65E5');
   assert.equal(stripLabel(`${swatch} \uFF21\uFF22`, swatch), '\uFF21');
   assert.equal(stripLabel(`${swatch} \u{20000}\u{20001}`, swatch), '\u{20000}');
-  assert.equal(stripLabel(`${swatch} \u00DFa`, swatch), 'SS');
+  assert.equal(stripLabel(`${swatch} \u00DFa`, swatch), '\u00DFa');
 });
 
 test('a row writes the name without its swatch, empty when that is all there is', () => {

@@ -6,8 +6,9 @@ import { SCHEME } from './Ansi';
 import { Vfd } from './ui';
 
 /*
- * Studio is the only theme: index.html sets <html data-theme="night"> (studio.css is scoped to it) before anything
- * paints. What is left to pick (Settings > Appearance, and the Settings menu), remembered per machine:
+ * This fork applies none of the choices below and hides their pickers: FIXED_LOOK, ADR 0038. Upstream's code and stored
+ * values stay so its changes still merge. What follows is upstream's behaviour.
+ * index.html sets <html data-theme="night"> (studio.css is scoped to it) before anything paints. Remembered per machine:
  *   Chassis  what the panels are made of (<html data-chassis>; black: no attribute)
  *   Display  the readouts' and states' colours (<html data-palette>; Champagne: no attribute), 18 or your own three
  *   Glow     how much light they give off (<html data-glow>; studio: no attribute)
@@ -67,6 +68,9 @@ export const GLOWS: { id: GlowId; label: string; note: string }[] = [
   { id: 'hifi', label: 'Hi-Fi', note: 'A strong glow and deeper glass' },
 ];
 
+/** Stored and per-project choices are kept, not applied (ADR 0038). */
+export const FIXED_LOOK = true;
+
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => {
   subs.add(f);
@@ -94,11 +98,11 @@ function apply() {
     if (id === plain) delete el.dataset[key];
     else el.dataset[key] = id;
   };
-  mark('palette', palette, DEFAULT_DISPLAY);
-  mark('chassis', chassis, 'black');
-  mark('glow', glow, 'studio');
+  mark('palette', FIXED_LOOK ? DEFAULT_DISPLAY : palette, DEFAULT_DISPLAY);
+  mark('chassis', FIXED_LOOK ? 'black' : chassis, 'black');
+  mark('glow', FIXED_LOOK ? 'matte' : glow, 'studio');
   for (const [k, v] of Object.entries(customDisplayVars(custom))) {
-    if (palette === 'custom') el.style.setProperty(k, v);
+    if (palette === 'custom' && !FIXED_LOOK) el.style.setProperty(k, v);
     else el.style.removeProperty(k);
   }
 }
@@ -248,7 +252,8 @@ function CustomRack({ c, on }: { c: CustomDisplay; on: boolean }) {
 }
 
 /** Settings > Appearance: the live preview beside Chassis and Glow (they stay in view), every Display as a card, Custom. */
-export function ThemeSettings() {
+export const ThemeSettings = () => (FIXED_LOOK ? <p className="th-glow-note">There is one look, so there is nothing to choose here.</p> : <LookPickers />);
+function LookPickers() {
   const pal = usePalette();
   const ch = useChassis();
   const gl = useGlow();

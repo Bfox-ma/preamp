@@ -10,7 +10,7 @@ export function stripLabel(name: string, swatch?: string): string {
   // Swatch off first: a keycap's digit counts as a letter here.
   const w = rowText(name, swatch).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const letters = (w[0]?.length ?? 0) > 1 ? w[0]! : w.slice(0, 2).join('');
-  if (!swatch) return letters.slice(0, 4).toUpperCase();
-  const two = [...letters.toUpperCase()].slice(0, 2); // after the case change: one letter can become two
+  if (!swatch) return letters.slice(0, 4);
+  const two = [...letters].slice(0, 2);
   return two.every((c) => NARROW.test(c)) ? two.join('') : two[0]!;
 }

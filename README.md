@@ -153,15 +153,10 @@ verify and fix run.
 
 <br>
 
-## Pick a faceplate
+## One look
 
-<p align="center">
-  <img src="docs/readme/palettes.png" alt="The Details deck's VFD meters shown in four display palettes: mint dial, blue meter, aqua peak and off-white" width="100%">
-</p>
-
-The **Studio** look is graphite and white, and colour only ever means state: coral needs you, teal is working, green is
-done. Pick a **chassis** (black, gunmetal, obsidian, avionics), one of **18 display palettes** modelled on classic hi-fi
-decks, a **glow** (matte, studio, hi-fi), or build your own.
+Calm charcoal cards, and colour only ever means state: yellow needs you, sky is working, rose is an error, grey is done.
+There is nothing to pick; [custom-look](docs/custom-look.md) says how it is built.
 
 <br>
 

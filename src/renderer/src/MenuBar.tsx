@@ -1,7 +1,7 @@
 import { raceDefaults } from '../../core/orchestration';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { openNewProject } from './common';
-import { CHASSIS, chassisNow, GLOWS, glowNow, PALETTES, paletteNow, setChassis, setGlow, setPalette } from './Themes';
+import { CHASSIS, chassisNow, FIXED_LOOK, GLOWS, glowNow, PALETTES, paletteNow, setChassis, setGlow, setPalette } from './Themes';
 import { APP_NAME } from '../../core/app';
 import { Modal, ModalClose } from './ui';
 import { getDetailsAutoHide, getRailAutoHide, toggleDetailsAutoHide, toggleRailAutoHide } from './viewPrefs';
@@ -216,9 +216,11 @@ function buildMenus(app: MenuApp, before: Before, win: WinInfo | undefined, abou
         { label: 'Accounts…', keys: 'Ctrl+,', run: () => app.openSettings('accounts') },
         { label: 'Appearance…', run: () => app.openSettings('appearance') },
         { label: 'Chat and words…', run: () => app.openSettings('chat') },
+        ...(FIXED_LOOK ? [] : [
         { label: 'Display', sub: () => PALETTES.map((p): Item => ({ label: p.label, title: p.note, checked: paletteNow() === p.id, run: () => setPalette(p.id) })) },
         { label: 'Chassis', sub: () => CHASSIS.map((c): Item => ({ label: c.label, title: c.note, checked: chassisNow() === c.id, run: () => setChassis(c.id) })) },
         { label: 'Glow', sub: () => GLOWS.map((g): Item => ({ label: g.label, title: g.note, checked: glowNow() === g.id, run: () => setGlow(g.id) })) },
+        ]),
         'sep',
         {
           // Claude Code's own settings screens, otherwise only reachable by typing their commands.
@@ -445,7 +447,7 @@ export const MenuBar = React.memo(function MenuBar({ app }: { app: MenuApp }) {
       if (v === 'menu-alt') return setActive(true), setCues(true);
       openAt({ menu: 2, 'menu-session': 0, 'menu-go': 3, 'menu-edit': 1, 'menu-palette': 5 }[v] ?? 2, true);
       // menu-palette: Settings > Display open, the one in use lit.
-      if (v === 'menu-palette') (setChain([3]), setSubHl([Math.max(0, PALETTES.findIndex((p) => p.id === paletteNow()))]), setHl(3));
+      if (v === 'menu-palette' && !FIXED_LOOK) (setChain([3]), setSubHl([Math.max(0, PALETTES.findIndex((p) => p.id === paletteNow()))]), setHl(3));
     }, 300);
     return () => clearTimeout(t);
   }, []);
