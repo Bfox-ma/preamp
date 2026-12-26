@@ -1,5 +1,5 @@
 // Focus mode and windows without the keyboard (ADR 0047), with real key and mouse input in demo runs.
-//   npx electron-vite build && npx tsx scripts/perf/probe-windows.ts [--motion <outDir>]
+//   npx electron-vite build && npx tsx scripts/perf/probe-windows.ts [--motion <outDir>] [--app <dir>] [--only <n,n>]
 // Prints PASS / FAIL per check; --motion also writes frames of the two transitions as PNGs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,14 +7,17 @@ import { sleep } from './cdp';
 import { launch, type App } from './launch';
 
 const args = process.argv.slice(2);
-const motionDir = args.includes('--motion') ? args[args.indexOf('--motion') + 1] : undefined;
+const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
+const motionDir = opt('--motion');
+/** --app <dir>: another build, to see what a check says of it. */
+const appPath = opt('--app');
 let failed = 0;
 const check = (name: string, ok: boolean, detail: unknown = '') => {
   if (!ok) failed++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
 };
 
-const KEYS: Record<string, [string, number]> = { ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40], Tab: ['Tab', 9], Escape: ['Escape', 27], Enter: ['Enter', 13], Delete: ['Delete', 46] };
+const KEYS: Record<string, [string, number]> = { ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40], Tab: ['Tab', 9], Escape: ['Escape', 27], Enter: ['Enter', 13], Delete: ['Delete', 46], ' ': ['Space', 32] };
 const MOD = { alt: 1, ctrl: 2, shift: 8 } as const;
 
 /** A session's name without the emoji it may open with. */
@@ -30,7 +33,7 @@ function driver(app: App) {
     const modifiers = parts.reduce((n, m) => n | MOD[m as keyof typeof MOD], 0);
     const [code, vk] = KEYS[k] ?? [/\d/.test(k) ? `Digit${k}` : /[a-z]/i.test(k) ? `Key${k.toUpperCase()}` : k === '`' ? 'Backquote' : k, k === '`' ? 192 : k.toUpperCase().charCodeAt(0)];
     const base = { modifiers, key: modifiers & 8 && k.length === 1 ? k.toUpperCase() : k, code, windowsVirtualKeyCode: vk };
-    const text = k.length === 1 && !(modifiers & 3) ? k : undefined;
+    const text = modifiers & 3 ? undefined : k === 'Enter' ? '\r' : k.length === 1 ? k : undefined;
     if (modifiers & 2) await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17, modifiers: 2 });
     await page.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...base, ...(text && { text }) });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
@@ -65,12 +68,16 @@ function driver(app: App) {
     const g = await js<number[]>(`(() => { const r = document.querySelector('.pnx-grid').getBoundingClientRect(); return [r.width, r.height]; })()`);
     return { left: x < 5, top: y < 5, w: +((w + 4) / g[0]).toFixed(3), h: +((h + 4) / g[1]).toFixed(3) };
   };
-  return { js, key, type, mouse, click, P, at, inside, value, active, focusIn, nth, boxes, share };
+  return { page, js, key, type, mouse, click, P, at, inside, value, active, focusIn, nth, boxes, share };
 }
 
+/** --only 1,3: those runs alone, in the order below. */
+const only = opt('--only')?.split(',').map(Number);
+let nthRun = 0;
 const run = async (view: string, fn: (d: ReturnType<typeof driver>, app: App) => Promise<void>, size = '1440x900') => {
+  if (only && !only.includes(++nthRun)) return;
   console.log(`\n== ${view} ${size}`);
-  const app = await launch({ env: { QUILL_VIEW: view, QUILL_SNAP_SIZE: size }, seedAccounts: false, openRepo: false });
+  const app = await launch({ appPath, env: { QUILL_VIEW: view, QUILL_SNAP_SIZE: size }, seedAccounts: false, openRepo: false });
   try {
     await sleep(3000);
     // Answers a demo ignores: counted as they reach main.
@@ -396,6 +403,294 @@ await run('quiet', async (d, app) => {
   check('12 and the same press without it does move', r4 > 0, r4);
 });
 
+await run('quiet', async (d, app) => {
+  // What main says of the waiting session, changed on its way to the window: the demo has only one request.
+  await app.main.eval(`(() => {
+    const wc = __perfElectron.BrowserWindow.getAllWindows()[0].webContents, orig = wc.send;
+    const last = {}; let n = 1e6;
+    const edit = (ch, x) => {
+      const e = globalThis.__ask;
+      if (!e) return x;
+      if (ch === 'state' && x.laneId === 'l1') return { ...x, pending: e.pending, waiting: e.pending.queued?.length ?? 0 };
+      if (ch === 'lanes') return { ...x, lanes: x.lanes.map((l) => l.id === 'l1' ? { ...l, v: ++n, waitingId: e.pending.id, waitingTool: e.pending.tool, ask: e.ask } : l) };
+      return x;
+    };
+    wc.send = (ch, ...a) => { if (ch === 'lanes' || (ch === 'state' && a[0].laneId === 'l1')) last[ch] = a[0]; return orig.call(wc, ch, edit(ch, a[0]), ...a.slice(1)); };
+    globalThis.__setAsk = (e) => { globalThis.__ask = e; for (const ch of ['state', 'lanes']) if (last[ch]) orig.call(wc, ch, edit(ch, last[ch])); return Object.keys(last).join(); };
+    return true;
+  })()`, { commandLineAPI: true });
+  // A push of the session's state to have one to change: focusing it makes one.
+  await d.key('alt+ArrowLeft');
+  await sleep(500);
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await sleep(400);
+  type Ask = { label?: string; arg?: string; body?: string; hunks?: unknown[]; cut?: number; question?: string; editsMode?: boolean };
+  const setAsk = async (id: number, tool: string, input: object, ask?: Ask, queued?: object[]) => {
+    const e = { pending: { id, tool, summary: tool, input, since: Date.now(), ...(queued && { queued }) }, ask: ask && { label: tool, arg: '', cut: 0, question: 'Do you want to proceed?', editsMode: false, ...ask } };
+    const got = await app.main.eval<string>(`globalThis.__setAsk(${JSON.stringify(e)})`);
+    if (got !== 'state,lanes' && got !== 'lanes,state') throw new Error(`no push to change: ${got}`);
+  };
+  const bash = (id: number, command: string) => setAsk(id, 'Bash', { command }, { arg: command, body: command.slice(0, 600) });
+  const n = async () => (await answers(app)).length;
+  const down = async (p: { x: number; y: number }, count = 1) => { await d.page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y }); await d.mouse('mousePressed', p.x, p.y, { clickCount: count }); };
+  const up = (p: { x: number; y: number }, count = 1) => d.mouse('mouseReleased', p.x, p.y, { clickCount: count });
+  const end = `(() => { const el = ${d.P(REACH)}.querySelector('.transcript.tx-rows'); el.scrollTop = el.scrollHeight; return 1; })()`;
+  const option = (text: string) => d.inside(REACH, '.pcard .cmenu-row', text);
+
+  // --- the box in the window
+  await bash(11, 'npm test');
+  await d.js(end);
+  await sleep(80);
+  let p = await option('Yes');
+  let was = await n();
+  await down(p);
+  await sleep(700);
+  await up(p);
+  await sleep(100);
+  check('A1 a press from before the box is armed, let go after: no answer', (await n()) === was);
+  await bash(12, 'npm test -- a');
+  await sleep(600);
+  await d.js(end);
+  p = await option('Yes');
+  await down(p);
+  await bash(13, 'npm test -- b');
+  await sleep(700);
+  await up(p);
+  await sleep(100);
+  check('A1 pressed on one request, let go on the next: no answer', (await n()) === was);
+  await d.click(p);
+  await sleep(100);
+  check('A1 a fresh click answers it', (await n()) === was + 1 && (await answers(app)).at(-1)![1] === 13, (await answers(app)).at(-1));
+  await bash(14, 'npm test -- c');
+  await sleep(150);
+  await d.click(await option('Yes'));
+  await sleep(100);
+  check('A3 a click 150 ms after the request changed: no answer', (await n()) === was + 1);
+
+  const ask = (i: number, more: object = {}) => ({ id: i, tool: 'Read', summary: 'Read', input: { file_path: `C:\\Dev\\acme-reach\\f${i}.ts` }, since: Date.now(), ...more });
+  const batch = (first: number, ids: number[]) => setAsk(first, 'Read', ask(first).input, { arg: `f${first}.ts` }, ids.map((i) => ask(i)));
+  await batch(21, [22, 23]);
+  await sleep(700);
+  await d.js(end);
+  await sleep(100);
+  was = await n();
+  p = await d.inside(REACH, '.dlg-batch-row .dlg-btn', 'Yes');
+  await down(p);
+  await batch(21, [22, 23, 24]);
+  await sleep(700);
+  await up(p);
+  await sleep(100);
+  check('A1 a batch gains a request under the press: no answer', (await n()) === was);
+
+  const two = { questions: [{ question: 'First?', header: 'One', options: [{ label: 'Aye' }, { label: 'Nay' }] }, { question: 'Second?', header: 'Two', options: [{ label: 'Aye' }, { label: 'Nay' }] }] };
+  await setAsk(31, 'AskUserQuestion', two);
+  await sleep(700);
+  await d.js(end);
+  await sleep(100);
+  p = await option('Aye');
+  await d.click(p, 2, 20);
+  await sleep(700);
+  const tabs = () => d.js<string>(`[...${d.P(REACH)}.querySelectorAll('.qtab')].map((t) => (t.classList.contains('done') ? 'x' : '-') + (t.classList.contains('on') ? '*' : '')).join(' ')`);
+  check('A2 a double-click answers one page of a question, not two', (await tabs()) === 'x -* -', await tabs());
+
+  // --- keys
+  await bash(41, 'npm run lint');
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await d.key('alt+ArrowLeft');
+  await sleep(700);
+  was = await n();
+  const raw = (type: string, more: object) => d.page.send('Input.dispatchKeyEvent', { type, key: '1', code: 'Digit1', windowsVirtualKeyCode: 49, ...more });
+  await raw('rawKeyDown', { autoRepeat: true });
+  await sleep(80);
+  check('A6 a repeating key: no answer', (await n()) === was);
+  await raw('keyUp', {});
+  await d.key('1');
+  await sleep(100);
+  check('A6 a pressed one: an answer', (await n()) === was + 1);
+
+  // --- the card
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await sleep(300);
+  await bash(51, 'npm test -- card');
+  await sleep(700);
+  was = await n();
+  await d.key('ctrl+shift+m');
+  await sleep(120);
+  const frame0 = await d.js(`(() => { const e = ${d.P(REACH)}.querySelector('.pcd-main'); let o = 1; for (let x = e; x; x = x.parentElement) o *= +getComputedStyle(x).opacity; return [o, e.getBoundingClientRect().height > 0]; })()`);
+  await d.click(await d.inside(REACH, '.pcd-btn', 'Allow once'));
+  await sleep(100);
+  check('A3 a click on a card while the windows move: no answer', (await n()) === was, frame0);
+  await d.key('ctrl+shift+m');
+  await sleep(600);
+  await d.key('ctrl+shift+m');
+  await sleep(400);
+  p = await d.inside(REACH, '.pcd-btn', 'Allow once');
+  await d.key('ctrl+shift+m');
+  await sleep(700);
+  await d.key('ctrl+shift+m');
+  await sleep(290);
+  await down(p);
+  await sleep(700);
+  await up(p);
+  await sleep(100);
+  check('A1 a press on a card before it is armed, held past it: no answer', (await n()) === was);
+  await d.click(p, 2, 20);
+  await sleep(150);
+  check('A2 a double-click on Allow once is one answer', (await n()) === was + 1, (await n()) - was);
+  await bash(52, 'npm test -- two');
+  await sleep(700);
+  await down(p);
+  await bash(53, 'npm test -- three');
+  await sleep(700);
+  await up(p);
+  await sleep(100);
+  check('A1 a card: pressed on one request, let go on the next: no answer', (await n()) === was + 1);
+  await d.js(`(() => { const b = [...${d.P(REACH)}.querySelectorAll('.pcd-btn')].find((x) => /Allow/.test(x.textContent)); b.focus(); return 1; })()`);
+  await d.key('Enter');
+  await sleep(100);
+  check('A1 Enter on Allow once, armed: an answer', (await n()) === was + 2);
+
+  const card = () => d.js<{ allow: boolean; text: string; note: boolean }>(`(() => { const c = ${d.P(REACH)}.querySelector('.pcd'); return { allow: /Allow once/.test(c.querySelector('.pcd-acts').textContent), text: (c.querySelector('.pcd-code')?.textContent ?? ''), note: /Review to see all of it/.test(c.textContent) }; })()`);
+  const long = `echo ${'abcdefghi '.repeat(80)}`;
+  await bash(61, long);
+  await sleep(300);
+  let c = await card();
+  check('A5 600 characters or more: cut with an ellipsis, a line that says so, Review only', !c.allow && c.note && c.text.endsWith('\u2026'), { ...c, text: c.text.slice(-12) });
+  const hunk = (k: number) => [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: k, lines: ['-old', ...Array.from({ length: k }, (_, i) => `+line ${i}`)] }];
+  await setAsk(62, 'Edit', { file_path: 'a.ts', old_string: 'old', new_string: 'x' }, { arg: 'src/a.ts', hunks: hunk(3) });
+  await sleep(300);
+  c = await card();
+  check('A4 an edit shown whole: its lines, and Allow once', c.allow && !c.note && c.text.includes('line 2'), c);
+  await setAsk(63, 'Edit', { file_path: 'a.ts', old_string: 'old', new_string: 'x' }, { arg: 'src/a.ts', hunks: hunk(3), cut: 9 });
+  await sleep(300);
+  c = await card();
+  check('A4 an edit cut short: Review only', !c.allow && c.note && c.text.includes('9 more lines'), c);
+  await setAsk(64, 'Write', { file_path: 'a.ts', content: 'one\ntwo' }, { arg: 'src/a.ts', body: 'one\ntwo' });
+  await sleep(300);
+  check('A4 a short new file: Allow once', (await card()).allow);
+  await setAsk(65, 'NotebookEdit', { notebook_path: 'a.ipynb', new_source: 'x' }, { arg: 'a.ipynb' });
+  await sleep(300);
+  check('A4 a notebook edit: Review only', !(await card()).allow);
+  await setAsk(66, 'EnterPlanMode', {}, { arg: '' });
+  await sleep(300);
+  check('A4 plan mode: Review only', !(await card()).allow);
+  const pcd = () => d.js<boolean>(`!!document.activeElement.closest('.pcd')`);
+  await d.key('ctrl+shift+m');
+  await sleep(400);
+  const f1 = [await pcd(), await d.focusIn(ATLAS)];
+  await d.key('ctrl+shift+m');
+  await sleep(400);
+  const f2 = [await pcd(), await d.focusIn(ATLAS)];
+  await d.click(await d.inside(NOTES, '.pane-close'));
+  await sleep(500);
+  const f3 = [await pcd(), await d.focusIn(ATLAS)];
+  check('A6 the keyboard is in the prompt, never on a card, after leaving, entering and a layout change', [f1, f2, f3].every(([x, y]) => !x && y), [f1, f2, f3]);
+});
+
+await run('quiet', async (d, app) => {
+  const foc = () => d.js<string>(`(() => { const a = document.activeElement; return (a.closest('.xterm') ? 'terminal' : a.closest('.rc-files') ? 'files' : a.matches('.tabs button') ? 'tab ' + a.dataset.tab : a.matches('.composer textarea') ? 'prompt' : a.tagName) + ' in ' + (${NAME})(a.closest('.pane')); })()`);
+  // B9.
+  await d.key(`ctrl+${await d.nth(NOTES)}`);
+  await d.type('wait');
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await sleep(300);
+  for (const k of ['Enter', ' ']) {
+    await d.js(`(() => { ${d.P(NOTES)}.querySelector('.qw-mark').focus(); return 1; })()`);
+    await sleep(100);
+    const on = await d.js<boolean>(`document.activeElement.matches('.qw-mark')`);
+    await d.key(k);
+    await sleep(300);
+    check(`B9 the mark by keyboard, ${k === ' ' ? 'Space' : k}: it keeps the focus until pressed, then the prompt has it`, on && (await foc()) === `prompt in ${NOTES}` && (await d.value(NOTES)) === 'wait', [on, await foc(), await d.value(NOTES)]);
+    await d.key(`ctrl+${await d.nth(ATLAS)}`);
+    await sleep(300);
+  }
+  // B8.
+  const at: Record<string, string> = {};
+  await d.key('alt+2');
+  await sleep(500);
+  at['Alt+2'] = await foc();
+  await d.key('alt+1');
+  await sleep(300);
+  await d.click(await d.inside(ATLAS, '.pnx-head [data-tab="changes"]'));
+  await sleep(500);
+  at['a click on Changes'] = await foc();
+  await d.key(`ctrl+${await d.nth(NOTES)}`);
+  await sleep(300);
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await sleep(400);
+  at['back to a window on Changes'] = await foc();
+  await d.key('alt+3');
+  await sleep(1500);
+  at['Alt+3'] = await foc();
+  await d.key('ctrl+shift+m');
+  await sleep(500);
+  const big = await d.js<number>(`document.querySelectorAll('.pcd').length`);
+  check('B7 Ctrl+Shift+M from inside a terminal', at['Alt+3'] === `terminal in ${ATLAS}` && big === 3, big);
+  await d.key('ctrl+shift+m');
+  await sleep(400);
+  await d.key('alt+1');
+  await sleep(300);
+  await d.click(await d.inside(ATLAS, '.pnx-head [data-tab="terminal"]'));
+  await sleep(1200);
+  at['a click on Terminal'] = await foc();
+  check('B8 a view takes the keyboard, it is never on the body', !Object.values(at).some((x) => x.startsWith('BODY')), at);
+  await d.key('alt+1');
+  await sleep(300);
+  check('B8 and Chat gives it to the prompt', (await foc()) === `prompt in ${ATLAS}`, await foc());
+
+  // C10. Files, dragged in.
+  const file = join(process.cwd(), 'package.json');
+  const drop = async (name: string) => {
+    const r = (await d.at(d.P(name)))!;
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await d.page.send('Input.dispatchDragEvent', { type, x: r.x, y: r.y, data: { items: [], files: [file], dragOperationsMask: 1 } });
+    await sleep(400);
+  };
+  const errors: string[] = [];
+  app.page.on('Runtime.exceptionThrown', (e) => errors.push(e.exceptionDetails.exception?.description ?? e.exceptionDetails.text));
+  await drop(LONG);
+  check('C10 a file on an unfocused window: in its prompt, and it has the focus', /package\.json/.test(await d.value(LONG)) && (await d.focusIn(LONG)), await d.value(LONG));
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await d.key('ctrl+shift+m');
+  await sleep(500);
+  await drop(NOTES);
+  check('C10 a file on a card: the same', /package\.json/.test(await d.value(NOTES)) && (await d.focusIn(NOTES)), await d.value(NOTES));
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await sleep(500);
+  await drop(REACH);
+  const toast = await d.js<string>(`document.querySelector('.toast')?.textContent ?? ''`);
+  check('C10 a file on one that waits for an answer: refused in words, no error', /Answer the box first/.test(toast) && !errors.length && !/package/.test(await d.value(ATLAS)), { toast, errors });
+
+  // C11. Toggles faster than a frame, scrolled up.
+  await d.key('ctrl+shift+m');
+  await sleep(500);
+  await d.key(`ctrl+${await d.nth(LONG)}`);
+  await d.js(`(() => { ${d.P(LONG)}.querySelector('.transcript.tx-rows').scrollTop = 330; return 1; })()`);
+  await sleep(300);
+  const top = () => d.js<number>(`Math.round(${d.P(LONG)}.querySelector('.transcript.tx-rows').scrollTop)`);
+  const t0 = await top();
+  await d.js(`await (async () => { for (let i = 0; i < 6; i++) { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); window.__on = (window.__on ?? 0) + (document.querySelectorAll('.pcd').length ? 1 : 0); } return 1; })()`);
+  await sleep(700);
+  check('C11 six toggles at once, scrolled up: where it was', (await d.js<number>('window.__on')) === 3 && Math.abs((await top()) - t0) <= 2, [t0, await top(), await d.js('window.__on')]);
+
+  // A session dragged from the sidebar onto a card.
+  await d.key('ctrl+shift+m');
+  await sleep(500);
+  await d.page.send('Input.setInterceptDrags', { enabled: true });
+  const data = new Promise<any>((r) => { const off = d.page.on('Input.dragIntercepted', (e) => (off(), r(e.data))); });
+  const tile = (await d.at(`[...document.querySelectorAll('.sb-tile')].find((r) => /QSR demo/.test(r.getAttribute('aria-label')))`))!;
+  await d.mouse('mousePressed', tile.x, tile.y);
+  for (let i = 1; i <= 4; i++) await d.mouse('mouseMoved', tile.x + i * 6, tile.y + i * 2);
+  const got = await Promise.race([data, sleep(2000)]);
+  if (got) {
+    const r = (await d.at(`${d.P(NOTES)}.querySelector('.pcd-main, .pcd-said')`))!;
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await d.page.send('Input.dispatchDragEvent', { type, x: r.x, y: r.y, data: got });
+    await d.mouse('mouseReleased', r.x, r.y);
+    await sleep(700);
+    const cards = await d.js<number>(`document.querySelectorAll('.pcd').length`);
+    check('a session dropped on a card: a tab there, and that window is the large one', (await d.active()) === 'QSR demo polish' && cards === 3 && Object.keys(await d.boxes()).length === 4, [await d.active(), cards]);
+  } else check('the sidebar drag started', false);
+});
+
 if (motionDir) {
   mkdirSync(motionDir, { recursive: true });
   const film = (view: string, name: string, act: (d: ReturnType<typeof driver>) => Promise<string>, seek: number[]) =>
@@ -412,7 +707,7 @@ if (motionDir) {
   const go = (combo: { key: string; code: string; shift?: boolean }) => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${combo.key}', code: '${combo.code}', ctrlKey: true, shiftKey: ${!!combo.shift}, bubbles: true, cancelable: true }));`;
   const hold = `await new Promise((r) => requestAnimationFrame(r)); for (const a of document.getAnimations()) if (a.effect.getComputedTiming().endTime < 1000) a.pause();`;
   await film('quiet', 'focus', (d) => d.js(`await (async () => { ${go({ key: 'M', code: 'KeyM', shift: true })} ${hold} return ''; })()`), [0, 50, 110, 180, 261]);
-  await film('quiet', 'rise', async (d) => { const n = await d.nth(NOTES); return d.js(`await (async () => { ${go({ key: String(n), code: `Digit${n}` })} ${hold} return ''; })()`); }, [0, 30, 70, 120, 179]);
+  await film('quiet', 'rise', async (d) => { const n = await d.nth(NOTES); return d.js(`await (async () => { ${go({ key: String(n), code: `Digit${n}` })} ${hold} return ''; })()`); }, [0, 25, 60, 100, 149]);
   await run('quiet', async (d) => {
     const pace = async (act: string) => d.js<number[]>(`await (async () => { const out = []; let last = performance.now(); ${act} const t0 = performance.now(); while (performance.now() - t0 < 300) { await new Promise((r) => requestAnimationFrame(r)); const n = performance.now(); out.push(+(n - last).toFixed(1)); last = n; } return out; })()`);
     const n = await d.nth(NOTES);
