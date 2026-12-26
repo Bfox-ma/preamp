@@ -6,7 +6,8 @@ import { find, MAX_PANES, visible, type Panes } from '../../core/panes';
 import { rowText, stripLabel } from '../../core/rowname';
 import { Ico } from './icons';
 import { MenuGroup, RackMenu } from './RackMenu';
-import { markKind, sessionDrag, STATE_WORD, StripWave, Swatch } from './SessionList';
+import { markKind, StateMark } from './ActivityMark';
+import { sessionDrag, STATE_WORD, Swatch } from './SessionList';
 import { INITIAL_VIEW } from './common';
 
 export type TabActions = {
@@ -83,7 +84,7 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
         >
           <Swatch l={l} />
           <span className={`wt-code${l.swatch || l.color ? '' : ' bare'}`} aria-hidden="true">{stripLabel(text)}</span>
-          {mark === 'waiting' ? <Ico n="ask" className="wt-ask" /> : mark && <StripWave kind={mark} cells={3} />}
+          {mark && <span className="wt-st"><StateMark kind={mark} /></span>}
           {mark === 'waiting' && <span className="rl-swarn hf-lamp warn" aria-hidden="true" />}
           <span className="wt-text">{text}</span>
         </button>

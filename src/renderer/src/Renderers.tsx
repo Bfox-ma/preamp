@@ -6,7 +6,7 @@ import type { CommitInfo, LaneSummary, PrInfo, ServersOverview } from '../../mai
 import { colorsIn, htmlPagesIn, namedText, timesIn } from '../../core/renderers';
 import { langForPath, tokenize, tokenStyle, type ThemedToken } from './highlight';
 import { focusSession, useTick } from './instant';
-import { StripWave, railKind } from './SessionList';
+import { railKind, StateMark } from './ActivityMark';
 import { bgLive } from './SessionRail';
 import { CopyButton, Modal } from './ui';
 import { CodeBlock } from './Rich';
@@ -535,7 +535,7 @@ const until = (t: number) => {
 };
 
 /** What a reply names, as one Mentioned rack under it: colour swatches (a click copies), times with how long until
- *  or since, and sessions with their wave (a click opens one). The reply's text stays as written. */
+ *  or since, and sessions with their state's mark (a click opens one). The reply's text stays as written. */
 export function NamedStrip({ text }: { text: string }) {
   const named = namedIn(text);
   const [copied, setCopied] = useState('');
@@ -556,7 +556,7 @@ export function NamedStrip({ text }: { text: string }) {
             </span>
           ) : (
             <button key={i} className="rr-chip" title="Open this session" onClick={() => focusSession(n.lane.id)}>
-              <StripWave kind={railKind(n.lane, bgLive(n.lane))} cells={5} />
+              <StateMark kind={railKind(n.lane, bgLive(n.lane))} />
               {n.lane.name}
             </button>
           ),
