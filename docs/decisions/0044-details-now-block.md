@@ -13,22 +13,25 @@ what is going on.
 
 **The Now block** is first, one surface with hairlines: Session, Needs you, Plan, Agents, Changes, Servers, Usage.
 - A section with nothing to show is absent. No zero, no "none".
-- A raised card is only for what needs you: the question, and now a crashed server and a failed check too. Those two stay in their own section as well.
-- Plan comes from the session's task list, never from prose. A skill that keeps no task list shows no plan.
-- No line counts until git has given them: the file count alone, not `+0`.
+- A raised card is only for what needs you: the question, and now a crashed server and a failed check too. A crash is said there and nowhere else, with its
+  log, Restart and Dismiss; Servers lists what is up. A failed check stays in its unit too.
+- Plan comes from the session's task list (or its todo list, where the agent keeps that instead), never from prose. A skill that keeps neither shows no plan.
+- An agent is its assignment first; what kind it is and its latest step are the quiet second line.
+- A line count is what git measured. A file without one (outside the project, binary, ignored) is counted as "not measured", never as zero.
 - It is not a unit: it cannot be moved, folded or hidden. The rack's size setting (Full, Slim, Off) now sizes Usage.
+- Usage at rest is a meter and a percent per row; tokens, resets and pace are in the row's card, on hover and on keyboard focus.
 
 **Units** keep their order, folds and presets, and show only what the block does not. Tasks has nothing left and is off the menu; its name stays in
-stored racks. In Studio only Git starts open. A rack stored as Studio was before moves to that; any other keeps its choices.
+stored racks. They follow under one quiet "More". In Studio all start folded; Git says its state in its heading. A rack stored exactly as Studio was before moves to that; folds of your own always stay.
 
 **Two forms, open and a slim strip** (48px, was 84px), no hidden state. One toggle at the upper right, at the same spot in both. The strip has the
-block's sections as icons and figures; a click opens Details there. The windows take the room in one layout and only the card's edge slides.
+block's sections as icons and figures; a click opens Details there. Beside the Council, which is no session's, it has only the toggle. The windows take the room in one layout and only the card's edge slides.
 
 ## Consequences
 
-- Gone from Details: the tokens figure (now in the Context meter's tooltip); the stream, think, tool and retry words (the window's header and the
-  working line say them); a passed check outside its own row; the folder path as text (it is a tooltip); the foot with the version and key hints.
-- Gone from the strip: Git, shells, workflow, model, effort, mode, connectors, conversations, team, 5-hour use, tokens and the next wake-up. They are one click away.
+- Gone from Details as text: the tokens figure (now in the Context row's card, running turn included); the stream, think, tool and retry words (the window's header and the
+  working line say them); a passed check outside its own row; the folder path (a tooltip on the branch, so not by keyboard); the foot with the version and key hints.
+- Gone from the strip: Git, shells, workflow, model, effort, mode, connectors, conversations, team, 5-hour use, tokens and the next wake-up. All but 5-hour use and tokens (Usage) are in a unit that starts folded, so opening Details and then the unit; Mode is also at the prompt.
 - Shells and a workflow's phases are in Work, folded in Studio; its heading says how many run.
 - A compact (hidden until hovered) Details has no toggle, since it has no collapsed form.
 - Do not add a figure to the block that another section or the window's header already shows.

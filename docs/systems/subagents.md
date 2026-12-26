@@ -56,7 +56,7 @@ This is ADR 0016. Do not end a background agent on its Task result.
   (`reopenAgent()`), so its view shows it working, its tool uses keep counting and its time adds this run
   to the earlier ones (`SubAgent.runFrom`, `priorMs`). Its `SubagentHandback` call is drawn in its view as its
   reply text (the message it handed back), not as a tool row cut off at one line.
-- Details lists running agents in its Now block (Agents: three, then the rest; open, Stop on hover), and its slim strip counts them; session cards show the running count.
+- Details lists running agents in its Now block (Agents: the assignment, then kind and latest step; three, then the rest; open, Stop on hover), and its slim strip counts them; session cards show the running count.
 - `openAgentIn()` opens an agent view from anywhere (a window event, `AGENT_EVENT`).
 
 ## Background tasks

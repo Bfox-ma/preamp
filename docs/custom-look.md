@@ -73,10 +73,10 @@ tool rows use `--cli`, which is `--code-font`.
 ## Details
 
 - `.now-*` is the Now block, `.dr-*` the slim strip, `.dt-toggle` their shared toggle. Its centre is 32px from the window's edge in both forms; `--strip-r` is the strip's width.
-- Three text sizes: 16px for a figure (18px for the diff), 13px for a row, 12px for a label or an aside. Digits are tabular.
+- Three text sizes: 16px for a figure (18px for the diff), 13px for a row, 12px for a label (`--ink-3`) or an aside; nothing smaller. Digits are tabular.
 - Opening and closing animate a `clip-path` (`dt-open`, `dt-shut`), never the grid's columns, which would lay out every transcript on each frame. `.dt-moved` keeps it off the first paint.
 - A row reaches 6px past its text on both sides (`.now-b`); the list needs that much padding, or a scroll into view shifts the column sideways.
-- A running server's dot is `--done`, as in the rail; `--work` is starting, `--err` crashed.
+- A running server's dot is `--done`, as in the rail; `--work` is starting.
 
 ## Conversation
 

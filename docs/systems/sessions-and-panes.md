@@ -226,9 +226,8 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   (`peekSide` in `App`, a class set on the body directly so a peek never re-renders the app). What slides out is always the expanded form (the full session rail, the full Details), even when that rail is
   set to collapsed.
 - Details can be a 48px strip instead of the column (`DetailsRail` in `Rails.tsx`, ADR 0044): the Now block's sections as an icon and a figure
-  each, absent when there is nothing to show. Top to bottom: the toggle; what needs you (a question with its count, else hidden characters, else a failed
-  check); plan `4/7`; agents; `+128` over `−34`; servers (red when one crashed); context as a ring. A hover card says it in words, and a click opens the
-  column at that section (`detailsNext`, `data-now`). Ctrl+I, Ctrl+Shift+I or the toggle switches, remembered per machine (`DETAILS_THIN_KEY`). Only Compact
+  each, absent when there is nothing to show. Top to bottom: the toggle; what needs you (everything in that card, counted; yellow for a question, red for a crash or a failed check); plan `4/7`; agents; `+128` over `−34`; servers that are up; context as a ring, captioned Ctx. A hover card says it in words, and a click opens the
+  column at that section (`detailsNext`, `data-now`; kept for 3 s until the section is drawn). Beside the Council it is only the toggle (`CouncilRail`). When a key swaps the two forms with the focus inside, the toggle takes it (`holdDetailsFocus()`). Ctrl+I, Ctrl+Shift+I or the toggle switches, remembered per machine (`DETAILS_THIN_KEY`). Only Compact
   (its right-click menu) hides it, until the pointer or the keyboard reaches it. No window width collapses it by itself. In dev builds devtools moved to F12 only.
 - The rail's foot (ADR 0013 amendment 2026-11-15): a `Files · <project>` row (with the count of files this
   session changed) shows or hides the file tree under the session list, as Ctrl+Shift+E does; closed by
@@ -451,25 +450,26 @@ you run a command to see or change, laid out as one command list in the terminal
   `icon`), Rename (`RENAME_EVENT`, as F2) and the menu (`DetailsMenu`). Startup warnings sit under it.
 - The Now block (`NowBlock` in `DetailsNow.tsx`, ADR 0044), from `nowSummary()`. A section with nothing to show is absent:
   - Needs you: a raised card with the ask in plain words (`askWords()`; Enter or a click focuses its box in the pane), files with hidden characters
-    (a click opens them), a crashed server (a click opens its log below) and a failed check (Run).
+    (a click opens them), a crashed server (a click opens its log, Restart, Dismiss and Full log under it) and a failed check (a click goes to its Check row; Run).
   - Plan: `Step 4 of 7`, the current step, a bar with a segment per step; the steps open from the figure (open by themselves up to five). Only the
-    session's task list counts. All done, an x dismisses it until the list changes. Ctrl+T opens the steps.
-  - Agents: the running ones, three then "Show N more": name, what it is doing, time (`runFrom`, without the gaps between runs). A click opens the agent; Stop shows on hover.
-  - Changes: lines added and removed (`changeStats`, only read in `useNow()`; its answer is keyed in lower case) and the file count; the files open from it, most
+    session's task list counts, or its todo list (TodoWrite, Codex's plan) while it has no task list. All done, an x dismisses it until the list changes or Ctrl+T, which opens the steps.
+  - Agents: the running ones, three then "Show N more": its assignment, time (`runFrom`, without the gaps between runs), then its kind and latest step. A click opens the agent; Stop shows on hover.
+  - Changes: lines added and removed (`changeStats`, only read in `useNow()`; its answer is keyed in lower case), the file count and how many have no measured lines. Asked again, 200 ms after the last change,
+    when `LaneSummary.changeRev` goes up: `dropChangeStats()` bumps it for the folder on every edit, save, revert, git action and turn end. The files open from it, most
     changed first, eight then the rest, then the files outside the project. A click opens the diff via `openChangeIn()`.
   - Servers: [dev-servers](dev-servers.md).
-  - Usage: context (a click opens the Context display), 5 hours and week (a click opens Usage) with the even-pace mark, then Compact and Clear. Full, Slim
+  - Usage: context (a click opens the Context display), 5 hours and week (a click opens Usage) with the even-pace mark, each with a card (`Hover`) on hover and keyboard focus: tokens in use and in all, the running turn's too (`noteTokens()`), resets, pace. Then Compact and Clear. Full, Slim
     (context only) or Off (Compact and Clear become rows of Session).
-  - What is open is kept per session for the window's life, over a collapse too.
+  - Which of Plan, Agents, Changes and Servers are unfolded, and a dismissed plan, are kept per session for the window's life, over a collapse too. An open server log is not.
 - The units under it, the rack (2026-12-22; `src/core/viewprefs.ts`, `useDetailsRack()`): twelve units (`DETAILS_UNITS`), each of which can be hidden, folded (a click
   on its bar) and moved, per machine (`quill.detailsOrder`, `quill.detailsHidden`, `quill.detailsFolds`, `quill.detailsDisplay`;
   an unknown name in them, like the old `context`, is ignored). `DetailsMenu` (the menu key, or a right-click anywhere in
   Details) has the presets (Studio, the default; Builder; Orchestrator; Minimal), Usage's size, the units with
   up / down keys, and Reset. The Now block is not a unit: it is always first and cannot be hidden. Tasks is one only in stored racks (`IN_NOW`): the menu leaves it out. A unit with
-  nothing to show hides itself. By default only Git is open and Quick actions is off. A rack
-  stored on a preset from before 2026-12-23, or as Studio was before the Now block, moves to that preset as it is now; any other keeps its choices and gets the
+  nothing to show hides itself. By default all are folded, under a "More" label, and Quick actions is off. A rack
+  stored on a preset from before 2026-12-23, or as Studio was before the Now block, moves to that preset as it is now (folds you changed stay); any other keeps its choices and gets the
   newer units beside the ones they usually follow (`detailsRack()`).
-- A unit is a quiet heading (`UnitHead`, a button that folds it) over its content. Folded, it also shows a lamp for a state and a readout (`↑2`, `1 running`).
+- A unit is a quiet heading (`UnitHead`, a button that folds it) over its content. Folded, it also shows a lamp for a state and a readout (`2 to push · 5 modified`, `1 running`).
 - No filter box (removed 2026-11-24 at the user's request; its plumbing and Ctrl+Shift+K went 2026-12-21). Row buttons take Up / Down and Tab, Enter runs one, Left / Right step
   effort.
 - Design DA (2026-11-24, an instrument stack): each unit's rows sit in one well (`.df-well`); Session and Project rows
