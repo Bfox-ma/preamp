@@ -560,11 +560,13 @@ export const sessionDrag = (id: string) => ({
     draggedId = id;
     document.body.classList.add('dragging-session');
   },
-  onDragEnd: () => {
-    draggedId = '';
-    document.body.classList.remove('dragging-session');
-  },
+  onDragEnd: endSessionDrag,
 });
+/** The drop calls it too: a tab that moved is gone from the page, and its dragend with it. */
+export function endSessionDrag() {
+  draggedId = '';
+  document.body.classList.remove('dragging-session');
+}
 
 /** The project being dragged by its gutter, and its own type: never taken for a session by the panes or the rows. */
 let draggedProject = '';

@@ -1,9 +1,10 @@
 // Small shared pieces: pixel sigils, meters, chip-style selects, key caps, icons.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AccountMark, Ico, type AccountMarkKind } from './icons';
 import { colorSolid } from '../../core/app';
 import { meterTone } from './common';
+import { TickPause } from './instant';
 
 // ---- soft line wrapping for code everywhere (editor, previews, diffs, code blocks); Alt+Z toggles it.
 // Deliberate: see docs/decisions/0017-wrap-on-by-default.md
@@ -196,6 +197,11 @@ export function ChipSelect({
     close();
     if (o[0] !== value) onChange(o[0]);
   };
+  // A portal: it would stay on screen when its pane is switched away.
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (paused) setOpen(false);
+  }, [paused]);
   useEffect(() => {
     if (!open) return;
     list.current?.focus();

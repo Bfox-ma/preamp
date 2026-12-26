@@ -37,8 +37,9 @@ export function useUserScroll(el: HTMLElement | null, on: boolean, fn: () => voi
 function useEscape(on: boolean, close: () => void) {
   const cb = useRef(close);
   cb.current = close;
+  const paused = useContext(TickPause);
   useEffect(() => {
-    if (!on) return;
+    if (!on || paused) return;
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
@@ -47,7 +48,7 @@ function useEscape(on: boolean, close: () => void) {
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [on]);
+  }, [on, paused]);
 }
 
 export const StickyPrompt = React.memo(function StickyPrompt({ text, now, last, eid, entries, busy, startedAt, scroll, onJump, onLeave }: {

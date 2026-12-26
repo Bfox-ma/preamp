@@ -2,9 +2,10 @@
 // Pane's props, so another session's push never re-renders a pane.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { LaneSummary } from '../../main/index';
-import { find, type Panes } from '../../core/panes';
+import { find, MAX_PANES, visible, type Panes } from '../../core/panes';
 import { rowText, stripLabel } from '../../core/rowname';
 import { Ico } from './icons';
+import { TickPause } from './instant';
 import { MenuGroup, RackMenu } from './RackMenu';
 import { markKind, sessionDrag, STATE_WORD, StripWave, Swatch } from './SessionList';
 import { INITIAL_VIEW } from './common';
@@ -14,6 +15,9 @@ export type TabActions = {
   close: (id: string) => void;
   /** `id` as a tab in the window that shows `beside`. */
   add: (beside: string, id: string) => void;
+  /** Another window beside the one that shows `id`. */
+  split: (id: string) => void;
+  closeWindow: (id: string) => void;
 };
 export const WindowTabsCtx = createContext<{ wins: Panes; lanes: LaneSummary[]; act: TabActions } | undefined>(undefined);
 
@@ -29,7 +33,7 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
   const box = useRef<HTMLDivElement>(null);
   const cancelled = useRef(false);
   const mark = markKind(l);
-  const letters = l.swatch || l.color ? '' : stripLabel(l.name);
+  const text = rowText(l.name, l.swatch);
   useEffect(() => {
     if (on) box.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [on]);
@@ -69,7 +73,7 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
           aria-selected={on}
           tabIndex={focusable ? 0 : -1}
           aria-label={`${l.name}, ${STATE_WORD[l.status]}`}
-          title={`${l.name}\n${l.root}${l.branch ? `\n${l.branch}` : ''}\n${on ? 'Double-click renames (F2). ' : ''}Drag moves it to another window${closable ? ', a middle click takes it out of this one' : ''}.`}
+          title={`${l.name}\n${STATE_WORD[l.status]}${l.now ? `: ${l.now}` : ''}\n${l.root}${l.branch ? `\n${l.branch}` : ''}\n${on ? 'Double-click renames (F2). ' : ''}Drag moves it to another window${closable ? ', a middle click takes it out of this one' : ''}.`}
           onClick={() => act.pick(l.id)}
           onDoubleClick={() => onRename?.(true)}
           onKeyDown={(e) => {
@@ -79,9 +83,10 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
           }}
         >
           <Swatch l={l} />
-          {letters && <span className="wt-code" aria-hidden="true">{letters}</span>}
+          <span className={`wt-code${l.swatch || l.color ? '' : ' bare'}`} aria-hidden="true">{stripLabel(text)}</span>
           {mark === 'waiting' ? <Ico n="ask" className="wt-ask" /> : mark && <StripWave kind={mark} cells={3} />}
-          <span className="wt-text">{rowText(l.name, l.swatch)}</span>
+          {mark === 'waiting' && <span className="rl-swarn hf-lamp warn" aria-hidden="true" />}
+          <span className="wt-text">{text}</span>
         </button>
       )}
       {closable && !renaming && (
@@ -96,11 +101,25 @@ const Tab = React.memo(function Tab({ l, on, focusable, closable, renaming, act,
 function AddMenu({ id, at, onClose }: { id: string; at: { x: number; y: number }; onClose: (refocus: boolean) => void }) {
   const { wins, lanes, act } = useContext(WindowTabsCtx)!;
   const here = wins.stacks[find(wins, id)] ?? [];
-  const others = lanes.filter((l) => !here.includes(l.id));
+  const away = lanes.filter((l) => !here.includes(l.id) && find(wins, l.id) >= 0);
+  const free = lanes.filter((l) => find(wins, l.id) < 0);
+  const windows = visible(wins).length;
   const run = (fn: () => void) => () => {
     onClose(false);
     fn();
   };
+  const group = (label: string, list: LaneSummary[]) =>
+    list.length > 0 && (
+      <div role="group" aria-label={label}>
+        <MenuGroup label={label} />
+        {list.map((l) => (
+          <button key={l.id} className="rk-it" role="menuitem" style={l.color ? ({ '--tab': l.color } as React.CSSProperties) : undefined} onClick={run(() => act.add(id, l.id))}>
+            <Swatch l={l} />
+            <span className="rk-lb">{rowText(l.name, l.swatch)}</span>
+          </button>
+        ))}
+      </div>
+    );
   return (
     <RackMenu at={at} name="Tabs" label="Add a tab" onClose={() => onClose(true)}>
       <button className="rk-it" role="menuitem" onClick={run(() => window.quill.newLane())}>
@@ -108,18 +127,20 @@ function AddMenu({ id, at, onClose }: { id: string; at: { x: number; y: number }
         <span className="rk-lb">New session</span>
         <span className="rk-key">Ctrl Shift N</span>
       </button>
-      {others.length > 0 && <MenuGroup />}
       <div className="wt-menu">
-        {others.map((l) => {
-          const away = find(wins, l.id) >= 0;
-          return (
-            <button key={l.id} className="rk-it" role="menuitem" title={away ? 'In another window: it moves here' : undefined} style={l.color ? ({ '--tab': l.color } as React.CSSProperties) : undefined} onClick={run(() => act.add(id, l.id))}>
-              <Swatch l={l} />
-              <span className="rk-lb">{rowText(l.name, l.swatch)}</span>
-              {away && <span className="wt-away">Moves here</span>}
-            </button>
-          );
-        })}
+        {group('Open', free)}
+        {group('Move here', away)}
+      </div>
+      <div className="wt-foot">
+        <button className="rk-it" role="menuitem" disabled={windows >= MAX_PANES} onClick={run(() => act.split(id))}>
+          <Ico n="split" />
+          <span className="rk-lb">Split</span>
+          {windows === 1 && <span className="rk-key">Ctrl \</span>}
+        </button>
+        <button className="rk-it" role="menuitem" disabled={windows === 1} onClick={run(() => act.closeWindow(id))}>
+          <Ico n="close" />
+          <span className="rk-lb">Close window</span>
+        </button>
       </div>
     </RackMenu>
   );
@@ -142,6 +163,11 @@ export const WindowTabs = React.memo(function WindowTabs({ id, active, renaming 
     const r = plus.current?.getBoundingClientRect();
     if (r) setMenu({ x: r.left, y: r.bottom + 6 });
   };
+  // Back in view later, the strip must not come back with its menu open.
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (paused) setMenu(undefined);
+  }, [paused]);
   useEffect(() => {
     if (INITIAL_VIEW !== 'tabs-menu' || !active || initialMenuShown || (ctx?.wins.stacks.flat().length ?? 0) < 4) return;
     initialMenuShown = true;
@@ -158,6 +184,7 @@ export const WindowTabs = React.memo(function WindowTabs({ id, active, renaming 
     <div className="wt">
       <div
         className="wt-list"
+        style={{ '--n': stack.length } as React.CSSProperties}
         role="tablist"
         aria-label="Sessions in this window"
         onWheel={(e) => (e.currentTarget.scrollLeft += e.deltaY)}

@@ -3,9 +3,10 @@
 // down; groups sit under small mono rules; rows are 30px with a line icon, the label and a key cap; a toggle is a small
 // square that lights. The menu is a portal (it never sits under the panes), kept inside the window, closed by Escape or
 // a press outside, and moved through with the arrow keys.
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ico, type IconName } from './icons';
+import { TickPause } from './instant';
 
 export function RackMenu({ at, name, lamp, label, row, onClose, children }: {
   at: { x: number; y: number };
@@ -24,6 +25,11 @@ export function RackMenu({ at, name, lamp, label, row, onClose, children }: {
   const [pos, setPos] = useState(at);
   const close = useRef(onClose);
   close.current = onClose;
+  // A portal: it would stay on screen, and keep Esc, when its pane is switched away.
+  const paused = useContext(TickPause);
+  useEffect(() => {
+    if (paused) close.current();
+  }, [paused]);
   useLayoutEffect(() => {
     const r = box.current?.getBoundingClientRect();
     if (r) setPos({ x: Math.max(4, Math.min(at.x, window.innerWidth - r.width - 8)), y: Math.max(4, Math.min(at.y, window.innerHeight - r.height - 8)) });

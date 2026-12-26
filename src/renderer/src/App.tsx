@@ -27,11 +27,11 @@ import type { Entry } from '../../core/session';
 import { toggleDense, useRailAutoHide, useDetailsAutoHide, showDetailsUnit, getColumnWidth, resetColumnWidth, setColumnWidth, useRailSort } from './viewPrefs';
 import type { Column } from '../../core/viewprefs';
 import { rowText } from '../../core/rowname';
-import { add, beside, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
+import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, SWAP_FROM, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
 import { WindowTabsCtx, type TabActions } from './WindowTabs';
 import { railOrder } from './SessionRail';
 import { base, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT } from './common';
-import { RENAME_EVENT, draggedId, RAIL_FILTER_EVENT, Rail, RailStrip, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
+import { RENAME_EVENT, draggedId, endSessionDrag, RAIL_FILTER_EVENT, Rail, RailStrip, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
 import { NEW_PROJECT_EVENT } from './common';
 import { limitAccounts, Settings, type SettingsTab } from './Accounts';
 import { Onboarding } from './Welcome';
@@ -140,9 +140,6 @@ const snapSplit = (v: number) => {
   for (const s of [0.5, 0.4, 0.6]) if (Math.abs(v - s) < 0.015) return s;
   return clampSplit(v);
 };
-/** The bottom of a window's own quadrant trades places instead of adding a tab; .pnx-swap's height in custom.css is the rest. */
-const SWAP_FROM = 0.72;
-
 /** Where the user types or edits: these keep the normal selection and context menu. */
 const EDITABLE = 'input, textarea, select, [contenteditable="true"], .cm-editor';
 
@@ -722,12 +719,24 @@ export function App() {
     focusSession(id);
   }, []);
   useEffect(() => window.quill.onJump(openOther), []);
+  /**
+   * The keyboard to the tab in view, after a press in a strip took its own button away: the prompt or the waiting box,
+   * else (Changes, Terminal) the tab. Tries again while the pane waits for its state. Never from anywhere else you are typing.
+   */
+  const focusTab = (id: string, tries = 20) =>
+    requestAnimationFrame(() => {
+      const pane = document.querySelector<HTMLElement>(`[data-pane="${id}"]:not([inert])`);
+      const to = pane && (apis.current[id]?.input() ?? pane.querySelector<HTMLElement>('.pcard') ?? pane.querySelector<HTMLElement>('.wt-tab.on > [role="tab"]'));
+      if (!to) return void (tries && setTimeout(() => focusTab(id, tries - 1), 30));
+      // Only once the pane is in: until then the one it replaces still has the keyboard and is not inert.
+      const a = document.activeElement;
+      if (!a || a === document.body || a.closest('.wt, [inert]')) to.focus();
+    });
   const applyDrop = (d: PaneDrop, id: string) => {
     setAppView('lanes');
     setWork(d.next);
     focusSession(id);
-    // A dragged tab keeps the keyboard, and a pane that already had the focus does not take it back by itself.
-    if (document.activeElement?.closest('.wt')) requestAnimationFrame(() => apis.current[id]?.input()?.focus());
+    focusTab(id);
   };
   /** The window and its tabs; every session keeps running. */
   const closePane = (id: string) => {
@@ -736,7 +745,10 @@ export function App() {
     const rest = closeWindow(wins, q);
     const ids = visible(rest);
     setWork(rest);
-    if (ids.length && wins.stacks[q].includes(L.focused)) focusSession(ids[Math.min(panes.indexOf(id), ids.length - 1)]);
+    if (!ids.length) return;
+    const on = wins.stacks[q].includes(L.focused) ? ids[Math.min(panes.indexOf(id), ids.length - 1)] : L.focused;
+    focusSession(on);
+    focusTab(on);
   };
   /** A tab out of its window; the session keeps running. The only tab of the only window stays. */
   const closeTab = (id: string) => {
@@ -747,8 +759,7 @@ export function App() {
     const on = id === L.focused ? rest.slots[q]! : L.focused;
     setWork(rest);
     if (id === L.focused) focusSession(on);
-    // The pressed button is gone, and the keyboard with it.
-    requestAnimationFrame(() => apis.current[on]?.input()?.focus());
+    focusTab(on);
   };
   /** Sessions in no window, the one to bring on screen first. */
   const spares = () => {
@@ -769,6 +780,7 @@ export function App() {
     if (!id) return say('Open another session to add it here');
     setWork(add(wins, q, id));
     focusSession(id);
+    focusTab(id);
   };
   /** Close right away with a 6s undo; only a working session asks first (in the app, not a system box). */
   /** Sessions whose Discard waits for the close itself (a working one still asks "Stop and close?"). */
@@ -782,7 +794,10 @@ export function App() {
       intentAt.current.set(`close:${id}`, Date.now());
       setClosing((c) => (c.includes(id) ? c : [...c, id]));
       const next = id === L.focused ? focusAfterClose(wins, L.lanes.map((l) => l.id), id) : undefined;
-      if (next) focusSession(next);
+      if (next) {
+        focusSession(next);
+        focusTab(next);
+      }
     }
     window.quill.closeLane(id);
     setToast({ text: `Closed ${name}`, at: Date.now(), ms: 6000, undo: () => window.quill.reopenLane() });
@@ -1020,8 +1035,8 @@ export function App() {
       if (!s || modalOpen()) return; // dialogs own the keyboard
       const el = ev.target as HTMLElement | null;
       if (ev.defaultPrevented && el?.closest('.ed-host')) return; // the file editor used the key (Ctrl+I, Ctrl+F, Esc...)
-      // The pane you're typing in, not whichever lane happens to be focused in main.
-      const here = el?.closest<HTMLElement>('[data-pane]')?.dataset.pane ?? s.laneId;
+      // The pane you're typing in, not whichever lane is focused in main. One just switched away still has the keyboard for a frame.
+      const here = el?.closest<HTMLElement>('[data-pane]:not([inert])')?.dataset.pane ?? L.focused;
       const hereBusy = L.lanes.find((l) => l.id === here);
       const pane = apis.current[here];
       const inField = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -1064,7 +1079,7 @@ export function App() {
       // Ctrl PageUp / PageDown: the tab before / after in this window.
       if (ctrl && !ev.shiftKey && !ev.defaultPrevented && (ev.key === 'PageUp' || ev.key === 'PageDown') && onLanes) {
         const tabs = wins.stacks[find(wins, here)] ?? [];
-        if (tabs.length > 1) focusSession(tabs[(tabs.indexOf(here) + (ev.key === 'PageUp' ? tabs.length - 1 : 1)) % tabs.length]);
+        if (tabs.length > 1) tabFns.pick(tabs[(tabs.indexOf(here) + (ev.key === 'PageUp' ? tabs.length - 1 : 1)) % tabs.length]);
         ev.preventDefault();
         return;
       }
@@ -1119,7 +1134,7 @@ export function App() {
         const cur = views[here]?.tab ?? 'chat';
         if (ev.shiftKey) {
           setViews((v) => ({ ...v, [here]: { ...(v[here] ?? { tab: 'chat' }), tab: 'terminal' } }));
-          setTimeout(() => window.dispatchEvent(new Event(NEW_TERMINAL_EVENT)), cur === 'terminal' ? 0 : 120);
+          setTimeout(() => window.dispatchEvent(new CustomEvent(NEW_TERMINAL_EVENT, { detail: here })), cur === 'terminal' ? 0 : 120);
         } else setViews((v) => ({ ...v, [here]: { ...(v[here] ?? { tab: 'chat' }), tab: cur === 'terminal' ? 'chat' : 'terminal' } }));
         ev.preventDefault();
         return;
@@ -1350,17 +1365,25 @@ export function App() {
 
   const tabAct = useRef<TabActions>(undefined);
   tabAct.current = {
-    // A press on the tab already in view leaves the keyboard on the header: give it back to the prompt.
-    pick: (id) => (id === L.focused ? apis.current[id]?.input()?.focus() : openLane(id)),
+    pick: (id) => {
+      if (id !== L.focused) openLane(id);
+      focusTab(id);
+    },
     close: closeTab,
     add: (beside, id) => {
       const q = find(wins, beside);
       if (q < 0) return;
       setWork(settle(add(wins, q, id)));
       focusSession(id);
+      focusTab(id);
     },
+    split: (id) => {
+      growFrom(id);
+      if (panes.length <= 1) focusTab(id);
+    },
+    closeWindow: closePane,
   };
-  const tabFns = useMemo<TabActions>(() => ({ pick: (id) => tabAct.current?.pick(id), close: (id) => tabAct.current?.close(id), add: (b, id) => tabAct.current?.add(b, id) }), []);
+  const tabFns = useMemo<TabActions>(() => ({ pick: (id) => tabAct.current?.pick(id), close: (id) => tabAct.current?.close(id), add: (b, id) => tabAct.current?.add(b, id), split: (id) => tabAct.current?.split(id), closeWindow: (id) => tabAct.current?.closeWindow(id) }), []);
   const tabsCtx = useMemo(() => ({ wins, lanes: displayOrder, act: tabFns }), [wins, displayOrder]);
 
   // Panes: the ones on screen, plus the last few shown kept mounted but hidden (display none, inert), so going
@@ -1527,8 +1550,8 @@ export function App() {
     const fy = (e.clientY - r.top) / Math.max(1, r.height);
     if (!split) return paneDrop(wins, id, fy > 0.72 ? 'below' : fx > 0.5 ? 'right' : 'here', false, nameOf);
     const q = (fy > paneSplit.y ? 2 : 0) + (fx > paneSplit.x ? 1 : 0);
-    const inRow = q > 1 ? (fy - paneSplit.y) / (1 - paneSplit.y) : fy / paneSplit.y;
-    return paneDrop(wins, id, q, inRow > SWAP_FROM, nameOf);
+    const to = el.querySelector(`[data-pane="${cells[q]}"]`)?.getBoundingClientRect();
+    return paneDrop(wins, id, q, !!to && (e.clientY - to.top) / to.height > SWAP_FROM, nameOf);
   };
   /** Dragging a divider: the ratio follows the pointer over the grid's content box, snapping at 50/50 and 60/40. */
   const dragDivider = (axis: 'x' | 'y') => (e: React.PointerEvent<HTMLElement>) => {
@@ -1631,7 +1654,7 @@ export function App() {
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes('text/x-quill-session')) return;
               // No zone over the window it is already in.
-              const d = dropAt(e, draggedId);
+              const d = canDrop(known, draggedId) ? dropAt(e, draggedId) : undefined;
               if (!d) {
                 setDrop(undefined);
                 return;
@@ -1644,21 +1667,21 @@ export function App() {
             }}
             onDrop={(e) => {
               const id = e.dataTransfer.getData('text/x-quill-session');
+              const d = canDrop(known, draggedId, id) ? dropAt(e, id) : undefined;
               setDrop(undefined);
-              document.body.classList.remove('dragging-session');
-              const d = id ? dropAt(e, id) : undefined;
-              if (!id || !d) return;
+              endSessionDrag();
+              if (!d) return;
               e.preventDefault();
               applyDrop(d, id);
             }}
           >
             {raceF && <RaceBar race={raceF} waiting={raceF.sides.map((x) => x.laneId).filter((id) => laneById.get(id)?.status === 'waiting').join(' ')} say={say} />}
-            {drop && (
+            {drop && canDrop(known, draggedId) && (
               <div className={`drop-zone pnx-drop${drop.swap?.on ? ' off' : ''}`} style={areaStyle(drop.area)} aria-hidden="true">
                 <span>{drop.swap?.on ? 'Move here as a tab' : drop.label}</span>
               </div>
             )}
-            {drop?.swap && (
+            {drop?.swap && canDrop(known, draggedId) && (
               <div className={`drop-zone pnx-swap${drop.swap.on ? '' : ' off'}`} style={areaStyle(drop.swap.area)} aria-hidden="true">
                 <span>{drop.swap.on ? drop.label : 'Swap places'}</span>
               </div>

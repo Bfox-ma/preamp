@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, beside, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, unfold, visible } from '../src/core/panes';
+import { add, beside, canDrop, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, unfold, visible } from '../src/core/panes';
 import type { Panes, Slots } from '../src/core/panes';
 
 const nameOf = (id?: string) => id?.toUpperCase() ?? 'session';
@@ -118,10 +118,33 @@ test('paneDrop on a window adds a tab; its low band trades places with the whole
     next: { slots: ['a', 'h', null, 'c'], stacks: [['a'], ['b', 'h'], [], ['c']] }, area: quadArea([1]), label: 'Move here as a tab', key: '1', swap: { area: quadArea([1]), on: false },
   });
   assert.deepEqual(paneDrop(p, 'b', 0, true, nameOf), {
-    next: win(['b'], ['a', 'h'], null, ['c']), area: quadArea([0, 2]), label: 'Swap places with A', key: '0s', swap: { area: quadArea([0]), on: true },
+    next: win(['b'], ['a', 'h'], null, ['c']), area: quadArea([0, 2]), label: 'Swap places with A', key: '0s', swap: { area: quadArea([0, 2]), on: true },
   });
   assert.equal(paneDrop(p, 'h', 0, false, nameOf), undefined);
   assert.equal(paneDrop(p, 'a', 4, false, nameOf), undefined);
+});
+
+test('paneDrop: the swap band is at the bottom of a window that spans two quadrants, not of its own', () => {
+  const p = win(['a', 'h'], ['b']);
+  const swap = (on: boolean) => ({ area: quadArea([1, 3]), on });
+  assert.deepEqual(paneDrop(p, 'a', 3, true, nameOf), {
+    next: win(['b'], ['a', 'h']), area: quadArea([1, 3]), label: 'Swap places with B', key: '1s', swap: swap(true),
+  });
+  assert.deepEqual(paneDrop(p, 'a', 3, false, nameOf), {
+    next: win(['h'], ['b'], null, ['a']), area: quadArea([3]), label: 'Move below B', key: '3', swap: swap(false),
+  });
+  assert.equal(paneDrop(p, 'c', 3, true, nameOf)?.label, 'Add below B');
+  assert.equal(paneDrop(p, 'a', 2, true, nameOf)?.label, 'Move below H');
+});
+
+test('canDrop takes only a live session that this app is dragging', () => {
+  const known = new Set(['a', 'b']);
+  assert.equal(canDrop(known, 'a'), true);
+  assert.equal(canDrop(known, 'a', 'a'), true);
+  assert.equal(canDrop(known, 'a', 'b'), false);
+  assert.equal(canDrop(known, '', 'a'), false);
+  assert.equal(canDrop(known, ''), false);
+  assert.equal(canDrop(known, 'gone', 'gone'), false);
 });
 
 test('paneDrop: the last tab out of a window removes it, and a lone window left over fills the area', () => {

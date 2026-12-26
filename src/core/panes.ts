@@ -30,7 +30,13 @@ export const quadArea = (qs: number[]): PaneArea => {
 
 export const cellsOf = (cells: (string | null)[], id: string) => cells.flatMap((c, q) => (c === id ? [q] : []));
 
-/** What dropping `id` does. `at`: a quadrant, or a third of a lone window. `low`: over the swap band. */
+/** A drop counts only when this app's own drag (`dragged`) started it and that session is still open. */
+export const canDrop = (known: ReadonlySet<string>, dragged: string, id = dragged): boolean => id === dragged && known.has(dragged);
+
+/** How far down a window its swap band starts; the drawn band (.pnx-swap in custom.css) is the rest. */
+export const SWAP_FROM = 0.72;
+
+/** What dropping `id` does. `at`: a quadrant, or a third of a lone window. `low`: over the swap band of the window there. */
 export function paneDrop(p: Panes, id: string, at: number | 'here' | 'right' | 'below', low: boolean, nameOf: (id?: string) => string): PaneDrop | undefined {
   const from = find(p, id);
   if (typeof at !== 'number') {
@@ -49,23 +55,25 @@ export function paneDrop(p: Panes, id: string, at: number | 'here' | 'right' | '
   if (!there) return undefined;
   const to = p.slots.indexOf(there);
   const key = `${at}`;
+  const whole = quadArea(cellsOf(cells, there));
+  const swap = from >= 0 && from !== to ? { area: whole, on: low } : undefined;
+  if (swap?.on) {
+    const next = copy(p);
+    [next.slots[to], next.slots[from]] = [next.slots[from], next.slots[to]];
+    [next.stacks[to], next.stacks[from]] = [next.stacks[from], next.stacks[to]];
+    return { next, area: whole, label: `Swap places with ${nameOf(there)}`, key: `${to}s`, swap };
+  }
   if (to === at) {
     if (from === at) return undefined;
-    const area = quadArea(cellsOf(cells, there));
-    if (from < 0) return { next: add(p, at, id), area, label: 'Open as a tab', key };
-    const swap = { area: quadArea([at]), on: low };
-    if (!low) return { next: settle(add(p, at, id)), area, label: 'Move here as a tab', key, swap };
-    const next = copy(p);
-    [next.slots[at], next.slots[from]] = [next.slots[from], next.slots[at]];
-    [next.stacks[at], next.stacks[from]] = [next.stacks[from], next.stacks[at]];
-    return { next, area, label: `Swap places with ${nameOf(there)}`, key: `${key}s`, swap };
+    if (!swap) return { next: add(p, at, id), area: whole, label: 'Open as a tab', key };
+    return { next: settle(add(p, at, id)), area: whole, label: 'Move here as a tab', key, swap };
   }
   if (from === to && p.stacks[to].length === 1) return undefined;
   const next = add(p, at, id);
   if (visible(next).length < 2) return undefined;
   const below = to === (at ^ 2);
   const word = below ? (at >> 1 ? 'below' : 'above') : at & 1 ? 'right of' : 'left of';
-  return { next, area: quadArea([at]), label: `${from >= 0 ? 'Move' : 'Add'} ${word} ${nameOf(next.slots[to]!)}`, key };
+  return { next, area: quadArea([at]), label: `${from >= 0 ? 'Move' : 'Add'} ${word} ${nameOf(next.slots[to]!)}`, key, ...(swap && { swap }) };
 }
 
 export function meters(
@@ -96,7 +104,7 @@ export function normalize(p: Panes, known?: ReadonlySet<string>): Panes {
   const owners = new Map<string, number>();
   const isKnown = (id: string) => !known || known.has(id);
 
-  // Reserve visible tabs before deduping hidden tabs, as in sync().
+  // Reserve visible tabs before deduping hidden tabs.
   slots.forEach((id, q) => {
     if (id !== null && isKnown(id) && !owners.has(id)) owners.set(id, q);
   });
