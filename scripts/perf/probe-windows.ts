@@ -322,7 +322,7 @@ await run('quiet', async (d, app) => {
   check('Ctrl+backtick: Terminal, and back to Chat', v1 === 'terminal' && (await view()) === 'chat', [v1, await view()]);
 
   await app.page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const running = (act: string) => d.js<number>(`await (async () => { ${act}; let n = 0; for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); n = Math.max(n, document.getAnimations().filter((a) => a.playState === 'running').length); } return n; })()`);
+  const running = (act: string) => d.js<number>(`await (async () => { ${act}; let n = 0; for (let i = 0; i < 6; i++) { await new Promise((r) => requestAnimationFrame(r)); n = Math.max(n, document.getAnimations().filter((a) => a.playState === 'running' && a.timeline instanceof DocumentTimeline).length); } return n; })()`); // not the strips' overflow cues, which go by the scrolling
   const press = (k: string, code: string, shift = false) => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, code: ${JSON.stringify(code)}, ctrlKey: true, shiftKey: ${shift}, bubbles: true, cancelable: true }))`;
   const n = await d.nth(ATLAS);
   const r1 = await running(press(String(n), `Digit${n}`));

@@ -1,8 +1,8 @@
 // Motion audit (docs/custom-look.md, Motion): what moves in demo windows under real input, over CDP. Exits 1 on a violation.
 // Usage: npx tsx scripts/audit-motion.ts [--report-only] [--app <dir>] [--only <view,view>] [--frames <outDir>]   (after a build)
-// Fails on: over MAX_MS; an easing that is no token; a move (not a colour) at first paint or on a step marked still; a step marked
-// moves with none; anything at all under prefers-reduced-motion. --frames writes PNG strips instead, held at fixed times.
-// Not seen: smoothness, scrollTo({ behavior: 'smooth' }), a state no step opens.
+// Fails on: over MAX_MS; an easing that is no token; more than paint moving at first paint or on a still step; a step whose own
+// target and property did not move, or whose end state is not there; anything but a scroll-driven cue under prefers-reduced-motion.
+// --frames writes PNG strips instead, held at fixed times. Not seen: smoothness, a state no step opens.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sleep } from './perf/cdp';
@@ -17,7 +17,16 @@ const LOOPS = ['am-tide', 'breathe', 'cli-blink', 'st-ask-blink', 'st-breathe', 
 
 type D = ReturnType<typeof driver>;
 type Seen = { what: string; prop: string; ms: number; delay: number; ease: string; loop: boolean; scroll: boolean; anim: string };
-type Step = { name: string; act: (d: D, app: App) => Promise<unknown>; /** Has to animate. */ moves?: true; /** Must not. */ still?: true };
+type Step = {
+  name: string;
+  act: (d: D, app: App) => Promise<unknown>;
+  /** What has to move: [class in its first three, property] each. */
+  moves?: [string, string][];
+  /** Nothing may. */
+  still?: true;
+  /** True on the page once it is over, under reduced motion too. */
+  end?: string;
+};
 
 // Plain JS in a string: tsx compiles functions with a __name helper the page does not have.
 const RECORDER = String.raw`(() => {
@@ -67,12 +76,14 @@ const COMPUTED = String.raw`(() => {
   return [...out.values()];
 })()`;
 
-/** A state's colour arriving, a hover or a press: not a move, so allowed at first paint and while typing. */
-const COLOUR = /^(background|color|border|outline|box-shadow|scale$)/;
-const moves = (x: Seen) => !x.loop && !x.scroll && !COLOUR.test(x.prop);
+/** Paint only, by exact name: allowed at first paint and while typing. One other property beside it makes the animation a move. */
+const PAINT = new Set(['color', 'backgroundColor', 'borderColor', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor', 'outlineColor', 'boxShadow', 'fill', 'stroke', 'textDecorationColor']);
+const camel = (p: string) => p.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+const propsOf = (x: Seen) => x.prop.split(' ').map(camel);
+const moves = (x: Seen) => !x.loop && !x.scroll && !propsOf(x).every((p) => PAINT.has(p));
 
-const key = (name: string, combo: string, more: Partial<Step> = { moves: true }): Step => ({ name, act: (d) => d.key(combo), ...more });
-const press = (name: string, sel: string, more: Partial<Step> = { moves: true }): Step => ({
+const key = (name: string, combo: string, more: Partial<Step> = {}): Step => ({ name, act: (d) => d.key(combo), ...more });
+const press = (name: string, sel: string, more: Partial<Step> = {}): Step => ({
   name,
   act: async (d) => {
     const p = await d.at(`[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.checkVisibility() && !e.closest('[inert]'))`);
@@ -81,7 +92,7 @@ const press = (name: string, sel: string, more: Partial<Step> = { moves: true })
   },
   ...more,
 });
-const rest = (name: string, sel: string, more: Partial<Step> = { moves: true }): Step => ({
+const rest = (name: string, sel: string, more: Partial<Step> = {}): Step => ({
   name,
   act: async (d) => {
     const p = await d.at(`[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.checkVisibility())`);
@@ -91,16 +102,22 @@ const rest = (name: string, sel: string, more: Partial<Step> = { moves: true }):
   },
   ...more,
 });
-const right = (name: string, sel: string): Step => ({
+const right = (name: string, sel: string, more: Partial<Step>): Step => ({
   name,
-  moves: true,
+  ...more,
   act: async (d) => {
     const p = (await d.at(`document.querySelector(${JSON.stringify(sel)})`))!;
     for (const type of ['mousePressed', 'mouseReleased']) await d.page.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'right', buttons: type === 'mousePressed' ? 2 : 0, clickCount: 1 });
   },
 });
-const go = (name: string, session: string): Step => ({ name, moves: true, act: async (d) => d.key(`ctrl+${await d.nth(session)}`) });
+const go = (name: string, session: string, moves: Step['moves']): Step => ({ name, moves, end: `document.querySelector('.pane.active').getAttribute('aria-label').includes('${session}') && document.querySelectorAll('.dock-fold:not(.folded)').length && document.activeElement.matches('.pane.active .composer textarea')`, act: async (d) => d.key(`ctrl+${await d.nth(session)}`) });
+const there = (sel: string) => `!!document.querySelector(${JSON.stringify(`${sel}:not([inert])`)})`;
+const gone = (sel: string) => `!document.querySelector(${JSON.stringify(sel)})`;
+/** Esc, and what it closes: gone, its fading copy too. */
+const esc = (sel: string, moves?: Step['moves']) => key('Esc', 'Escape', { moves, end: gone(sel) });
 const idle: Step = { name: 'nothing pressed for 2 s', still: true, act: (d) => d.page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 720, y: 2 }).then(() => sleep(2000)) };
+const popped = (c: string): Step['moves'] => [[c, 'scale'], [c, 'opacity']];
+const CARDS = 3; // focus mode with four windows
 const clear = (d: D) => d.js(`(() => { const t = document.querySelector('.pane.active .composer textarea'); t.focus(); t.select(); document.execCommand('delete'); return 1; })()`);
 const shown = async (d: D, sel: string) => { if (!(await d.at(`document.querySelector(${JSON.stringify(sel)})`))) throw new Error(`not there: ${sel}`); };
 const NOTES = 'Release notes';
@@ -110,20 +127,21 @@ const ATLAS = 'Atlas checkout flow';
 const VIEWS: Record<string, Step[]> = {
   quiet: [
     idle,
-    go('focus another window: the prompt rises', NOTES),
-    { name: 'type, and a new line', still: true, act: async (d) => { await d.type('one'); await d.key('shift+Enter'); await d.type('two'); } },
-    go('and back: the draft leaves its pencil', ATLAS),
-    key('focus mode on', 'ctrl+shift+m'),
-    key('focus mode off', 'ctrl+shift+m'),
-    { name: 'add a tab: the menu', moves: true, act: async (d) => { await d.click(await d.inside(ATLAS, '.wt-add')); await sleep(60); await shown(d, '.rk-menu'); } },
-    key('Esc', 'Escape', {}),
-    { name: 'type /: the menu', still: true, act: async (d) => { await clear(d); await d.key('/'); await sleep(60); await shown(d, '.sc-sheet'); } },
-    { name: 'Esc, deleted', still: true, act: async (d) => { await d.key('Escape'); await clear(d); } },
-    press('the browse sheet', '.sb-skills'),
-    key('Esc', 'Escape', {}),
+    go('focus another window: the prompt rises', NOTES, [['dock-fold', 'gridTemplateRows'], ['folded', 'gridTemplateRows'], ['dock', 'opacity']]),
+    { name: 'type, and a new line', still: true, act: async (d) => { await clear(d); await d.type('one'); await d.key('shift+Enter'); await d.type('two'); }, end: `document.activeElement.value === 'one\\ntwo'` },
+    go('and back: the draft leaves its pencil', ATLAS, [['dock-fold', 'gridTemplateRows'], ['qw-mark', 'opacity']]),
+    key('focus mode on', 'ctrl+shift+m', { moves: [['pane', 'width'], ['pane', 'height'], ['pane', 'translate']], end: `document.querySelectorAll('.pcd').length === ${CARDS} && !document.querySelector('[data-moving]')` }),
+    key('focus mode off', 'ctrl+shift+m', { moves: [['pane', 'width'], ['pane', 'height']], end: `!document.querySelector('.pcd, [data-moving]')` }),
+    { name: 'add a tab: the menu', moves: popped('rk-menu'), end: there('.rk-menu'), act: async (d) => d.click(await d.inside(ATLAS, '.wt-add')) },
+    esc('.rk-menu'),
+    { name: 'type /: the menu', still: true, end: there('.sc-sheet'), act: async (d) => { await clear(d); await d.key('/'); } },
+    { name: 'Esc, deleted', still: true, end: gone('.sc-sheet'), act: async (d) => { await d.key('Escape'); await clear(d); } },
+    press('the browse sheet', '.sb-skills', { moves: [['sc-scrim', 'opacity'], ...popped('sc-browse')!], end: there('.sc-browse') }),
+    esc('.sc-browse, .sc-scrim', [['sc-scrim', 'opacity'], ['sc-browse', 'opacity']]),
     {
       name: 'Compact arrives at 80%',
-      moves: true,
+      moves: popped('mt-pill'),
+      end: there('.pane.active .mt-pill'),
       act: async (d, app) => {
         const id = await d.js<string>(`document.querySelector('.pane.active').dataset.pane`);
         await patch(app, id, { ctxPct: 50 });
@@ -131,62 +149,69 @@ const VIEWS: Record<string, Step[]> = {
         await patch(app, id, { ctxPct: 86 });
       },
     },
-    { name: 'compact while it works: the queued row', moves: true, act: async (d) => { await sleep(600); await d.click(await d.inside(ATLAS, '.mt-pill')); await sleep(150); await shown(d, '.pane.active .pc-queue'); } },
-    { name: 'Cancel', act: async (d, app) => { await sleep(600); await d.click(await d.inside(ATLAS, '.pc-queue-btn')); await patch(app, await d.js(`document.querySelector('.pane.active').dataset.pane`), { ctxPct: 46 }); } },
-    { name: 'drag a session over a window: the drop zones', moves: true, act: dragOver },
+    { name: 'compact while it works: the queued row', still: true, end: there('.pane.active .pc-queue'), act: async (d) => { await sleep(600); await d.click(await d.inside(ATLAS, '.mt-pill')); } },
+    { name: 'Cancel', end: gone('.pane.active .pc-queue'), act: async (d, app) => { await sleep(600); await d.click(await d.inside(ATLAS, '.pc-queue-btn')); await patch(app, await d.js(`document.querySelector('.pane.active').dataset.pane`), { ctxPct: 46 }); } },
+    { name: 'drag a session over a window: the drop zones', moves: [['pnx-drop', 'opacity']], act: dragOver },
   ],
   'details-busy': [
     idle,
-    key('Details to its strip', 'ctrl+i'),
-    key('Details from its strip', 'ctrl+i'),
-    { name: 'show a section from the strip', act: async (d) => { await d.key('ctrl+i'); await sleep(400); await d.click((await d.at(`document.querySelector('.dr-b')`))!); await sleep(300); } },
-    rest('hover card on a usage row', '.now-usage .sd-meter, .now-usage button'),
-    rest('and off it', '.pane .transcript', {}),
-    press('open a section', '.now-fold[aria-expanded="false"]'),
-    press('and close it', '.now-fold[aria-expanded="true"]'),
-    key('the sidebar changes form', 'ctrl+shift+l'),
-    key('and back', 'ctrl+shift+l'),
+    key('Details to its strip', 'ctrl+i', { moves: [['details-rail', 'clipPath']], end: there('.details-rail') }),
+    key('Details from its strip', 'ctrl+i', { moves: [['inspector', 'clipPath']], end: there('.inspector.df') }),
+    { name: 'show a section from the strip', moves: [['now-', 'backgroundColor']], end: `${there('.inspector.df')} && ${gone('.now-lit')}`, act: async (d) => { await d.key('ctrl+i'); await sleep(400); await d.click((await d.at(`document.querySelector('.dr-b')`))!); await sleep(900); } },
+    rest('hover card on a usage row', '.now-usage .sd-meter, .now-usage button', { moves: popped('hv-card'), end: there('.hv-card') }),
+    rest('and off it', '.pane .transcript', { end: gone('.hv-card') }),
+    press('open a section', '.now-fold[aria-expanded="false"]', { moves: [['', 'translate'], ['now-chev', 'transform']], end: there('.now-fold[aria-expanded="true"]') }),
+    press('and close it', '.now-fold[aria-expanded="true"]', { moves: [['now-chev', 'transform']], end: gone('.now-fold[aria-expanded="true"]') }),
+    key('the sidebar to its strip', 'ctrl+shift+l', { moves: [['sb-strip', 'opacity']], end: there('.sb-strip') }),
+    key('and back', 'ctrl+shift+l', { moves: [['sb', 'clipPath']], end: gone('.sb-strip') }),
   ],
   '': [
     idle,
-    rest("a session's preview card", '.rl-row'),
-    rest('and off it', '.pane .transcript', {}),
-    press('the More list', '.rl-menu'),
-    press('a menu of it', '.mbar.active .mbar-title:not(.act)'),
+    rest("a session's preview card", '.rl-row', { moves: popped('peek'), end: there('.peek') }),
+    rest('and off it', '.pane .transcript', { end: gone('.peek') }),
+    press('the More list', '.rl-menu', { moves: [['mbar', 'opacity']], end: there('.mbar.active') }),
+    press('a menu of it', '.mbar.active .mbar-title:not(.act)', { moves: popped('mbar-menu'), end: there('.mbar-menu') }),
+    esc('.mbar-menu'),
+    esc('.mbar.active'),
+    right("a session's menu", '.rl-row', { moves: popped('smenu-panel'), end: there('.smenu-panel') }),
+    press('its colours', '.smenu-item[aria-haspopup]', { moves: popped('flyout'), end: there('.smenu-panel.flyout') }),
+    esc('.smenu-panel.flyout'),
     key('Esc', 'Escape', {}),
-    key('Esc', 'Escape', {}),
-    right("a session's menu", '.rl-row'),
-    press('its colours', '.smenu-item[aria-haspopup]'),
-    key('Esc', 'Escape', {}),
-    key('Esc', 'Escape', {}),
-    rest('the pointer away', '.pane .transcript', {}),
-    press('the usage card', '.sb-u'),
-    key('Esc', 'Escape', {}),
-    press('a project opens', '.sb-main [aria-expanded="false"]:not([aria-haspopup])'),
-    press('and closes', '.sb-main [aria-expanded="true"]:not([aria-haspopup])'),
-    key('the palette', 'ctrl+shift+p'),
-    key('Esc', 'Escape', {}),
-    key('Settings', 'ctrl+,'),
-    key('Esc', 'Escape', {}),
-    key('find in the chat', 'ctrl+f'),
-    key('Esc', 'Escape', {}),
-    key('a toast', 'ctrl+j'),
+    rest('the pointer away', '.pane .transcript', { end: gone('.smenu-panel, .peek') }),
+    press('the usage card', '.sb-u', { moves: popped('sb-pop'), end: there('.sb-pop.uc') }),
+    esc('.sb-pop', [['sb-pop', 'opacity']]),
+    press('a project opens', '.sb-main [aria-expanded="false"]:not([aria-haspopup])', { moves: [['sb-fold', 'gridTemplateRows'], ['sb-ch', 'rotate']], end: there('.sb-fold.open') }),
+    press('and closes', '.sb-main [aria-expanded="true"]:not([aria-haspopup])', { moves: [['sb-fold', 'gridTemplateRows']], end: gone('.sb-fold') }),
+    key('the palette', 'ctrl+shift+p', { moves: [['modal-bg', 'opacity'], ...popped('modal')!], end: there('.modal.pal') }),
+    esc('.modal-bg', [['modal-bg', 'opacity']]),
+    key('Settings', 'ctrl+,', { moves: [['modal-bg', 'opacity'], ...popped('set-win')!], end: there('.set-win') }),
+    esc('.modal-bg', [['modal-bg', 'opacity']]),
+    key('find in the chat', 'ctrl+f', { moves: popped('tx-find'), end: there('.tx-find') }),
+    esc('.tx-find'),
+    key('a toast', 'ctrl+j', { moves: popped('toast'), end: there('.toast-float') }),
+    { name: 'a permission box arrives', moves: [['pcard', 'opacity']], end: there('.pane.active .pcard'), act: askAgain },
   ],
   strip: [
-    rest('the sidebar over the windows', '.sb-tile'),
-    rest('and off it', '.pane .transcript'),
-    press('the sidebar from its strip', '[aria-label="Open the sidebar"]'),
-    key('to its strip', 'ctrl+shift+l'),
+    rest('the pointer away', '.pane .transcript'),
+    rest('the sidebar over the windows', '.sb-tile', { moves: [['sb-over', 'transform'], ['sb-over', 'opacity']], end: there('.sb-over.in') }),
+    rest('and off it', '.pane .transcript', { moves: [['sb-over', 'transform']], end: gone('.sb-over') }),
+    press('the sidebar from its strip', '[aria-label="Open the sidebar"]', { moves: [['sb', 'clipPath']], end: gone('.sb-strip') }),
+    key('to its strip', 'ctrl+shift+l', { moves: [['sb-strip', 'opacity']], end: there('.sb-strip') }),
   ],
   meters: [
     idle,
-    press('the context popover', '.pane.active .mts > .mt'),
-    key('Esc', 'Escape'),
+    press('the context popover', '.pane.active .mts > .mt', { moves: popped('mtp'), end: there('.mtp') }),
+    esc('.mtp', [['mtp', 'opacity']]),
   ],
   'tabs-grid': [
     idle,
-    { name: 'a session dropped on a window: its tab', moves: true, act: (d) => dragOver(d, undefined, true) },
-    { name: 'a tab closes', moves: true, act: async (d) => { await sleep(500); const p = await d.at(`document.querySelector('.pane.active .wt-tab.on')`); for (const type of ['mousePressed', 'mouseReleased']) await d.mouse(type, p!.x, p!.y, { button: 'middle', buttons: type === 'mousePressed' ? 4 : 0 }); } },
+    { name: 'a session dropped on a window: its tab', moves: [['wt-new', 'width'], ['wt-gone', 'width']], end: `${gone('.drop-zone, .wt-gone, .wt-new')} && document.querySelectorAll('.pane.active .wt-tab').length === 3`, act: (d) => dragOver(d, undefined, true) },
+    {
+      name: 'a tab closes',
+      moves: [['wt-gone', 'width']],
+      end: `${gone('.wt-gone')} && document.querySelectorAll('.pane.active .wt-tab').length === 2`,
+      act: async (d) => { await sleep(500); const p = await d.at(`document.querySelector('.pane.active .wt-tab.on')`); for (const type of ['mousePressed', 'mouseReleased']) await d.mouse(type, p!.x, p!.y, { button: 'middle', buttons: type === 'mousePressed' ? 4 : 0 }); },
+    },
   ],
   'quiet-marks': [idle],
   blank: [idle],
@@ -194,6 +219,19 @@ const VIEWS: Record<string, Step[]> = {
   grid: [idle],
   'focus-tl': [idle],
 };
+
+/** What main last said of each session, kept from its pushes. */
+const STATES = `(() => { const wc = __perfElectron.BrowserWindow.getAllWindows()[0].webContents, send = wc.send; globalThis.__states = {}; wc.send = (ch, ...a) => { if (ch === 'state') __states[a[0].laneId] = a[0]; return send.call(wc, ch, ...a); }; return true; })()`;
+let asks = 1000;
+/** The demo has one request, there from the start: taken away, and back as another. */
+async function askAgain(d: D, app: App) {
+  const id = await d.js<string>(`document.querySelector('.pane.active').dataset.pane`);
+  const push = (pending: string) => app.main.eval(`(() => { const s = __states['${id}']; __perfElectron.BrowserWindow.getAllWindows()[0].webContents.send('state', { ...s, pending: ${pending} }); return true; })()`, { commandLineAPI: true });
+  await app.main.eval(`globalThis.__ask = __states['${id}'].pending; true`, { commandLineAPI: true });
+  await push('undefined');
+  await sleep(300);
+  await push(`{ ...__ask, id: ${++asks} }`);
+}
 
 async function dragOver(d: D, _app?: unknown, drop = false) {
   await d.page.send('Input.setInterceptDrags', { enabled: true });
@@ -216,6 +254,7 @@ async function dragOver(d: D, _app?: unknown, drop = false) {
 const open = async (view: string) => {
   const app = await launch({ appPath: opt('--app'), env: { QUILL_VIEW: view, QUILL_SNAP_SIZE: '1440x900' }, seedAccounts: false, openRepo: false });
   await app.main.eval(WIRE, { commandLineAPI: true });
+  await app.main.eval(STATES, { commandLineAPI: true });
   await app.page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   return app;
 };
@@ -244,7 +283,10 @@ async function audit() {
       await app.page.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORDER });
       await app.page.send('Page.reload');
       await sleep(3500);
-      for (const x of await take()) if (moves(x)) fail(`at first paint of ${view || 'main'}: ${line(x)}`);
+      for (const x of await take()) {
+        judge(x);
+        if (moves(x)) fail(`at first paint of ${view || 'main'}: ${line(x)}`);
+      }
       for (const reduced of [false, true]) {
         if (reduced) await app.page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
         await sleep(300);
@@ -257,18 +299,25 @@ async function audit() {
             const computed = await d.js<Seen[]>(COMPUTED);
             await sleep(400);
             seen = await take();
+            // Off-screen a frame can be late, and with it the end of an animation.
+            for (let i = 0; s.end && i < 30 && !(await d.js<boolean>(s.end)); i++) await sleep(100);
+            seen.push(...(await take()));
+            if (s.end && !(await d.js<boolean>(s.end))) fail(`${view || 'main'}: "${s.name}"${reduced ? ' (reduced motion)' : ''} did not end as it should: ${s.end}`);
             for (const x of computed) reduced ? fail(`reduced motion, transition: ${line(x)}`) : judge(x);
           } catch (e) {
             fail(`${view || 'main'}: "${s.name}" did not run: ${String(e).slice(0, 160)}`);
           }
           const moving = seen.filter(moves);
           if (reduced) {
-            for (const x of seen) fail(`reduced motion, "${s.name}": ${line(x)}`);
+            for (const x of seen) if (!x.scroll) fail(`reduced motion, "${s.name}": ${line(x)}`);
             continue;
           }
           for (const x of seen) judge(x);
           if (s.still) for (const x of moving) fail(`has to stay still, "${s.name}": ${line(x)}`);
-          if (s.moves && !moving.length) fail(`${view || 'main'}: "${s.name}" animated nothing`);
+          for (const [c, p] of s.moves ?? []) {
+            // Only what the step names: an overlay's fade is not the tab's.
+            if (!seen.some((x) => !x.loop && x.what.includes(c && `.${c}`) && propsOf(x).includes(p))) fail(`${view || 'main'}: "${s.name}" did not move ${c || 'anything'} by ${p}`);
+          }
           console.log(`  ${s.name}${moving.length ? '' : ': nothing moves'}`);
           for (const l of new Set(moving.map(line))) if (!printed.has(s.name + l)) (printed.add(s.name + l), console.log(`      ${l}`));
         }
@@ -288,10 +337,10 @@ const STRIPS: [name: string, view: string, before: Step['act'] | undefined, act:
   ['prompt-rise', 'quiet', undefined, async (d) => d.key(`ctrl+${await d.nth(NOTES)}`), 150],
   ['details-open', 'details-busy', (d) => d.key('ctrl+i'), (d) => d.key('ctrl+i'), 262],
   ['sidebar-open', 'strip', undefined, (d) => d.key('ctrl+shift+l'), 262],
-  ['meters-popover', 'meters', undefined, press('', '.pane.active .mts > .mt').act, 253],
-  ['browse-sheet', 'quiet', undefined, press('', '.sb-skills').act, 253],
-  ['tab-open', 'quiet', undefined, (d) => dragOver(d, undefined, true), 200],
-  ['menu-open', '', press('', '.rl-menu').act, press('', '.mbar.active .mbar-title:not(.act)').act, 253],
+  ['meters-popover', 'meters', undefined, press('', '.pane.active .mts > .mt').act, 180],
+  ['browse-sheet', 'quiet', undefined, press('', '.sb-skills').act, 180],
+  ['tab-open', 'quiet', undefined, (d) => dragOver(d, undefined, true), 180],
+  ['menu-open', '', press('', '.rl-menu').act, press('', '.mbar.active .mbar-title:not(.act)').act, 160],
 ];
 
 async function film(dir: string) {

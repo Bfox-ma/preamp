@@ -34,7 +34,7 @@ type Sheet = { centred: boolean; browse: boolean; inside: boolean; box: number[]
 /** seen: the picked row is whole inside the list. */
 const sheet = (d: D) =>
   d.js<Sheet>(`(() => {
-    const s = document.querySelector('.sc-sheet'); if (!s) return null;
+    const s = document.querySelector('.sc-sheet:not([inert])'); if (!s) return null;
     const r = s.getBoundingClientRect(), l = s.querySelector('.sc-list').getBoundingClientRect(), p = s.querySelector('.sc-sel'), q = p?.getBoundingClientRect();
     const name = (e) => e.querySelector('.sc-name').firstChild.textContent + [...e.querySelector('.sc-name').childNodes].slice(1).filter((n) => n.className !== 'sc-arg').map((n) => n.textContent).join('');
     const w = document.querySelector('.pnx-grid').getBoundingClientRect();
@@ -166,7 +166,7 @@ await run('slash-grid', '1440x900', async (d, app) => {
   check('the key again closes it', !(await sheet(d)) && (await d.focusIn(REACH)));
   await open(d);
   await d.type('meeting');
-  await d.click((await d.at(`document.querySelector('.sc-row')`))!);
+  await d.click((await d.at(`document.querySelector('.sc-sheet:not([inert]) .sc-row')`))!);
   await sleep(80);
   check('a click on a row: in front of a draft that has no command', (await d.value(REACH)) === '/meeting-notes fix the headers' && !(await heard(app)).length, await d.value(REACH));
   await clear(d, REACH);
@@ -175,7 +175,7 @@ await run('slash-grid', '1440x900', async (d, app) => {
   await sleep(200);
   check('a press beside it closes it and does nothing else', !(await sheet(d)) && (await d.focusIn(REACH)) && (await d.active()).includes(REACH), await d.active());
 
-  const settings = `!!document.querySelector('.set-win')`;
+  const settings = `!!document.querySelector('.set-win[aria-modal]')`;
   for (const how of ['browse', 'menu']) {
     if (how === 'browse') await open(d);
     else await d.type('/');
@@ -191,7 +191,7 @@ await run('slash-grid', '1440x900', async (d, app) => {
   // A dock too low for what it holds scrolls, as in a short window with a long queue.
   await d.type('/');
   const gap = await d.js<number[]>(`await (async () => {
-    const dock = ${d.P(REACH)}.querySelector('.dock'), gap = () => Math.round(document.querySelector('.composer:has(.sc-sheet)').getBoundingClientRect().top - document.querySelector('.sc-sheet').getBoundingClientRect().bottom), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); };
+    const dock = ${d.P(REACH)}.querySelector('.dock'), gap = () => Math.round(document.querySelector('.composer:has(.sc-sheet)').getBoundingClientRect().top - document.querySelector('.sc-sheet:not([inert])').getBoundingClientRect().bottom), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); };
     dock.style.maxHeight = '70px'; await frames();
     const before = gap(); dock.scrollTop = 24; await frames();
     const out = [before, gap(), Math.round(dock.scrollTop)]; dock.style.maxHeight = ''; await frames(); return out;
@@ -247,7 +247,7 @@ for (const size of ['1440x900', '1100x700', '930x640'])
       await d.type('/');
       await sleep(100);
       let s = await sheet(d);
-      check(`${name}: the menu is inside the app window and clear of the prompt`, !!s?.inside && (await d.js<boolean>(`(() => { const a = document.querySelector('.sc-sheet').getBoundingClientRect(), b = document.querySelector('.sc-sheet').parentElement.getBoundingClientRect(); return a.bottom <= b.top || a.top >= b.bottom; })()`)), s);
+      check(`${name}: the menu is inside the app window and clear of the prompt`, !!s?.inside && (await d.js<boolean>(`(() => { const a = document.querySelector('.sc-sheet:not([inert])').getBoundingClientRect(), b = document.querySelector('.sc-sheet:not([inert])').parentElement.getBoundingClientRect(); return a.bottom <= b.top || a.top >= b.bottom; })()`)), s);
       let lost = 0;
       for (let i = 0; i < 14; i++) {
         await d.key('ArrowDown');

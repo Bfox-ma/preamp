@@ -406,9 +406,9 @@ const GROUPS: Record<Group, (c0: Partial<Ctx>) => Promise<void>> = {
         // Accounts modal from the title bar's limits button.
         const lim = await at(c, `document.querySelector('button.limit')`);
         if (lim) {
-          await measure(c, 'accounts modal open (limits click)', { start: ['mouseup'], pred: `document.querySelector('.modal[aria-label="Accounts"]')` }, () => click(c, lim));
+          await measure(c, 'accounts modal open (limits click)', { start: ['mouseup'], pred: `document.querySelector('.modal[aria-modal][aria-label="Accounts"]')` }, () => click(c, lim));
           await settle(300);
-          await measure(c, 'accounts modal close (Esc)', { start: ['keydown'], pred: `!document.querySelector('.modal[aria-label="Accounts"]')` }, () => press(c, 'Escape'));
+          await measure(c, 'accounts modal close (Esc)', { start: ['keydown'], pred: `!document.querySelector('.modal[aria-modal][aria-label="Accounts"]')` }, () => press(c, 'Escape'));
           await park(c);
           await settle(300);
         }
