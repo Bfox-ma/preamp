@@ -185,7 +185,10 @@ export function useAnswerGuard(what: string, on = true): AnswerGuard {
       const from = pressed.current;
       pressed.current = 0;
       if (!live.current || e.detail > 1) return false;
-      return e.detail ? from === live.current : [...held.current.values()].every((h) => h.at === live.current);
+      if (e.detail) return from === live.current;
+      const ok = [...held.current.values()].every((h) => h.at === live.current);
+      for (const h of held.current.values()) h.at = 0; // a held Enter clicks again and again
+      return ok;
     },
   }));
   return { armed, ...fns };

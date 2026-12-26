@@ -29,7 +29,7 @@ import type { Engine } from '../core/engine';
 import { createHash } from 'node:crypto';
 import { CodexEngine } from '../core/codexEngine';
 import { AcpEngine, acpInitialMode } from '../core/acpEngine';
-import { cliTool, engineLabel } from '../core/tools';
+import { cliTool, engineLabel, tokensShown } from '../core/tools';
 import { findByName } from '../core/orchestration';
 import { relink, TEAM_NOTE_CAP } from '../core/orchestration';
 import { doneToast, type ReviewState, STALL_MS } from '../core/goal';
@@ -608,7 +608,7 @@ export function summary(l: Lane): LaneSummary {
     crons: s.crons?.length ? s.crons.map((c) => ({ ...c, next: nextFire(c.schedule) })).sort((a, b) => (a.next ?? Infinity) - (b.next ?? Infinity)) : undefined,
     limited: s.autoContinueAt !== undefined ? true : undefined,
     ctxPct,
-    ctxTokens: s.ctxTokens,
+    ctxTokens: tokensShown(s.ctxTokens),
     ctxMax: s.ctxMax,
     waitingTool: s.pending?.tool,
     waitingId: s.pending?.id,

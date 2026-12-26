@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, beside, canDrop, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, joins, meters, normalize, packSlots, pair, paneDrop, pick, quadArea, settle, slotCells, tabMoves, unfold, visible } from '../src/core/panes';
+import { add, beside, canDrop, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, meters, normalize, packSlots, pair, paneDrop, pick, putWith, quadArea, settle, slotCells, tabMoves, unfold, visible } from '../src/core/panes';
 import type { Panes, Slots } from '../src/core/panes';
 
 const nameOf = (id?: string) => id?.toUpperCase() ?? 'session';
@@ -403,13 +403,12 @@ test('tabMoves: only tabs of a window that stays', () => {
   assert.deepEqual(tabMoves(two, closeWindow(two, 1)), none, 'fewer windows');
 });
 
-test('joins: Continue on another agent opens in the window of the session it continues', () => {
+test('putWith: Continue on another agent opens in the window of the session it continues', () => {
   const p: Panes = { slots: ['a', 'c', null, null], stacks: [['a', 'b'], ['c'], [], []] };
-  const land = (id: string, was: string, from?: string, known?: Set<string>) => follow(p, id, joins(p, id, was, from), known);
-  assert.deepEqual(land('n', 'c', 'a'), { slots: ['n', 'c', null, null], stacks: [['a', 'b', 'n'], ['c'], [], []] }, 'you moved to another window meanwhile');
-  assert.deepEqual(land('n', 'c', 'b').stacks, [['a', 'b', 'n'], ['c'], [], []], 'from a tab behind');
-  assert.deepEqual(land('n', 'c', 'z').stacks, [['a', 'b'], ['c', 'n'], [], []], 'from a session in no window');
-  assert.deepEqual(land('n', 'c').stacks, [['a', 'b'], ['c', 'n'], [], []], 'an ordinary new session');
-  assert.deepEqual(land('b', 'c', 'c').slots, ['b', 'c', null, null], 'already a tab: shown where it is');
-  assert.deepEqual(land('n', 'c', 'a', new Set(['b', 'c', 'n'])).stacks, [['n', 'b'], ['c'], [], []], 'the first one closed: its place');
+  assert.deepEqual(putWith(p, 'n', 'a'), { slots: ['n', 'c', null, null], stacks: [['a', 'b', 'n'], ['c'], [], []] });
+  assert.deepEqual(putWith(p, 'n', 'b').stacks, [['a', 'b', 'n'], ['c'], [], []], 'from a tab behind');
+  assert.equal(putWith(p, 'n', 'z'), p, 'from a session in no window: the focus rule');
+  assert.equal(putWith(p, 'b', 'c'), p, 'it has a place already');
+  assert.deepEqual(putWith(p, 'n', 'a', new Set(['b', 'c', 'n'])).stacks, [['n', 'b'], ['c'], [], []], 'the first one closed: its place');
+  assert.deepEqual(follow(putWith(p, 'n', 'a'), 'b', 'a').slots, ['b', 'c', null, null], 'you picked another tab there meanwhile: that one is in view');
 });

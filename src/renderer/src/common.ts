@@ -118,7 +118,7 @@ export const meterFill = (pct: number | undefined, base: string) => ({ '': base,
 export const FOLLOW_NOTE = 'Read-only while it runs in the terminal · Continue here to take it over';
 /** The one call behind every Compact key. */
 export const compactSession = (laneId: string) => window.quill.send(laneId, '/compact');
-/** When Compact in Details, a header and a card may run, and its tooltip. */
+/** When a Compact button may run, and its tooltip. */
 export const compactRule = (x: { following: boolean; busy: boolean; used: number }) => ({
   off: x.following || x.busy || !x.used,
   title: x.following ? FOLLOW_NOTE : x.busy ? 'Wait for the turn to finish' : '/compact: summarise the conversation to free context',

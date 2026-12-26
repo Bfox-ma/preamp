@@ -8,7 +8,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ContextReport } from '../../core/session';
-import { compactSession, meterTone } from './common';
+import type { LaneSummary } from '../../main/index';
+import { meterTone } from './common';
+import { CompactKey } from './CompactKey';
 import { Vfd } from './ui';
 
 const k = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
@@ -72,7 +74,7 @@ const OPEN_CONTEXT = 'quill:open-context';
 export function openContext(laneId: string, el: Element) {
   window.dispatchEvent(new CustomEvent(OPEN_CONTEXT, { detail: { laneId, rect: el.getBoundingClientRect() } }));
 }
-export function ContextHost() {
+export function ContextHost({ lanes }: { lanes: readonly LaneSummary[] }) {
   const [open, setOpen] = useState<{ laneId: string; rect: DOMRect } | null>(null);
   useEffect(() => {
     const on = (e: Event) => setOpen((e as CustomEvent<{ laneId: string; rect: DOMRect }>).detail);
@@ -80,10 +82,10 @@ export function ContextHost() {
     return () => window.removeEventListener(OPEN_CONTEXT, on);
   }, []);
   const close = useCallback(() => setOpen(null), []);
-  return open ? <ContextPanel key={open.laneId + open.rect.top} laneId={open.laneId} at={open.rect} onClose={close} /> : null;
+  return open ? <ContextPanel key={open.laneId + open.rect.top} laneId={open.laneId} me={lanes.find((l) => l.id === open.laneId)} at={open.rect} onClose={close} /> : null;
 }
 
-export function ContextPanel({ laneId, at, onClose }: { laneId: string; at: DOMRect; onClose: () => void }) {
+export function ContextPanel({ laneId, me, at, onClose }: { laneId: string; me?: LaneSummary; at: DOMRect; onClose: () => void }) {
   const [r, setR] = useState<ContextReport | null>(null);
   const [busy, setBusy] = useState<string>();
   const box = useRef<HTMLDivElement>(null);
@@ -265,15 +267,7 @@ export function ContextPanel({ laneId, at, onClose }: { laneId: string; at: DOMR
                 {m.server} off here · -{k(m.tokens)}
               </button>
             ))}
-            <button
-              className="rr-btn"
-              onClick={() => {
-                compactSession(laneId);
-                onClose();
-              }}
-            >
-              Compact
-            </button>
+            {me && <CompactKey l={me} className="rr-btn" onDone={onClose} />}
           </div>
         </>
       )}

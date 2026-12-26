@@ -27,9 +27,8 @@ import type { Entry } from '../../core/session';
 import { toggleDense, useRailAutoHide, useDetailsAutoHide, getColumnWidth, resetColumnWidth, setColumnWidth } from './viewPrefs';
 import type { Column } from '../../core/viewprefs';
 import { rowText } from '../../core/rowname';
-import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, joins, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, SWAP_FROM, tabMoves, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
+import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, focusTracks, follow, fromSlots, MAX_PANES, packSlots, pair, paneDrop, putWith, quadArea, settle, slotCells, SWAP_FROM, tabMoves, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
 import { PaneGrid } from './PaneGrid';
-import { metersOf, type AiMeter } from './Meters';
 import { TAB_MS, WindowTabsCtx, type TabActions } from './WindowTabs';
 import { linkInfo } from '../../core/orchestration';
 import { openOrder } from '../../core/recents';
@@ -650,16 +649,21 @@ export function App() {
   const jumpSlot = useRef<{ slot: number; id: string } | null>(null);
   /** Sessions made by Continue on another agent that have had their first place. */
   const placed = useRef(new Set<string>());
+  // Before the focus rule below: a tab you picked in the same window meanwhile stays in view.
+  useEffect(() => {
+    const fresh = L.lanes.filter((l) => l.continues && !placed.current.has(l.id));
+    if (!fresh.length) return;
+    for (const l of fresh) placed.current.add(l.id);
+    setWork((w) => fresh.reduce((p, l) => putWith(p, l.id, l.continues!, known), w));
+  }, [L.lanes, known]);
   // follow() in core/panes.ts: every way to focus a session lands here.
   useEffect(() => {
     const f = L.focused;
     if (!f) return;
     if (jumpSlot.current && jumpSlot.current.id !== f) jumpSlot.current = null; // you moved by hand
     const was = prevFocused.current; // read now: the updater below runs after the ref moves on
-    const from = placed.current.has(f) ? undefined : L.lanes.find((l) => l.id === f)?.continues;
-    if (from) placed.current.add(f);
     setWork((w) => {
-      const next = follow(w, f, joins(w, f, was, from), known);
+      const next = follow(w, f, was, known);
       return sameJson(w, next) ? w : next;
     });
     prevFocused.current = f;
@@ -1520,10 +1524,6 @@ export function App() {
     () => ({ lanes: detailsLanes, focused: stateFocus, visible: [], limitsByAccount: L.limitsByAccount, accounts: L.accounts, codexAccount: L.codexAccount, agyAccount: L.agyAccount, defaultAccountId: L.defaultAccountId, github: L.github, userProjects: detailsProjects }),
     [detailsLanes, detailsProjects, stateFocus, L.limitsByAccount, L.accounts, L.codexAccount, L.agyAccount, L.defaultAccountId, L.github],
   );
-  const otherAisRef = useRef<AiMeter[]>([]);
-  const aisNow = metersOf(wins, L.lanes, stateFocus).filter((m) => m.l.id !== stateFocus);
-  if (aisNow.length !== otherAisRef.current.length || aisNow.some((m, i) => m.l !== otherAisRef.current[i].l)) otherAisRef.current = aisNow;
-  const otherAis = otherAisRef.current;
   /** Council is no session's: its Details keep the app's Display. */
   const detailsDisplay = appView === 'council' ? undefined : displayOf.get(stateFocus);
   const detailsScope = useDisplayScope(detailsDisplay);
@@ -1857,7 +1857,7 @@ export function App() {
             <CouncilDetails accounts={limitAccounts(L)} onCollapse={detailsAuto ? undefined : collapseDetails} onLeave={() => setAppView('lanes')} />
           ) : (
             inspecting &&
-            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} otherAis={otherAis} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={detailsAuto ? undefined : collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
+            (!detailsThin || detailsAuto) && <Details s={stD ?? s} L={detailsL} onBeside={openBeside} onSplit={shownPanes.length < MAX_PANES ? fnsFor(stateFocus).split : undefined} onCollapse={detailsAuto ? undefined : collapseDetails} onAccounts={openSettings} onOpenFile={openFromTree} onMentionFile={mentionFromTree} />
           )}
           </PaneDisplay.Provider>
         </div>
@@ -1883,7 +1883,7 @@ export function App() {
       {settingsOpen && <Settings L={L} tab={settingsOpen} onClose={() => setSettingsOpen(undefined)} />}
       <Onboarding L={L} version={stF?.version} openSettings={setSettingsOpen} />
       <ImageViewerHost />
-      <ContextHost />
+      <ContextHost lanes={L.lanes} />
       <SendToHost L={L} />
       <GoalHost />
       <GhLoginHost />

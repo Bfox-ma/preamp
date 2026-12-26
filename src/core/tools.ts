@@ -78,6 +78,9 @@ export const plural = (n: number, one: string, many = one + 's') => `${n} ${n ==
 /** An engine id as people say it: 'codex' -> 'Codex', 'antigravity' / 'agy' -> 'Antigravity'. */
 export const engineLabel = (e: string) => (/^(agy|antigravity|gemini)$/i.test(e) ? 'Antigravity' : /^(codex|gpt)$/i.test(e) ? 'Codex' : /^claude$/i.test(e) ? 'Claude' : e || 'agent');
 
+/** A token count as exact as the window's k() prints it. */
+export const tokensShown = (n: number) => (n >= 1_000_000 ? Math.round(n / 100_000) * 100_000 : n >= 1000 ? Math.round(n / 1000) * 1000 : n);
+
 /** A byte count as Claude Code prints it (nn in 2.1.x): '512 bytes', '12.3KB', '4MB', '1.2GB'. */
 export function fmtBytes(n: number): string {
   const kb = n / 1024;

@@ -180,6 +180,7 @@ export type LaneSummary = {
   /** Stopped at a usage limit, waiting to continue by itself (the rail's walking dot). */
   limited?: boolean;
   ctxPct: number;
+  /** As exact as k() prints it: a push for a digit nobody sees is wasted. */
   ctxTokens: number;
   ctxMax: number;
   waitingTool?: string;

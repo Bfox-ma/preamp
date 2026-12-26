@@ -4,9 +4,8 @@ import { openContext } from './Context';
 import { whenText } from '../../core/cron';
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Ico, type IconName } from './icons';
-import { focusSession, openConversation } from './instant';
+import { focusSession, openConversation, useAnswerGuard } from './instant';
 import { openAgentIn, useTick, useViewingAgent } from './Agents';
-import type { AiMeter } from './Meters';
 import { askWords, detailsNext, DetailsToggle, NowBlock, REVEAL_EVENT, RunTime, SHOT_OPEN, useNow } from './DetailsNow';
 import { detailsRuns, openRunIn, WorkflowSection } from './Workflow';
 import { engineModes } from './Composer';
@@ -144,7 +143,8 @@ type DfRow = {
   value?: React.ReactNode;
   /** A key cap or slash command ('Shift Tab', '/compact'). */
   hint?: string;
-  run?: () => void;
+  /** By mouse with its event; from the list's keys without. */
+  run?: (e?: React.MouseEvent) => void;
   /** Left / Right on the row (effort). */
   step?: (d: number) => void;
   disabled?: boolean;
@@ -185,7 +185,7 @@ function UnitHead({ id, folded, lamp = 'off', read }: { id: DetailsUnit; folded:
  * Memoised: App passes the focused session's state without its transcript, a slim L (this session's summary, limits,
  * accounts, its project) and stable callbacks.
  */
-export const Details = React.memo(function Details({ s, L, onAccounts, onCollapse, onBeside, onSplit, onOpenFile, onMentionFile, otherAis }: {
+export const Details = React.memo(function Details({ s, L, onAccounts, onCollapse, onBeside, onSplit, onOpenFile, onMentionFile }: {
   /** The Files unit, as the rail's tree: open beside the chat, or put the path in the prompt. */
   onOpenFile: (rel: string) => void;
   onMentionFile: (rel: string) => void;
@@ -195,8 +195,6 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   onBeside: (id: string) => void;
   s: WireState;
   L: LanesWire;
-  /** The other AIs among its window's tabs. */
-  otherAis: AiMeter[];
   /** Left out while Details is compact: there is no collapsed form to go to. */
   onCollapse?: () => void;
   onAccounts: () => void;
@@ -304,6 +302,8 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
   };
   const noEffort = !!curModel && !curModel.effort && !s.effortLevels;
   const lim = L.limitsByAccount[s.accountId];
+  const compact = compactRule({ following: follow, busy: s.busy, used: s.ctxTokens });
+  const compactGuard = useAnswerGuard(s.laneId, !compact.off);
   const multi = L.accounts.length > 1;
   const runs = detailsRuns(s.workflows, follow, s.startedAt);
   const busyNote = 'Wait for the turn to finish';
@@ -505,7 +505,6 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
 
   // The two commands that change the context: keys under Usage, or rows under Session while that is off.
   const contextKeys: DfRow[] = [];
-  const compact = compactRule({ following: !!follow, busy: s.busy, used: s.ctxTokens });
   contextKeys.push({
     id: 'compact',
     sec: 'session',
@@ -514,7 +513,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
     hint: '/compact',
     title: compact.title,
     disabled: compact.off,
-    run: () => compactSession(s.laneId),
+    run: (e) => (e ? compactGuard.may(e) : compactGuard.ready()) && compactSession(s.laneId),
   });
   contextKeys.push({
     id: 'clear',
@@ -879,7 +878,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
         aria-expanded={r.open !== undefined ? r.open : undefined}
         aria-current={r.on || undefined}
         title={r.title}
-        onClick={() => r.run?.()}
+        onClick={(e) => r.run?.(e)}
         onKeyDown={(e) => rowKey(e, r)}
       >
         {r.tone === 'need' ? <span className="df-dot hf-lamp waiting" aria-hidden="true" /> : r.icon ? <DfIcon n={r.icon} /> : r.parent ? <span className="df-mark" aria-hidden="true">{r.on ? '✔' : ''}</span> : <span className="df-ic" />}
@@ -976,7 +975,7 @@ export const Details = React.memo(function Details({ s, L, onAccounts, onCollaps
           suggest={<Suggest s={s} L={L} />}
           server={srvOpen}
           onServer={setSrvOpen}
-          usage={rack.display === 'off' ? undefined : { lim, slim: rack.display === 'slim', keys: contextKeys, others: otherAis }}
+          usage={rack.display === 'off' ? undefined : { lim, slim: rack.display === 'slim', keys: contextKeys }}
         />
         {/* CSS hides it when no unit follows. */}
         <h3 className="now-l df-more">More</h3>

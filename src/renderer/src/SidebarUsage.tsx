@@ -30,10 +30,16 @@ export function SidePopover({ anchor, place, label, until, within, onClose, clas
   close.current = onClose;
   // Its keys keep the focus where it was on a mouse press: the prompt then, the key itself from the keyboard.
   const [from] = useState(() => document.activeElement as HTMLElement | null);
+  /** To where it was, else to the prompt of the window with the focus. Never into another window: the focus would go with it. */
+  const restore = () => {
+    const pane = from?.closest('.pane');
+    const there = !!from && from !== document.body && from.checkVisibility() && (!pane || pane.matches('.active'));
+    const to = there ? from : ['.composer textarea', '.pcard', '.wt-tab.on > [role="tab"]'].map((q) => document.querySelector<HTMLElement>(`.pane.active ${q}`)).find((e) => e?.checkVisibility());
+    to?.focus({ preventScroll: true });
+  };
   const back = () => {
     close.current();
-    // Not to a window that lost the focus meanwhile: the focus would go back with it.
-    if (from?.isConnected && !from.closest('.pane.still')) from.focus({ preventScroll: true });
+    restore();
   };
   const paused = useContext(TickPause);
   useEffect(() => {
@@ -63,6 +69,8 @@ export function SidePopover({ anchor, place, label, until, within, onClose, clas
     el.focus({ preventScroll: true });
     return () => {
       ro.disconnect();
+      // Taken away with the keyboard in it (its anchor went): it would be left on body.
+      if (el.contains(document.activeElement)) requestAnimationFrame(() => document.activeElement === document.body && !document.querySelector('[aria-modal="true"]') && restore());
       if (place !== 'under' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       // React takes the card away at once: a still copy fades.
       const copy = el.cloneNode(true) as HTMLElement;

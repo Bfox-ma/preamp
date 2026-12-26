@@ -1,12 +1,13 @@
 // Context meters of a window, one per AI among its tabs (ADR 0048): in its header with the popover behind them, and at the
 // foot of its summary card. Read from WindowTabsCtx, as the tabs are, so a push never re-renders the pane.
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import type { LanesWire, LaneSummary } from '../../main/index';
 import { find, meters, type Panes } from '../../core/panes';
 import { rowText } from '../../core/rowname';
 import { engineLabel } from '../../core/tools';
 import { liveWindow, resetShort } from './Accounts';
-import { compactRule, compactSession, INITIAL_VIEW, k, meterTone } from './common';
+import { INITIAL_VIEW, k, meterTone } from './common';
+import { CompactKey } from './CompactKey';
 import { openContext } from './Context';
 import { AccountMark, type AccountMarkKind } from './icons';
 import { useTick } from './instant';
@@ -14,14 +15,14 @@ import { LimitMeter, SidePopover } from './SidebarUsage';
 import { WindowTabsCtx } from './WindowTabs';
 
 export type AiMeter = { l: LaneSummary; kind: AccountMarkKind; pct: number };
-/** The window that shows `id`: its AI, then each other one's fullest tab. None for an AI that has sent nothing yet. */
+/** The window that shows `id`: its AI, then each other one's fullest tab. None for an AI that has sent nothing yet; one that rounds to 0% has. */
 export function metersOf(wins: Panes, lanes: readonly LaneSummary[], id: string): AiMeter[] {
   const by = new Map(lanes.map((l) => [l.id, l]));
   const of = (x: string) => {
     const l = by.get(x);
-    return l && { engine: l.engine ?? 'claude', ctxPct: l.ctxPct };
+    return l && { engine: l.engine ?? 'claude', ctxPct: l.ctxTokens > 0 ? l.ctxPct : null };
   };
-  return meters(wins.stacks[find(wins, id)] ?? [], id, of).flatMap((m) => (m.pct ? [{ l: by.get(m.id)!, kind: m.engine as AccountMarkKind, pct: m.pct }] : []));
+  return meters(wins.stacks[find(wins, id)] ?? [], id, of).flatMap((m) => (m.pct === null ? [] : [{ l: by.get(m.id)!, kind: m.engine as AccountMarkKind, pct: m.pct }]));
 }
 function useMeters(id: string): AiMeter[] {
   const ctx = useContext(WindowTabsCtx);
@@ -36,29 +37,18 @@ const keep = (e: React.MouseEvent) => e.preventDefault();
 
 const Figure = ({ m }: { m: AiMeter }) => (
   <>
-    <AccountMark kind={m.kind} size={13} glow={false} />
+    <AccountMark kind={m.kind} size={14} glow={false} />
     <i className="mt-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, m.pct)}%` }} /></i>
     <span>{m.pct}%</span>
   </>
 );
 
-/** aria-disabled, not disabled: it keeps its tooltip, and a press on it still focuses the window. */
-function CompactKey({ l, className, onDone }: { l: LaneSummary; className: string; onDone?: () => void }) {
-  const { off, title } = compactRule({ following: !!l.following, busy: l.status === 'working' || l.status === 'waiting', used: l.ctxTokens });
-  const press = (e: React.MouseEvent) => {
-    if (off || e.detail > 1) return;
-    compactSession(l.id);
-    onDone?.();
-  };
-  return <button className={className} aria-disabled={off} aria-label={`Compact ${tabName(l)}`} title={`${title}\n${tabName(l)}`} onMouseDown={keep} onClick={press}>Compact</button>;
-}
-
-/** At a card's foot. Not keys: a click on a card goes to its window, where they are. */
+/** At a card's foot. The meters open nothing: a click on a card goes to its window. */
 export function CardMeters({ id }: { id: string }) {
   return useMeters(id).map((m, i) => (
-    <React.Fragment key={m.kind}>
+    <React.Fragment key={m.l.id}>
       <span className={`mt${i ? ' mt-o' : ''}${tone(m.pct)}`} role="img" aria-label={`${engineLabel(m.kind)}: ${words(m, id).replace('\n', ', ')}`} title={words(m, id)}><Figure m={m} /></span>
-      {tone(m.pct) === ' hot' && <CompactKey l={m.l} className={`mt-pill${i ? ' mt-o' : ''}`} />}
+      {m.l.id === id && tone(m.pct) === ' hot' && <CompactKey l={m.l} className="mt-pill" />}
     </React.Fragment>
   ));
 }
@@ -68,8 +58,11 @@ let initialShown = false;
 /** What does not fit goes by the container queries at .mts in custom.css; the first figure never does. */
 export const WindowMeters = React.memo(function WindowMeters({ id, active, limits }: { id: string; active: boolean; limits: LanesWire['limitsByAccount'] }) {
   const list = useMeters(id);
-  const box = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!box) setOpen(false);
+  }, [box]);
   // Not through the popover's own close: that gives the keyboard, and with it the focus, back to this window.
   useEffect(() => {
     if (!active) setOpen(false);
@@ -84,17 +77,17 @@ export const WindowMeters = React.memo(function WindowMeters({ id, active, limit
   }, [active]);
   if (!list.length) return null;
   return (
-    <div className="mts" ref={box} role="group" aria-label="Context">
+    <div className="mts" ref={setBox} role="group" aria-label="Context">
       {list.map((m, i) => (
-        <React.Fragment key={m.kind}>
+        <React.Fragment key={m.l.id}>
           <button className={`mt${i ? ' mt-o' : ''}${tone(m.pct)}`} aria-haspopup="dialog" aria-expanded={open} aria-label={`${engineLabel(m.kind)}: ${words(m, id).replace('\n', ', ')}`} title={words(m, id)} onMouseDown={keep} onClick={() => setOpen((v) => !v)}>
             <Figure m={m} />
           </button>
-          {tone(m.pct) === ' hot' && <CompactKey l={m.l} className={`mt-pill${i ? ' mt-o' : ''}`} onDone={() => setOpen(false)} />}
+          {m.l.id === id && tone(m.pct) === ' hot' && <CompactKey l={m.l} className="mt-pill" onDone={() => setOpen(false)} />}
         </React.Fragment>
       ))}
-      {open && box.current && (
-        <SidePopover anchor={box.current} place="under" label="Context and limits" within={box.current.parentElement!} onClose={() => setOpen(false)} className="mtp">
+      {open && box && (
+        <SidePopover anchor={box} place="under" label="Context and limits" within={box.parentElement!} onClose={() => setOpen(false)} className="mtp">
           {(back) => <Blocks list={list} id={id} limits={limits} back={back} close={() => setOpen(false)} />}
         </SidePopover>
       )}
@@ -110,7 +103,7 @@ function Blocks({ list, id, limits, back, close }: { list: AiMeter[]; id: string
     const week = liveWindow(limits[l.accountId]?.seven_day);
     const at = (w: typeof five, days?: boolean) => (w?.resetsAt ? `resets ${resetShort(w.resetsAt, days)}` : '');
     return (
-      <section key={kind} className="mtp-ai" aria-label={engineLabel(kind)}>
+      <section key={l.id} className="mtp-ai" aria-label={engineLabel(kind)}>
         <h3 title={l.accountLabel}>
           <AccountMark kind={kind} size={14} glow={false} />
           {engineLabel(kind)}
@@ -126,9 +119,9 @@ function Blocks({ list, id, limits, back, close }: { list: AiMeter[]; id: string
         </div>
         {tone(pct) && <p>{tone(pct) === ' hot' ? 'Nearly full.' : 'Getting full. A good time to compact is after this task.'}</p>}
         <div className="mtp-acts">
-          <CompactKey l={l} className="mtp-key pri" onDone={back} />
-          <button className="mtp-key" title="What fills the context" onClick={(e) => { openContext(l.id, e.currentTarget); back(); }}>What fills it</button>
-          {l.id !== id && <button className="mtp-key" onClick={() => { close(); act.pick(l.id); }}>Show tab</button>}
+          <CompactKey l={l} className="mtp-key" onDone={back} />
+          <button className="mtp-txt" title="What fills the context" onClick={(e) => { openContext(l.id, e.currentTarget); back(); }}>What fills it</button>
+          {l.id !== id && <button className="mtp-txt" onClick={() => { close(); act.pick(l.id); }}>Show tab</button>}
         </div>
       </section>
     );

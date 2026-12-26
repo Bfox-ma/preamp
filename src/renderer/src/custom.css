@@ -870,6 +870,9 @@
 :root[data-theme="night"] .hm-crow.on { background: rgb(255 255 255 / 0.05); box-shadow: none; border-radius: var(--r8, 8px); }
 :root[data-theme="night"] .hm-go { font-weight: 400; letter-spacing: normal; }
 :root[data-theme="night"] .hm-foot { padding: 8px 4px; background: var(--st-bg); }
+/* 8ch: the elapsed time, which never shortens. What follows it goes first, then the words. */
+:root[data-theme="night"] .pane .working-line > .dim { flex: 0 999 auto; min-width: 8ch; }
+:root[data-theme="night"] .pane .working-line > .verb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root[data-theme="night"] .pane .spin-sub { padding-left: 28px; font-size: 12.5px; }
 :root[data-theme="night"] .pane .spin-sub .elbow, :root[data-theme="night"] .spin-tip .hf-label::after { display: none; }
 :root[data-theme="night"] .spin-tip { display: inline; } /* flex: clipped with no ellipsis */
@@ -926,15 +929,19 @@
 
 /* Collapsed tabs: the fill is the tab in view, the ring is its state, the dot is needs-you. Keep the three apart. */
 /* A width, not a flex-basis: a size container has no content size, so the strip around it would shrink to the minimum. */
+/*
+ * --named: the strip's least width (100%) at which every tab keeps its name, 88px in view and 72px behind. Times 999 the difference to
+ * it is a switch: from there each tab has that much, under it the ones behind are 32px squares and the one in view gets the rest.
+ */
 :root[data-theme="night"] .wt { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 60px; }
-:root[data-theme="night"] .wt-list { flex: 0 1 auto; display: flex; gap: 2px; min-width: 32px; overflow: auto hidden; scrollbar-width: none; animation: wt-more linear both; animation-timeline: scroll(self inline); }
+:root[data-theme="night"] .wt-list { --named: calc((var(--n) - 1) * 74px + 88px); flex: 0 1 auto; display: flex; gap: 2px; min-width: 32px; overflow: auto hidden; scrollbar-width: none; animation: wt-more linear both; animation-timeline: scroll(self inline); }
 /* Tabs past the edge: a scroll timeline is inactive, and the fade gone, while they all fit. */
 @keyframes wt-more {
   from { mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
   to { mask-image: linear-gradient(90deg, transparent, #000 20px); }
 }
-:root[data-theme="night"] .wt-tab { flex: 0 8 auto; width: 240px; display: flex; align-items: center; min-width: 32px; height: 28px; border-radius: var(--r8, 8px); container: wt / inline-size; color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
-:root[data-theme="night"] .wt-tab.on { flex-shrink: 1; min-width: clamp(46px, calc(100% - (var(--n) - 1) * 34px), 160px); background: var(--st-float); }
+:root[data-theme="night"] .wt-tab { flex: 0 8 auto; width: 240px; display: flex; align-items: center; min-width: clamp(32px, (100% - var(--named)) * 999 + 72px, 72px); height: 28px; border-radius: var(--r8, 8px); container: wt / inline-size; color: var(--ink-3); transition: background-color 0.18s var(--ease-out); }
+:root[data-theme="night"] .wt-tab.on { flex-shrink: 1; min-width: clamp(46px, clamp(100% - (var(--n) - 1) * 74px, (var(--named) - 100%) * 999, 100% - (var(--n) - 1) * 34px), 160px); background: var(--st-float); }
 :root[data-theme="night"] .wt-tab:not(.on):hover { background: var(--st-hover); }
 :root[data-theme="night"] .pane.active .wt-tab.on { background: rgb(255 255 255 / 0.14); color: var(--ink-0); }
 /* TAB_MS in WindowTabs.tsx outlasts these. A strip is drawn anew for another tab in view, so only the ones App names move. */
@@ -979,15 +986,21 @@
   :root[data-theme="night"] .wt-tab.on > .wt-name > .rl-swarn { display: block; }
   :root[data-theme="night"] .wt-tab.on > .wt-name { --ring: inset 0 0 0 1.5px; }
 }
-@container wt (max-width: 88px) {
-  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { --ring: inset 0 0 0 1.5px; }
+@container wt (max-width: 100px) {
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { --ring: inset 0 0 0 1.5px; padding: 0 6px 0 8px; }
   :root[data-theme="night"] .wt-tab:not(.on) > .wt-name > .rl-swarn { display: block; }
-  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { justify-content: center; padding: 0; }
-  :root[data-theme="night"] .wt-tab:not(.on) :is(.wt-text, .wt-st, .rl-swatch:has(+ .bare)) { display: none; }
+  :root[data-theme="night"] .wt-tab:not(.on) :is(.wt-st, .rl-swatch:has(> svg)) { display: none; }
+}
+@container wt (max-width: 88px) {
   :root[data-theme="night"] .wt-tab > .wt-x.wt-x { display: none; }
+  :root[data-theme="night"] .wt-tab.on > .wt-name { gap: 4px; padding: 0 4px 0 6px; }
+}
+@container wt (max-width: 68px) {
+  :root[data-theme="night"] .wt-tab:not(.on) > .wt-name { justify-content: center; padding: 0; }
+  :root[data-theme="night"] .wt-tab:not(.on) :is(.wt-text, .rl-swatch:has(+ .bare)) { display: none; }
   :root[data-theme="night"] .wt-tab:not(.on) .wt-code.bare { display: block; }
 }
-@container wt (max-width: 72px) {
+@container wt (max-width: 56px) {
   :root[data-theme="night"] .wt-tab.on > .wt-name { justify-content: center; gap: 2px; padding: 0; }
   :root[data-theme="night"] .wt-tab.on :is(.wt-text, .rl-swatch:has(+ .bare)) { display: none; }
   :root[data-theme="night"] .wt-tab.on .wt-code { display: block; }
@@ -1017,60 +1030,72 @@
 }
 
 /*
- * Context meters (ADR 0048). As the header narrows, in this order: the other AIs' bars and Compact, a third AI, the tab in view's
- * Compact, the other AIs, its own bar. Its mark and percent never go. The popover has all of it at any width.
+ * Context meters (ADR 0048). As the header narrows: the other AIs' bars, the bar of the tab in view, Split (it is in +) and a third AI,
+ * Compact, the other AIs; then the tabs lose their names. More tabs drop bars sooner. The percent of the tab in view never goes.
  */
 :root[data-theme="night"] :is(.mts, .mt) { display: flex; align-items: center; }
-:root[data-theme="night"] .mts { flex: none; gap: 2px; margin-right: 4px; }
+:root[data-theme="night"] .mts { flex: none; gap: 4px; margin-right: 4px; }
 :root[data-theme="night"] .mt { flex: none; gap: 6px; font: 500 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-2); }
 :root[data-theme="night"] .mts > .mt { height: 26px; padding: 0 6px; border-radius: var(--r7, 7px); transition: background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] .mts > .mt:is(:hover, [aria-expanded='true']) { background: var(--st-hover); }
 :root[data-theme="night"] .mt > .acct-mark { color: var(--ink-3); }
 :root[data-theme="night"] .mt.warm > span:last-child { color: var(--warn); }
 :root[data-theme="night"] .mt.hot > span:last-child { color: var(--err); }
-:root[data-theme="night"] .mt-bar { width: 30px; height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
+:root[data-theme="night"] .mt-bar { width: 36px; height: 3px; border-radius: 2px; overflow: hidden; background: rgb(255 255 255 / 0.14); }
 :root[data-theme="night"] .mt-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--ink-2); }
 :root[data-theme="night"] .mt.warm > .mt-bar > i { background: var(--warn); }
 :root[data-theme="night"] .mt.hot > .mt-bar > i { background: var(--err); }
 :root[data-theme="night"] .mt-pill { flex: none; height: 22px; padding: 0 9px; border-radius: 11px; background: rgb(var(--err-rgb) / 0.13); font: 500 12px/16px var(--ui-font); color: var(--err); white-space: nowrap; transition: background-color 0.18s var(--ease-out); }
-:root[data-theme="night"] .mt-pill:not([aria-disabled='true']):hover { background: rgb(var(--err-rgb) / 0.26); }
+:root[data-theme="night"] .mt-pill:not([aria-disabled='true']):hover { background: rgb(var(--err-rgb) / 0.22); }
 :root[data-theme="night"] .mt-pill[aria-disabled='true'] { background: rgb(255 255 255 / 0.05); }
-:root[data-theme="night"] :is(.mts > .mt, .mt-pill, .mtp-key):focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
-@container (max-width: 760px) { :root[data-theme="night"] .mts > .mt-pill.mt-o, :root[data-theme="night"] .mts > .mt-o > .mt-bar { display: none; } }
-@container (max-width: 640px) { :root[data-theme="night"] .mts > .mt-o ~ .mt-o { display: none; } }
-@container (max-width: 620px) {
-  :root[data-theme="night"] .mts:has(> .mt-o) > .mt-pill { display: none; }
-  /* Three tabs or more need its room sooner. */
-  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; }
+:root[data-theme="night"] :is(.mts > .mt, .mt-pill, .mtp-key, .mtp-txt):focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
+@container (max-width: 1160px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt-o > .mt-bar { display: none; } }
+@container (max-width: 1060px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt-o > .mt-bar { display: none; } }
+@container (max-width: 1010px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; } }
+@container (max-width: 930px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt > .mt-bar { display: none; } }
+@container (max-width: 820px) {
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt-pill, :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt-o ~ .mt-o { display: none; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .pnx-act:not(.pnx-focus, .pane-close, :focus-visible) { display: none; }
 }
+@container (max-width: 780px) { :root[data-theme="night"] .mts > .mt-o > .mt-bar { display: none; } }
+@container (max-width: 680px) {
+  :root[data-theme="night"] .mts > .mt-o ~ .mt-o { display: none; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt-pill, :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts:has(> .mt-o) > .mt > .mt-bar, :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .pnx-act:not(.pnx-focus, .pane-close, :focus-visible) { display: none; }
+}
+@container (max-width: 600px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt-pill { display: none; } }
+@container (max-width: 540px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; } }
+@container (max-width: 530px) { :root[data-theme="night"] .mts > .mt-o { display: none; } }
 @container (max-width: 520px) { :root[data-theme="night"] .mts > .mt-pill { display: none; } }
-@container (max-width: 500px) { :root[data-theme="night"] .mts > .mt-o { display: none; } }
-@container (max-width: 440px) { :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab) ~ .mts > .mt > .mt-bar { display: none; } }
-@container (max-width: 340px) { :root[data-theme="night"] .mts > .mt > .mt-bar { display: none; } }
+/* Under 400px the buttons go, so there is room for the bar again. */
+@container ((min-width: 401px) and (max-width: 480px)) or (max-width: 350px) { :root[data-theme="night"] .mts > .mt > .mt-bar { display: none; } }
 @container (max-width: 300px) {
   :root[data-theme="night"] .mts { margin-right: 0; }
-  :root[data-theme="night"] .mts > .mt { gap: 5px; padding: 0 3px; }
-}
-/* Four windows beside a wide Details, in the smallest app window. */
-@container (max-width: 240px) {
+  :root[data-theme="night"] .mts > .mt { gap: 4px; padding: 0 2px; }
   :root[data-theme="night"] .pnx-head .tabs { --view-pad: 2px; }
   :root[data-theme="night"] .pnx-head .tabs .count { display: none; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) ~ .mts > .mt > .acct-mark { display: none; }
+  :root[data-theme="night"] .wt:has(.wt-tab + .wt-tab + .wt-tab) > .wt-add { width: 20px; }
 }
 
-:root[data-theme="night"] .sb-pop.mtp { width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 12px 14px 14px; overflow-y: auto; transform-origin: top right; animation: cl-pop var(--spring-small-t) var(--spring-small); }
-:root[data-theme="night"] .mtp-ai + .mtp-ai { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--st-line-3); }
-:root[data-theme="night"] .mtp-ai > h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 2px; font: 600 13px/20px var(--ui-font); color: var(--ink-0); }
-:root[data-theme="night"] .mtp-tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--ink-3); }
-:root[data-theme="night"] .mtp-t { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; column-gap: 8px; font: 400 12px/22px var(--ui-font); color: var(--ink-3); }
-:root[data-theme="night"] .mtp-t > .uc-m { margin-top: 0; font-size: 13px; color: var(--ink-1); }
+:root[data-theme="night"] .sb-pop.mtp { width: min(336px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 0; overflow-y: auto; transform-origin: top right; animation: cl-pop var(--spring-small-t) var(--spring-small); }
+:root[data-theme="night"] .mtp-ai { padding: 16px; }
+:root[data-theme="night"] .mtp-ai + .mtp-ai { border-top: 1px solid var(--st-line-3); }
+:root[data-theme="night"] .mtp-ai > h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font: 500 14px/20px var(--ui-font); color: var(--ink-0); }
+:root[data-theme="night"] .mtp-tab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/20px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .mtp-t { display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-auto-rows: 24px; align-items: center; column-gap: 8px; font: 400 12px/16px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .mtp-t > .uc-m { margin-top: 0; color: var(--ink-1); }
+:root[data-theme="night"] .mtp-t > .uc-m:nth-child(2) > b { font-size: 14px; }
 :root[data-theme="night"] .mtp-t > .uc-m > small { width: 84px; }
 :root[data-theme="night"] .mtp-ai > p { margin: 6px 0 0; font: 400 13px/18px var(--ui-font); color: var(--ink-1); }
-:root[data-theme="night"] .mtp-acts { display: flex; gap: 6px; margin-top: 10px; }
-:root[data-theme="night"] .mtp-key { height: 28px; padding: 0 11px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.07); font: 500 12px/16px var(--ui-font); color: var(--ink-0); white-space: nowrap; transition: background-color 0.18s var(--ease-out); }
-:root[data-theme="night"] .mtp-key[aria-disabled='true'] { background: none; box-shadow: inset 0 0 0 1px var(--st-line-3); }
-:root[data-theme="night"] .mtp-key:not([aria-disabled='true']):hover { background: rgb(255 255 255 / 0.13); }
-:root[data-theme="night"] .mtp-key.pri:not([aria-disabled='true']) { background: var(--action); color: var(--accent-ink); }
-:root[data-theme="night"] .mtp-key.pri:not([aria-disabled='true']):hover { background: var(--action-hi); }
+:root[data-theme="night"] .mtp-acts { display: flex; gap: 4px; margin-top: 12px; }
+:root[data-theme="night"] :is(.mtp-key, .mtp-txt) { height: 28px; padding: 0 11px; border-radius: var(--r8, 8px); font: 500 12px/16px var(--ui-font); white-space: nowrap; transition: background-color 0.18s var(--ease-out), color 0.18s var(--ease-out); }
+:root[data-theme="night"] .mtp-key:not([aria-disabled='true']) { background: var(--action); color: var(--accent-ink); }
+:root[data-theme="night"] .mtp-key:not([aria-disabled='true']):hover { background: var(--action-hi); }
+/* Darker than the card: a lighter fill takes --ink-hint under Lc 45. */
+:root[data-theme="night"] .mtp-key[aria-disabled='true'] { background: rgb(0 0 0 / 0.18); }
+:root[data-theme="night"] .mtp-txt { color: var(--ink-2); }
+:root[data-theme="night"] .mtp-txt:hover { background: rgb(255 255 255 / 0.07); color: var(--ink-0); }
 /* Said once: the header has the figure, its popover what this cell opened. */
 :root[data-theme="night"] .pc-strip .pc-ctx { display: none; }
 
@@ -1136,7 +1161,7 @@
 :root[data-theme="night"] :is(.pcd-btn, .qw-mark):focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 :root[data-theme="night"] .pcd-foot { flex: none; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 16px; font: 400 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 @container pcd (max-width: 420px) { :root[data-theme="night"] .pcd-foot > .mt-o > .mt-bar { display: none; } }
-@container pcd (max-width: 320px) { :root[data-theme="night"] .pcd-foot :is(.mt-bar, .mt-pill.mt-o) { display: none; } }
+@container pcd (max-width: 320px) { :root[data-theme="night"] .pcd-foot .mt-bar { display: none; } }
 :root[data-theme="night"] .pcd-diff { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 
 /* Details (ADR 0044): one surface, hairlines between sections, a raised card only for what needs you. */
@@ -1220,8 +1245,6 @@
 :root[data-theme="night"] .now .srv-open.in-df { padding: 4px 0 6px; }
 
 :root[data-theme="night"] .now-usage .sd-meter { display: grid; width: calc(100% + 12px); min-height: 22px; padding: 2px 6px; }
-:root[data-theme="night"] .now-usage:has(.sd-k > .acct-mark) .sd-meter { grid-template-columns: 68px minmax(0, 1fr) auto; }
-:root[data-theme="night"] .now-usage .sd-k > .acct-mark { width: 12px; margin-right: 6px; vertical-align: -1.5px; color: var(--ink-3); }
 :root[data-theme="night"] .now-usage .sd-r { min-width: 36px; font-size: 12px; }
 :root[data-theme="night"] .now-usage .sd-foot { margin-top: 8px; }
 
