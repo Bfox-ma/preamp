@@ -323,6 +323,9 @@ export function callTime(ms?: number): string {
 export const callLamp = (status: 'running' | 'ok' | 'error' | 'waiting', rejected?: boolean) =>
   rejected || status === 'error' ? 'error' : status === 'running' ? 'working' : status === 'waiting' ? 'waiting' : 'done';
 
+/** Tools whose argument is a file: one line that loses its start, never the file's name (.cli-path). */
+const FILE_TOOLS = /^(Read|Update|Write|Edit Notebook|Walkthrough)$/;
+
 /**
  * The head of a tool row as an instrument row (ADR 0026): lamp, the CLI's tool name as a silkscreen kind label,
  * the argument in small mono, an optional readout on the right. An MCP tool's server is the kind; the rest of
@@ -332,12 +335,13 @@ export function CallHead({ label, arg, lamp, right, children }: { label: string;
   const mcp = /^(.+) - (.+) \(MCP\)$/.exec(label);
   const kind = mcp ? mcp[1] : label;
   const text = mcp ? `${mcp[2]} (MCP)${arg ? ` ${arg}` : ''}` : arg;
+  const file = FILE_TOOLS.test(kind);
   return (
     <div className="cli-head cli-ihead">
       <span className="bullet" aria-hidden="true"><span className={`hf-lamp ${lamp}`} /></span>
       <span className="cli-kind">{kind}</span>
-      <span className="cli-call">
-        {text}
+      <span className={`cli-call${file ? ' cli-path' : ''}`} title={file ? text : undefined}>
+        {file ? <bdi>{text}</bdi> : text}
         {children}
       </span>
       {right && <span className="cli-right">{right}</span>}
