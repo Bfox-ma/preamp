@@ -143,14 +143,14 @@ export const planLine = (plan: Now['plan']): string =>
 export const diffLine = (changes: Now['changes']): string =>
   changes && changes.unmeasured < changes.files ? `+${changes.added} \u2212${changes.removed}` : '';
 
-const RESULT_MAX = 420;
-/** The newest reply as plain running text for a summary card: no markdown, code blocks or tables. */
+const RESULT_MAX = 200;
+/** What a reply came to, for a summary card: its first two sentences as plain text, without code, tables or markdown. */
 export function resultText(entries: readonly ({ kind: string; text?: string } | undefined)[]): string {
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
     if (e?.kind !== 'assistant' || !e.text) continue;
     const text = e.text
-      .replace(/```[\s\S]*?(```|$)/g, '\n')
+      .replace(/^[ \t]*(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?(?:^[ \t]*\1[ \t]*$|(?![\s\S]))|(?![\s\S]))/gm, '\n')
       .replace(/^[ \t]*\|.*$/gm, '')
       // A heading or list item ends its sentence, or the pieces run together.
       .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\] )?(.*?)[:;,]?[ \t]*$/gm, (_, x: string) => (/[.?!]$/.test(x) ? x : `${x}.`))
@@ -159,7 +159,41 @@ export function resultText(entries: readonly ({ kind: string; text?: string } | 
       .replace(/\*\*|__|`/g, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (text) return text.length > RESULT_MAX ? `${text.slice(0, RESULT_MAX).replace(/\s+\S*$/, '')}\u2026` : text;
+    if (!text) continue;
+    // Not at 'e.g. this' nor in 'v2.4 is': a sentence ends before a space and what is no small letter.
+    const [one, two] = text.split(/(?<=[.!?]["')]?) (?![a-z])/);
+    const both = two ? `${one} ${two}` : one;
+    if (both.length <= RESULT_MAX) return both;
+    return one.length <= RESULT_MAX ? one : `${one.slice(0, RESULT_MAX).replace(/\s+\S*$/, '')}\u2026`;
   }
   return '';
+}
+
+/** As main cuts LaneAsk.body (askOf). */
+export const ASK_BODY_MAX = 600;
+/**
+ * Whether a card that draws `ask` shows all that a yes would allow; else it only leads to the full box. An MCP tool's
+ * line has three of its arguments, a notebook edit none of its text.
+ */
+export function showsAll(tool: string, input: Record<string, unknown>, ask: { body?: string; hunks?: readonly unknown[]; cut: number }): boolean {
+  switch (tool) {
+    case 'Bash':
+    case 'PowerShell':
+      return !!ask.body && ask.body.length < ASK_BODY_MAX && ask.body === input.command;
+    case 'WebFetch':
+      return !!ask.body && ask.body.length < ASK_BODY_MAX && ask.body === input.url;
+    case 'Write':
+      return !!ask.body && ask.body.length < ASK_BODY_MAX && ask.body === input.content;
+    case 'Edit':
+    case 'MultiEdit':
+      return !!ask.hunks?.length && ask.cut === 0;
+    case 'Read':
+    case 'NotebookRead':
+    case 'Glob':
+    case 'Grep':
+    case 'WebSearch':
+      return true;
+    default:
+      return false;
+  }
 }

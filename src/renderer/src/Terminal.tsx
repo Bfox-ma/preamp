@@ -57,9 +57,9 @@ function useLaneTerms(laneId: string): LaneTerms {
   );
 }
 
-/** The keys the app keeps while a terminal has focus: the views (Alt 1-3, Ctrl+`) and the window's tabs (Ctrl+PageUp / PageDown). */
+/** The keys the app keeps while a terminal has focus: the views (Alt 1-3, Ctrl+`), the window's tabs (Ctrl+PageUp / PageDown) and focus mode (Ctrl+Shift+M, else it types an Enter). */
 const appKey = (e: Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'shiftKey'>) =>
-  (e.altKey && /^[1-3]$/.test(e.key)) || (e.ctrlKey && (e.key === '`' || (!e.shiftKey && !e.altKey && /^Page(Up|Down)$/.test(e.key))));
+  (e.altKey && /^[1-3]$/.test(e.key)) || (e.ctrlKey && (e.key === '`' || (e.shiftKey && !e.altKey && e.key.toLowerCase() === 'm') || (!e.shiftKey && !e.altKey && /^Page(Up|Down)$/.test(e.key))));
 
 /** One terminal: its xterm, made once and kept while the tab shows; hidden ones keep their state. */
 function TermPane({ info, laneId, shown }: { info: TermInfo; laneId: string; shown: boolean }) {

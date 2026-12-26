@@ -1,5 +1,6 @@
 // What a click asked for, shown before main's push agrees: focus, opening a saved conversation, and the
 // last answer of slow reads (shown at once, refreshed behind). docs/architecture.md, The renderer side of the wire.
+import type React from 'react';
 import { useContext, useEffect, useRef, useState, useSyncExternalStore, createContext } from 'react';
 
 // ---- focus: App registers its optimistic setter; every "show this session" goes through focusSession().
@@ -120,4 +121,60 @@ export function useSteady<T>(v: T, ms = 1000): T {
     return () => clearTimeout(t);
   }, [v, shown]);
   return shown;
+}
+
+// ---- answers: a permission box and a summary card say yes only to a press that was made on what it answers.
+/** An ask is answerable once it, and the windows, have stood still for this long. */
+const ANSWER_MS = 450;
+let moves = 0;
+const moveSubs = new Set<() => void>();
+/** The windows start to move (PaneGrid): what stands under the pointer is about to be something else. */
+export const stampMove = () => (moves++, moveSubs.forEach((f) => f()));
+const subscribeMoves = (fn: () => void) => (moveSubs.add(fn), () => void moveSubs.delete(fn));
+export type AnswerGuard = { armed: boolean; ready: () => boolean; may: (e: React.MouseEvent) => boolean };
+/**
+ * what: names everything the answer would cover (request id, every id of a batch, the page of a question); a change
+ * arms it anew. may(): the press began while armed for this very `what`, and is no second click of a double-click: a
+ * press held from before, or let go on another request, answers nothing.
+ */
+export function useAnswerGuard(what: string, on = true): AnswerGuard {
+  const key = `${what}#${useSyncExternalStore(subscribeMoves, () => moves)}`;
+  const [armedFor, setArmedFor] = useState<string>();
+  useEffect(() => {
+    if (!on) return setArmedFor(undefined);
+    const t = setTimeout(() => setArmedFor(key), ANSWER_MS);
+    return () => clearTimeout(t);
+  }, [key, on]);
+  const armed = on && armedFor === key;
+  /** What an answer is good for now; '' while it is good for nothing. */
+  const live = useRef('');
+  live.current = armed ? key : '';
+  const pressed = useRef('');
+  /** Enter or Space held on a button; undefined for a click that came from no key (a screen reader's). */
+  const held = useRef<string>(undefined);
+  useEffect(() => {
+    const press = () => void (pressed.current = live.current);
+    const down = (e: KeyboardEvent) => {
+      if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) held.current = live.current;
+    };
+    // Space clicks after its keyup.
+    const up = () => void setTimeout(() => (held.current = undefined));
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('keydown', down, true);
+    window.addEventListener('keyup', up, true);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('keydown', down, true);
+      window.removeEventListener('keyup', up, true);
+    };
+  }, []);
+  const [fns] = useState(() => ({
+    ready: () => !!live.current,
+    may: (e: React.MouseEvent) => {
+      const from = e.detail ? pressed.current : (held.current ?? live.current);
+      pressed.current = '';
+      return !!live.current && e.detail < 2 && from === live.current;
+    },
+  }));
+  return { armed, ...fns };
 }

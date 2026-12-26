@@ -923,7 +923,7 @@ export const Composer = React.memo(function Composer({
     el().focus();
   };
   attachRef.current = (blob) => void attach(blob).then(() => el().focus());
-  useEffect(() => () => void (attachRef.current = undefined), []);
+  useEffect(() => () => void ((attachRef.current = undefined), (dropRef.current = undefined)), []);
   const onPaste = (ev: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const cd = ev.clipboardData;
     const text = cd.getData('text/plain');

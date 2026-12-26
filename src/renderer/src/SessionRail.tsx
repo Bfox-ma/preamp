@@ -189,7 +189,7 @@ const ago = (t: number) => {
 };
 
 /** One diff line as the permission box draws it: number, sign, text. */
-function DiffLines({ ask }: { ask: NonNullable<LaneSummary['ask']> }) {
+export function DiffLines({ ask }: { ask: NonNullable<LaneSummary['ask']> }) {
   const rows: React.ReactNode[] = [];
   for (const h of ask.hunks ?? []) {
     let o = h.oldStart;
@@ -245,9 +245,9 @@ function PeekInput({ placeholder, label, onSend, disabled }: { placeholder: stri
   );
 }
 
-/** What can be answered without opening the session: a plain tool permission only. Every answer names the ask it is for (waitingId), so main drops a late one. */
+/** What can be answered without opening the session: a plain tool permission only, never plan mode, whose box also sets the mode. Every answer names the ask it is for (waitingId), so main drops a late one. */
 export function askAnswers(l: LaneSummary) {
-  const ask = l.status === 'waiting' && l.waitingId !== undefined ? l.ask : undefined;
+  const ask = l.status === 'waiting' && l.waitingId !== undefined && !/^(Enter|Exit)PlanMode$/.test(l.waitingTool ?? '') ? l.ask : undefined;
   const answer = (d: Parameters<typeof window.quill.respond>[2]) => l.waitingId !== undefined && window.quill.respond(l.id, l.waitingId, d);
   const allow = () => answer({ behavior: 'allow', user: true });
   const options = ask

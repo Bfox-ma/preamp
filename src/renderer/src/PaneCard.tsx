@@ -1,26 +1,21 @@
 // What a window without the keyboard shows (ADR 0047): in focus mode a summary card over its session, in the ordinary
 // grid only a corner mark for what waits unsent there.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import type { LaneSummary, WireState } from '../../main/index';
-import { diffLine, planLine, resultText } from '../../core/now';
+import { ASK_BODY_MAX, diffLine, planLine, resultText, showsAll } from '../../core/now';
 import { agentLabel, engineLabel } from '../../core/tools';
 import { useTick } from './Agents';
 import { ago, clock, elapsed, meterTone, stepWords } from './common';
 import type { Draft } from './Composer';
 import { askWords, files, RunTime, useNow } from './DetailsNow';
 import { Ico } from './icons';
-import { useSteady } from './instant';
-import { askAnswers, bgLive } from './SessionRail';
+import { useAnswerGuard, useSteady } from './instant';
+import { askAnswers, bgLive, DiffLines } from './SessionRail';
 
 type Kind = 'working' | 'needs' | 'done' | 'idle' | 'error';
 const WORD: Record<Kind, string> = { working: 'Working', needs: 'Needs you', done: 'Finished', idle: 'Idle', error: 'Error' };
 /** Agents a card lists by name. */
 const AGENTS = 2;
-/** Where askOf() in main cuts a command: past it, only the box in the window has all of it. */
-const BODY_MAX = 600;
-/** As a permission box (useCardKeys): an ask is answerable only once it has been on screen for a moment. */
-const ARM_MS = 450;
-
 /** Its own clock, so the card does not re-render each second. */
 function Since({ kind, me }: { kind: Kind; me: LaneSummary }) {
   useTick(kind !== 'idle', kind === 'working' || kind === 'needs' ? 1000 : 30_000);
@@ -33,27 +28,30 @@ function Since({ kind, me }: { kind: Kind; me: LaneSummary }) {
 /** The keyboard stays in the large window's prompt. */
 const keep = (e: React.MouseEvent) => e.preventDefault();
 
+/** A path breaks after its slashes before it breaks inside a name. */
+const Breaks = ({ text }: { text: string }) => <>{text.split(/(?<=[\\/])/).map((x, i) => <React.Fragment key={i}>{i > 0 && <wbr />}{x}</React.Fragment>)}</>;
+
 function Needs({ s, me, onReview }: { s: WireState; me: LaneSummary; onReview: () => void }) {
   const { ask, allow } = askAnswers(me);
-  const armedFor = useRef<number>(undefined);
-  useEffect(() => {
-    const t = setTimeout(() => (armedFor.current = me.waitingId), ARM_MS);
-    return () => clearTimeout(t);
-  }, [me.waitingId]);
-  const input = s.pending?.input ?? {};
+  const guard = useAnswerGuard(`${me.id}:${me.waitingId}`);
+  const p = s.pending;
+  const input = p?.input ?? {};
   const said = typeof input.description === 'string' ? input.description : '';
   const asked = (input.questions as { question?: unknown }[] | undefined)?.[0]?.question;
-  const title = ask ? (/^Do you want to proceed/.test(ask.question) && said ? said : ask.question) : typeof asked === 'string' ? asked : s.pending ? askWords(s.pending) : me.waitingTool === 'ExitPlanMode' ? 'Review the plan' : `${engineLabel(me.engine ?? 'claude')} is waiting for you`;
-  const code = ask && (s.pending?.tool === 'Write' ? ask.arg : ask.body || ask.arg);
+  const title = ask ? (/^Do you want to proceed/.test(ask.question) && said ? said : ask.question) : typeof asked === 'string' ? asked : p ? askWords(p) : `${engineLabel(me.engine ?? 'claude')} is waiting for you`;
+  // The two arrive apart: what is drawn (ask) must be of the request that is judged (pending).
+  const whole = !!ask && !!p && p.id === me.waitingId && showsAll(p.tool, input, ask);
+  const cut = (ask?.body?.length ?? 0) >= ASK_BODY_MAX;
+  const line = ask?.body || ask?.arg;
   return (
     <>
       <p className="pcd-main">{title}</p>
-      {code && <code className="pcd-code">{code}</code>}
+      {ask && (ask.hunks?.length ? <div className="pcd-code"><DiffLines ask={ask} /></div> : line && <code className="pcd-code"><Breaks text={line} />{cut && '\u2026'}</code>)}
+      {ask && !whole && <p className="pcd-dim">Review to see all of it</p>}
       {me.waitingMore > 0 && <p className="pcd-dim">{me.waitingMore} more after this one</p>}
-      <div className="pcd-acts">
-        {ask && !me.following && s.pending?.id === me.waitingId && (ask.body?.length ?? 0) < BODY_MAX && (
-          // detail: the second click of a double-click could answer the ask that took this one's place.
-          <button className="pcd-btn pri" onMouseDown={keep} onClick={(e) => e.detail < 2 && armedFor.current === me.waitingId && allow()}>Allow once</button>
+      <div className="pcd-acts" onKeyDown={(e) => (e.repeat || e.nativeEvent.isComposing) && (e.key === 'Enter' || e.key === ' ') && e.preventDefault()}>
+        {whole && !me.following && (
+          <button className="pcd-btn pri" onMouseDown={keep} onClick={(e) => guard.may(e) && allow()}>Allow once</button>
         )}
         <button className="pcd-btn" onMouseDown={keep} onClick={onReview}>Review</button>
       </div>
@@ -75,12 +73,14 @@ export const PaneCard = React.memo(function PaneCard({ s, me, onReview }: { s: W
   return (
     <div className={`pcd ${kind}`} role="group" aria-label={`${me.name}: ${WORD[kind]}`}>
       <div key={kind === 'needs' ? `ask:${me.waitingId}` : kind} className="pcd-body">
-        <p className="pcd-state">
-          <b>{WORD[kind]}</b>
-          {kind === 'working' && plan && <span>{planLine(plan)}</span>}
-          {me.limited && <span>at the usage limit, continues by itself</span>}
-          <Since kind={kind} me={me} />
-        </p>
+        {(kind !== 'idle' || said) && (
+          <p className="pcd-state">
+            <b>{WORD[kind]}</b>
+            {kind === 'working' && plan && <span>{planLine(plan)}</span>}
+            {me.limited && <span>at the usage limit, continues by itself</span>}
+            <Since kind={kind} me={me} />
+          </p>
+        )}
         {kind === 'needs' ? (
           <Needs s={s} me={me} onReview={onReview} />
         ) : kind === 'working' ? (
@@ -133,14 +133,14 @@ export const PaneCard = React.memo(function PaneCard({ s, me, onReview }: { s: W
 });
 
 /** The one thing at the foot of a window without the keyboard: an unsent draft, or how many prompts are queued. */
-export function WaitingMark({ draft, queued }: { draft: Draft; queued: number }) {
+export function WaitingMark({ draft, queued, onGo }: { draft: Draft; queued: number; onGo: () => void }) {
   const text = useSyncExternalStore(draft.sub, draft.get).trim();
   if (!text && !queued) return null;
   const first = text.replace(/\s+/g, ' ').slice(0, 60);
   const tip = [first && `Draft: ${first}${text.length > 60 ? '\u2026' : ''}`, queued > 0 && `${queued} queued`].filter(Boolean).join('\n');
-  // The press itself focuses the window, as anywhere in it.
+  // Tab onto it does not focus the window (focusMe in Pane): that would take the mark away and leave Enter to send the draft.
   return (
-    <button className="qw-mark" title={tip} aria-label={`${tip.replace('\n', ', ')}. Go to this session`}>
+    <button className="qw-mark" title={tip} aria-label={`${tip.replace('\n', ', ')}. Go to this session`} onClick={onGo}>
       <Ico n="rename" size={16} />
       {queued > 0 && <span className="qw-n">{queued}</span>}
     </button>

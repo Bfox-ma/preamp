@@ -1023,10 +1023,10 @@
  * A window without the keyboard (ADR 0047). The prompt area folds by its row, so its top edge travels and what is above it gets the
  * room; nothing in it is resized. overflow waits for the end of the rise: a scrollbar on the way would narrow the text.
  */
-:root[data-theme="night"] .dock-fold { flex: 0 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); transition: grid-template-rows 0.18s var(--ease-out); }
-:root[data-theme="night"] .dock-fold > .dock { min-height: 0; transition: opacity 0.18s var(--ease-out), overflow-y 0s 0.18s allow-discrete; }
+:root[data-theme="night"] .dock-fold { flex: 0 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); transition: grid-template-rows 0.15s var(--ease-out); }
+:root[data-theme="night"] .dock-fold > .dock { min-height: 0; transition: opacity 0.15s var(--ease-out), overflow-y 0s 0.15s allow-discrete; }
 :root[data-theme="night"] .dock-fold.folded { grid-template-rows: minmax(0, 0fr); }
-:root[data-theme="night"] .dock-fold.folded > .dock { opacity: 0; overflow: hidden; transition: opacity 0.18s var(--ease-out); }
+:root[data-theme="night"] .dock-fold.folded > .dock { opacity: 0; overflow: hidden; transition: opacity 0.15s var(--ease-out); }
 /* As .pane.split:not(.active) in styles.css, until the press that focuses the window is let go: its options must not move under the pointer. */
 :root[data-theme="night"] .pane.still .cbox-inner { max-height: 9lh; }
 /* Over .plate, which upstream puts at 101. */
@@ -1040,10 +1040,9 @@
 
 :root[data-theme="night"] .pane.carded > .plate { display: none; }
 :root[data-theme="night"] .pane.carded > .pnx-head :is(.pnx-info, .tabs, .pnx-key, .pnx-sep, .pnx-act:not(.pnx-focus, .pane-close)) { display: none; }
-:root[data-theme="night"] .pcd { flex: 1; min-height: 0; display: flex; flex-direction: column; cursor: default; }
+:root[data-theme="night"] .pcd { container: pcd / size; flex: 1; min-height: 0; display: flex; flex-direction: column; cursor: default; }
 :root[data-theme="night"] .pcd p { margin: 0; }
 :root[data-theme="night"] .pcd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 0; overflow: hidden; }
-:root[data-theme="night"] .pnx-grid[data-live] .pcd-body { animation: cl-fade 0.12s var(--ease-out); }
 :root[data-theme="night"] .pcd-body > * { flex: none; }
 :root[data-theme="night"] .pcd-state { display: flex; gap: 0 6px; overflow: hidden; font: 400 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 :root[data-theme="night"] .pcd-state > b { font-weight: 500; }
@@ -1054,22 +1053,27 @@
 :root[data-theme="night"] :is(.pcd-main, .pcd-said) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 :root[data-theme="night"] .pcd-main { font: 500 15px/21px var(--ui-font); color: var(--ink-0); }
 :root[data-theme="night"] .pcd-said { max-width: 84ch; font: 400 15px/22px var(--ui-font); color: var(--ink-1); }
-:root[data-theme="night"] .pcd-code { padding: 6px 10px; border-radius: var(--r8, 8px); background: var(--st-win); font: 400 12.5px/18px var(--code-font); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+:root[data-theme="night"] .pcd-code { padding: 6px 10px; border-radius: var(--r8, 8px); background: var(--st-win); font: 400 13px/20px var(--code-font); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* It scrolls, never cuts: Allow once stands under it. */
-:root[data-theme="night"] .pcd-body > .pcd-code { flex: 0 1 auto; min-height: 30px; max-height: 120px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+:root[data-theme="night"] .pcd-body > .pcd-code { flex: 0 1 auto; min-height: 32px; max-height: max(52px, 40cqh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--st-line-3) transparent; }
+:root[data-theme="night"] .pcd-code > .peek-diff { margin: 0; }
+:root[data-theme="night"] .pcd-code .peek-dl { white-space: pre-wrap; }
+:root[data-theme="night"] .pcd-code .peek-dt { overflow: visible; overflow-wrap: anywhere; }
+:root[data-theme="night"] .pcd-code :is(.peek-dn, .peek-dim) { color: var(--ink-3); }
+:root[data-theme="night"] .pcd-code .peek-dl.add { color: var(--success); }
 :root[data-theme="night"] .pcd-dim { font: 400 12px/18px var(--ui-font); color: var(--ink-3); }
-:root[data-theme="night"] .pcd .now-bar { height: 3px; margin: 2px 0 4px; }
-:root[data-theme="night"] .pcd-agents { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+:root[data-theme="night"] .pcd .now-bar { height: 3px; margin: 2px 0 0; }
+:root[data-theme="night"] .pcd-agents { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 :root[data-theme="night"] .pcd-agents > li:not(.pcd-dim) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 8px; font: 400 13px/18px var(--ui-font); color: var(--ink-1); }
-:root[data-theme="night"] .pcd-agents .now-d { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .pcd-agents .now-d { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 13px/18px var(--ui-font); color: var(--ink-3); }
 :root[data-theme="night"] .pcd-agents > .pcd-dim { padding-left: 15px; }
-:root[data-theme="night"] .pcd-acts { display: flex; gap: 8px; padding: 4px 0 2px; }
+:root[data-theme="night"] .pcd-acts { display: flex; gap: 8px; padding: 4px 0; }
 :root[data-theme="night"] .pcd-btn { height: 30px; padding: 0 12px; border-radius: var(--r8, 8px); background: rgb(255 255 255 / 0.09); font: 500 13px/18px var(--ui-font); color: var(--ink-0); white-space: nowrap; transition: background-color 0.18s var(--ease-out); }
 :root[data-theme="night"] .pcd-btn:hover { background: rgb(255 255 255 / 0.14); }
 :root[data-theme="night"] .pcd-btn.pri { background: var(--action); color: var(--accent-ink); }
 :root[data-theme="night"] .pcd-btn.pri:hover { background: var(--action-hi); }
-:root[data-theme="night"] .pcd-btn:focus-visible { outline: 1.5px solid var(--action); outline-offset: 2px; box-shadow: none; }
-:root[data-theme="night"] .pcd-foot { flex: none; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 16px 4px; font: 400 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
+:root[data-theme="night"] :is(.pcd-btn, .qw-mark):focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+:root[data-theme="night"] .pcd-foot { flex: none; display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 16px; font: 400 12px/16px var(--ui-font); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 :root[data-theme="night"] .pcd-ctx { flex: none; display: flex; align-items: center; gap: 8px; }
 :root[data-theme="night"] .pcd-ctx.warm { color: var(--warn); }
 :root[data-theme="night"] .pcd-ctx.hot { color: var(--err); }

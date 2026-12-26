@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diffLine, nowSummary, planLine, resultText } from '../src/core/now';
+import { diffLine, nowSummary, planLine, resultText, showsAll } from '../src/core/now';
 
 test('empty sections are quiet and have no summary lines', () => {
   assert.deepEqual(nowSummary({}, 0), {
@@ -183,16 +183,49 @@ test('a pending ask or waiting lane needs the user while empty sections stay qui
   assert.equal(nowSummary({ status: 'error' }, 0).needsYou, false);
 });
 
-test('resultText: the newest reply as plain text', () => {
-  const said = (text: string) => ({ kind: 'assistant', text });
+const said = (text: string) => ({ kind: 'assistant', text });
+
+test('resultText: the newest reply as plain text, two sentences of it', () => {
   assert.equal(resultText([]), '');
   assert.equal(resultText([{ kind: 'user', text: 'go' }, said('First.'), said('**Done:** both groups use `StoryCard`.'), { kind: 'turn', text: '4s' }]), 'Done: both groups use StoryCard.');
-  assert.equal(resultText([said('### Two changes\n\n- Headline is shorter\n- [The label](a/b.ts#L4) moved\n\n```tsx\n<Button />\n```\n')]), 'Two changes. Headline is shorter. The label moved.');
-  assert.equal(resultText([said('## Ready?\n| a | b |\n|---|---|\nYes.')]), 'Ready? Yes.');
+  assert.equal(resultText([said('Both use the card. The tests pass! Nothing else changed.')]), 'Both use the card. The tests pass!');
+  assert.equal(resultText([said('Notes for 2.4 are in docs/2.4.md, e.g. the export. Read them. Then publish.')]), 'Notes for 2.4 are in docs/2.4.md, e.g. the export. Read them.');
   assert.equal(resultText([said('Kept.'), said('```\nonly code\n```'), undefined]), 'Kept.', 'a reply with nothing to say is skipped');
 });
 
-test('resultText: cut at a word', () => {
-  const t = resultText([{ kind: 'assistant', text: 'word '.repeat(200) }]);
-  assert.ok(t.length <= 421 && t.endsWith('word\u2026'), t.slice(-12));
+test('resultText: headings, list items and tables', () => {
+  assert.equal(resultText([said('### Two changes\n\n- [The label](a/b.ts#L4) moved\n- Headline is shorter')]), 'Two changes. The label moved.');
+  assert.equal(resultText([said('1. First, `a`\n2) Second\n3. Third')]), 'First, a. Second.');
+  assert.equal(resultText([said('- [x] Built\n- [ ] Shipped')]), 'Built. Shipped.');
+  assert.equal(resultText([said('## Ready?\n| a | b |\n|---|---|\n| 1 | 2 |\nYes.')]), 'Ready? Yes.');
+});
+
+test('resultText: fenced code goes, whatever the fence', () => {
+  assert.equal(resultText([said('Before.\n```tsx\nconst a = 1;\n```\nAfter.')]), 'Before. After.');
+  assert.equal(resultText([said('Before.\n~~~sh\nrm -rf dist\n```\n~~~\nAfter.')]), 'Before. After.', 'tildes, with backticks inside');
+  assert.equal(resultText([said('Before.\n```\nstill streaming')]), 'Before.', 'unclosed');
+  assert.equal(resultText([said('Before.\n~~~\nstill streaming')]), 'Before.', 'unclosed tildes');
+  assert.equal(resultText([said('Before.\n```')]), 'Before.', 'an opening alone');
+});
+
+test('resultText: about 200 characters', () => {
+  const long = `Word ${'word '.repeat(59).trim()}`;
+  const t = resultText([said(long)]);
+  assert.ok(t.length <= 201 && t.endsWith('word\u2026'), t.slice(-12));
+  assert.equal(resultText([said(`Short one. ${long}.`)]), 'Short one.', 'the second only if both fit');
+});
+
+test('showsAll: answerable on a card only with everything on it', () => {
+  const ask = { cut: 0 };
+  const bash = (command: string, body = command) => showsAll('Bash', { command }, { ...ask, body });
+  assert.equal(bash('npm test'), true);
+  assert.equal(bash('x'.repeat(700), 'x'.repeat(600)), false, 'cut by main');
+  assert.equal(bash('npm test\nrm -rf /', 'npm test'), false);
+  assert.equal(showsAll('Write', { content: 'a\nb' }, { ...ask, body: 'a\nb' }), true);
+  assert.equal(showsAll('Write', { content: 'a\n'.repeat(40) }, { ...ask, body: 'a\n'.repeat(13) + 'a' }), false);
+  assert.equal(showsAll('Edit', {}, { hunks: [{}], cut: 0 }), true);
+  assert.equal(showsAll('Edit', {}, { hunks: [{}], cut: 3 }), false);
+  assert.equal(showsAll('Edit', {}, ask), false, 'the text was not found in the file');
+  assert.equal(showsAll('Grep', { pattern: 'a' }, ask), true);
+  for (const tool of ['NotebookEdit', 'EnterPlanMode', 'mcp__linear__create_issue', 'spawn_agent']) assert.equal(showsAll(tool, {}, ask), false, tool);
 });

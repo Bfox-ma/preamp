@@ -2,6 +2,7 @@
 // getSnapshotBeforeUpdate sees the windows where they stand, mid-flight included, before React moves them.
 import React from 'react';
 import { find, type Panes } from '../../core/panes';
+import { stampMove } from './instant';
 
 type Box = { x: number; y: number; w: number; h: number };
 /** A character and how far under the scroller's top it stands. */
@@ -10,6 +11,8 @@ type Snap = Map<string, Box>;
 
 /** Where each transcript that is not at its end was being read. Kept while a card stands over it. */
 const lines = new WeakMap<Element, Line>();
+/** A restore still due on the next frame, by scroller. */
+const again = new WeakMap<Element, number>();
 const scrollerOf = (pane: Element) => pane.querySelector<HTMLElement>('.transcript.tx-rows');
 
 const topOf = ({ node, at }: Line): number | undefined => {
@@ -23,7 +26,10 @@ const topOf = ({ node, at }: Line): number | undefined => {
 
 function keepLine(pane: Element) {
   const el = scrollerOf(pane);
-  if (!el?.clientHeight) return; // behind a card: what was kept stands
+  if (!el) return;
+  const due = again.get(el);
+  if (due) return cancelAnimationFrame(due), void again.delete(el); // nothing was painted since: the line kept then still holds
+  if (!el.clientHeight) return; // behind a card: what was kept stands
   lines.delete(el);
   if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) return; // Pane keeps the end in view itself
   const r = el.getBoundingClientRect();
@@ -44,16 +50,20 @@ function backToLine(pane: Element) {
   const el = scrollerOf(pane);
   const line = el?.clientHeight ? lines.get(el) : undefined;
   if (!el || !line) return;
-  lines.delete(el);
   // Pane put it at its end: something came that has to be seen (a permission box).
-  if (el.scrollHeight - el.scrollTop - el.clientHeight < 2) return;
+  if (el.scrollHeight - el.scrollTop - el.clientHeight < 2) return void lines.delete(el);
   const go = () => {
     const top = topOf(line);
     if (top !== undefined) el.scrollTop += top - el.getBoundingClientRect().top - line.dy;
   };
   go();
   // Rows above that were skipped (content-visibility) take their real height once drawn.
-  requestAnimationFrame(() => el.clientHeight && go());
+  again.set(el, requestAnimationFrame(() => {
+    again.delete(el);
+    if (!el.clientHeight) return;
+    go();
+    lines.delete(el);
+  }));
 }
 
 const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -82,27 +92,21 @@ export class PaneGrid extends React.Component<React.ComponentProps<'main'> & { w
     if (!from || !this.el.current) return;
     for (const a of this.moving.values()) a.cancel();
     for (const p of this.shown()) backToLine(p);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // Another tab of the same window: it starts where the one before it stood.
     const before = (id: string) => {
       const was = find(prev.wins, id);
       return from.get(id) ?? from.get(prev.wins.slots[was >= 0 ? was : find(this.props.wins, id)] ?? '');
     };
     const to = this.boxes();
-    this.el.current.dataset.live = '';
+    const off = (a: Box, b: Box) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) >= 1;
+    const steps = this.shown().map((p) => ({ p, a: before(p.dataset.pane!), b: to.get(p.dataset.pane!)! })).filter(({ a, b }) => !a || off(a, b));
+    if (!steps.length) return;
+    stampMove(); // without motion too: something else stands under the pointer all the same
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const time = { duration: parseFloat(token('--spring-t', '262')), easing: token('--spring', 'ease-out') };
-    const out = { duration: 180, easing: token('--ease-out', 'ease-out') };
-    for (const p of this.shown()) {
-      // From a card to its session again. The card's own fade is CSS (.pcd-body).
-      if (prev.large && prev.large !== p.dataset.pane && from.has(p.dataset.pane!) && !p.classList.contains('carded')) p.querySelector(':scope > .plate')?.animate([{ opacity: 0 }, { opacity: 1 }], { ...out, duration: 120 });
-      const b = to.get(p.dataset.pane!)!;
-      const a = before(p.dataset.pane!);
-      if (!a) {
-        p.animate([{ opacity: 0 }, { opacity: 1 }], out);
-        continue;
-      }
-      if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 1) continue;
-      this.move(p, a, b, time);
+    for (const { p, a, b } of steps) {
+      if (a) this.move(p, a, b, time);
+      else p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: token('--ease-out', 'ease-out') });
     }
   }
 

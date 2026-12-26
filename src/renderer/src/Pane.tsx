@@ -1450,6 +1450,19 @@ export const Pane = React.memo(function Pane({
     inputRef.current?.focus({ preventScroll: true }); // it may still be rising: a scroll into view would shift the dock
   }, [active, s.busy, s.pending?.id, view.tab]);
 
+  // Changes takes the keyboard with it: the prompt it was in is gone. A terminal does so itself (TermPane). Coming to such
+  // a window, its view's own tab: a terminal would keep the keys that lead on to the next window.
+  const viewWas = useRef(view.tab);
+  useEffect(() => {
+    const switched = viewWas.current !== view.tab;
+    viewWas.current = view.tab;
+    if (!active || view.tab === 'chat' || modalOpen()) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && !a.closest('[inert]')) return;
+    const pane = document.querySelector(`[data-pane="${id}"]`);
+    pane?.querySelector<HTMLElement>(switched && view.tab === 'changes' ? '.rc-files' : `.tabs [data-tab="${view.tab}"]`)?.focus({ preventScroll: true });
+  }, [active, view.tab]);
+
   const ctxPct = Math.round((s.ctxTokens / s.ctxMax) * 100);
   // The other sessions' names for '@' (stable while the names are).
   const otherKey = (lanes ?? []).filter((x) => x.id !== id).map((x) => x.name).join('\u0000');
@@ -1995,7 +2008,7 @@ export const Pane = React.memo(function Pane({
       aria-hidden={hidden || undefined}
       aria-label={me?.name ?? 'Session'}
       onMouseDownCapture={onPress}
-      onFocusCapture={focusMe}
+      onFocusCapture={(e) => (e.target as Element).closest('.qw-mark') || focusMe()}
       onClickCapture={onClickCapture}
       onClick={afterClick}
       onDragOver={(e) => {
@@ -2016,10 +2029,12 @@ export const Pane = React.memo(function Pane({
           }
           return;
         }
-        if (!e.dataTransfer.files.length || !dropRef.current) return;
+        if (!e.dataTransfer.files.length) return;
         e.preventDefault();
         if (!active) flushSync(() => focusSession(id)); // an inert prompt takes no text
-        dropRef.current(e.dataTransfer);
+        // Read now: with a box up, or in a session that is followed, there is no prompt to put it in.
+        if (dropRef.current) dropRef.current(e.dataTransfer);
+        else say(s.follow ? 'This session is read-only here' : 'Answer the box first, then drop the file');
       }}
     >
       <TickPause.Provider value={!!hidden}>
@@ -2070,7 +2085,10 @@ export const Pane = React.memo(function Pane({
                 aria-selected={view.tab === t}
                 tabIndex={view.tab === t ? 0 : -1}
                 title={tabTitle(t, n + 1, me)}
-                onClick={() => setView({ tab: t })}
+                onClick={(e) => {
+                  if (e.detail) e.currentTarget.blur(); // by mouse: the view takes the keyboard. By key it stays on the tabs.
+                  setView({ tab: t });
+                }}
               >
                 <TabLamp tab={t} me={me} />
                 <Ico n={TAB_ICON[t]} size={14} />
@@ -2106,7 +2124,7 @@ export const Pane = React.memo(function Pane({
       </div>
 
       {card && me && <PaneCard s={s} me={me} onReview={cb.review} />}
-      {still && !trusting && <WaitingMark draft={draft} queued={s.queue.length} />}
+      {still && !trusting && <WaitingMark draft={draft} queued={s.queue.length} onGo={() => focusSession(id, true)} />}
       <TickPause.Provider value={away}>
       <div className="plate" inert={card}>
         {view.tab === 'chat' && (
