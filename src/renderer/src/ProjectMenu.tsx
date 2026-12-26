@@ -1,5 +1,5 @@
-// A project of yours (docs/systems/projects.md, src/main/userprojects.ts), from the rail: click its name or
-// right-click it. A rack menu (design P1, RackMenu.tsx): Name (Enter or closing the menu keeps it), Note (a few lines
+// A project of yours (docs/systems/projects.md, src/main/userprojects.ts), from the sidebar: right-click it. A rack
+// menu (design P1, RackMenu.tsx): New session here, Name (Enter or closing the menu keeps it), Note (a few lines
 // of your own), Folders (the first is where its new sessions start; a project can have none), the agent its new
 // sessions run on, the check command (.claude/project.json in the first folder), Colour, Display (its sessions' panes only), Move up / down,
 // Delete (its sessions stay open, in Unsorted). Projects are yours, not the repo's: nothing here touches git, and the
@@ -61,6 +61,7 @@ export function ProjectMenu({ at, gh, order, onClose }: { at: ProjectMenuAt; gh?
   };
   return (
     <RackMenu at={at} name={name || p.name} lamp={p.color} label={`${p.name}: name, note, folders, colour`} onClose={close}>
+      <MenuItem icon="plus" label="New session here" title={folder} onClick={() => (close(), window.quill.newLaneInProject(p.id))} />
       <MenuGroup label="Name" />
       <input
         className="rk-in"

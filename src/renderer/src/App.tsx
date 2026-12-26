@@ -24,14 +24,17 @@ import { focusSession, setFocusHook } from './instant';
 import { MenuBar, type MenuApp } from './MenuBar';
 import type { EntriesPatch, LaneSummary, LanesWire, WireState } from '../../main/index';
 import type { Entry } from '../../core/session';
-import { toggleDense, useRailAutoHide, useDetailsAutoHide, getColumnWidth, resetColumnWidth, setColumnWidth, useRailSort } from './viewPrefs';
+import { toggleDense, useRailAutoHide, useDetailsAutoHide, getColumnWidth, resetColumnWidth, setColumnWidth } from './viewPrefs';
 import type { Column } from '../../core/viewprefs';
 import { rowText } from '../../core/rowname';
 import { add, beside, canDrop, cellsOf, changeLayout, close, closeWindow, find, focusAfterClose, follow, fromSlots, MAX_PANES, packSlots, pair, paneDrop, quadArea, settle, slotCells, SWAP_FROM, unfold, visible, type PaneArea, type PaneDrop, type Panes } from '../../core/panes';
 import { WindowTabsCtx, type TabActions } from './WindowTabs';
-import { railOrder } from './SessionRail';
-import { base, splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT } from './common';
-import { RENAME_EVENT, draggedId, endSessionDrag, RAIL_FILTER_EVENT, Rail, RailStrip, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
+import { linkInfo } from '../../core/orchestration';
+import { openOrder } from '../../core/recents';
+import { TideDefs } from './ActivityMark';
+import { Rail, RailStrip, StripPeek, type RailProps } from './Sidebar';
+import { splitTouched, noProject, store, modalOpen, INITIAL_VIEW, COPIED_EVENT } from './common';
+import { RENAME_EVENT, draggedId, endSessionDrag, RAIL_FILTER_EVENT, FilesOverlay, RailFiles, RAIL_TOGGLE_EVENT, PROJECT_MENU_EVENT } from './SessionList';
 import { NEW_PROJECT_EVENT } from './common';
 import { limitAccounts, Settings, type SettingsTab } from './Accounts';
 import { Onboarding } from './Welcome';
@@ -44,9 +47,6 @@ import { CouncilRail, DetailsRail } from './Rails';
 import { initialAgentShown, type LaneView, TAB_ORDER, type Toast, type PaneApi, PaneShell, Pane, type Carry } from './Pane';
 
 // ---------------------------------------------------------------- small helpers
-
-/** Asks safe enough to answer straight from the lane card; anything that writes or runs needs the card. */
-const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase().replace(/\/?$/, '/');
 
 // Screenshots: QUILL_VIEW=dense / dense-groups draw the dense transcript without touching the stored preference.
 if (INITIAL_VIEW.startsWith('dense')) document.documentElement.classList.add('cli-dense');
@@ -607,9 +607,8 @@ export function App() {
     return () => window.removeEventListener(DETAILS_EVENT, fn);
   }, []);
 
-  // The rail's order (SessionRail.tsx railGroups): the rail, the strip, Ctrl 1-9 and Ctrl Tab all follow it.
-  const railSort = useRailSort();
-  const displayOrder = useMemo(() => railOrder(L.lanes, L.userProjects, L.railMode, railSort), [L.lanes, L.userProjects, L.railMode, railSort]);
+  // The sidebar's order: the strip, Ctrl 1-9, Ctrl Tab and Ctrl J all follow it.
+  const displayOrder = useMemo(() => openOrder(L.lanes), [L.lanes]);
 
   /** The pane Ctrl J last opened into, while you stay on it. */
   const jumpSlot = useRef<{ slot: number; id: string } | null>(null);
@@ -702,7 +701,7 @@ export function App() {
     window.addEventListener(BESIDE_EVENT, on);
     return () => window.removeEventListener(BESIDE_EVENT, on);
   }, [openBeside]);
-  /** Ctrl J, the rail's needs-you button and toast clicks: a session that is no tab yet opens, while split, in ANOTHER
+  /** Ctrl J and toast clicks: a session that is no tab yet opens, while split, in ANOTHER
    *  window and takes focus; the one you were in stays put, also on the next Ctrl J (it reuses the same window
    *  until you move between windows yourself). */
   const openOther = useCallback((id: string) => {
@@ -848,17 +847,6 @@ export function App() {
     if (what === 'app') window.quill.closeApp();
     else requestClose(what, true);
   };
-  /** A flagged instruction file: inside the project it opens in the preview beside the chat, anywhere else in its own app. */
-  const openFile = useCallback((laneId: string, file: string) => {
-    const root = (live.current.L.lanes.find((l) => l.id === laneId)?.root ?? '').replace(/[\\/]+$/, '');
-    if (root && norm(file).startsWith(norm(root))) {
-      const rel = file.slice(root.length + 1).replace(/\\/g, '/');
-      setAppView('lanes');
-      focusSession(laneId);
-      window.quill.walkClose(laneId);
-      setViews((v) => ({ ...v, [laneId]: { ...(v[laneId] ?? { tab: 'chat' }), tab: 'chat', file: rel, line: undefined } }));
-    } else window.quill.openTrustFile(laneId, file);
-  }, []);
   const toggleSplit = () => {
     if (panes.length > 1) {
       lastSplit.current = { wins, focus: L.focused };
@@ -892,7 +880,7 @@ export function App() {
     // The start screen in a narrow pane: the blank session left, the focused (or a working) one right; focus stays put.
     if (initial === 'blank-split' && panes.length < 2) {
       const b = L.lanes.find((l) => l.blank);
-      const other = L.lanes.find((l) => l.id === L.focused && !l.blank) ?? displayOrder.find((l) => !l.blank && l.status === 'working');
+      const other = L.lanes.find((l) => l.id === L.focused && !l.blank) ?? L.lanes.find((l) => !l.blank && l.status === 'working');
       if (b && other) setWork(fromSlots([b.id, other.id]));
     }
     if (initial === 'agent') {
@@ -900,12 +888,12 @@ export function App() {
       if (withAgent && withAgent.id !== L.focused && !initialAgentShown) window.quill.focusLane(withAgent.id);
     }
     if ((initial === 'split' || initial === 'stacked') && panes.length < 2) {
-      const other = displayOrder.find((l) => l.id !== L.focused && l.status === 'working');
+      const other = L.lanes.find((l) => l.id !== L.focused && l.status === 'working');
       if (other) setWork(fromSlots(initial === 'split' ? [L.focused, other.id] : [L.focused, null, other.id]));
     }
     // The 2x2 grid: four sessions, focus on one that is working so a waiting box shows in a pane without the keyboard.
     if (initial === 'grid' && panes.length < 4) {
-      const four = displayOrder.filter((l) => !l.blank).slice(0, 4);
+      const four = L.lanes.filter((l) => !l.blank).slice(0, 4);
       if (four.length === 4) {
         setWork(fromSlots(packSlots(four.map((l) => l.id))));
         const calm = four.find((l) => l.status === 'working');
@@ -914,7 +902,7 @@ export function App() {
     }
     if (initial.startsWith('tabs') && !dealt.current) {
       dealt.current = true;
-      const ids = displayOrder.filter((l) => !l.blank).map((l) => l.id);
+      const ids = L.lanes.filter((l) => !l.blank).map((l) => l.id);
       const deal = initial.startsWith('tabs-grid') ? [[0, 4, 5], [1, 6], [2], [3, 7]] : [[0, 2, 3], [1, 4]];
       const stacks = deal.map((at) => at.flatMap((i) => ids[i] ?? []));
       setWork(settle({ slots: stacks.map((st) => st[0] ?? null), stacks }));
@@ -1323,7 +1311,7 @@ export function App() {
 
   // The rail is a strip below STRIP_BELOW or while two panes share the window (ADR 0020).
   // The narrow views fake the width for screenshots (the snapshot window is 1600 wide).
-  const autoStrip = winWidth < STRIP_BELOW || panes.filter((id) => states[id]).length > 1 || initial.startsWith('narrow');
+  const autoStrip = winWidth < STRIP_BELOW || panes.filter((id) => states[id]).length > 1 || /^(narrow|strip)/.test(initial);
   // A manual expand / collapse wins until the user toggles back or the window state comes round to it.
   // Only a real change counts: not the first render, nor the panes and states filling in at startup
   // (that would wipe the saved choice on every launch).
@@ -1340,6 +1328,13 @@ export function App() {
     }
   }, [autoStrip, wired]);
   const strip = railPick ? railPick === 'strip' : autoStrip;
+  /** Swapped since the window settled: neither form slides in on launch. */
+  const railMoved = useRef(false);
+  const wasStrip = useRef(strip);
+  if (wasStrip.current !== strip) {
+    wasStrip.current = strip;
+    railMoved.current = prevAuto.current !== null;
+  }
   stripRef.current = strip;
   const toggleRail = () => {
     const next = strip ? 'open' : 'strip';
@@ -1463,12 +1458,7 @@ export function App() {
     () => (stF ? <RailFiles laneId={stF.laneId} root={stF.root} touched={stF.touched} busy={!!stF.busy} selected={selectedF} onOpen={openFromOverlay} onMention={mentionFromTree} /> : null),
     [stF?.laneId, stF?.root, stF?.touched, stF?.busy, selectedF],
   );
-  const filesRow = useMemo(
-    () => ({ name: !stF ? '' : noProject(stF.root) ? 'No project' : base(stF.root), changed: editedF.length, edited: editedF, laneId: stF?.laneId ?? '', open: railFiles, toggle: toggleRailFiles }),
-    [stF?.root, stF?.laneId, editedF, railFiles],
-  );
   const toggleRailStable = useCallback(() => railToggleRef.current(), []);
-  const toggleOverlay = useCallback(() => setFilesOverlay((v) => !v), []);
   const collapseDetails = useCallback(() => toggleDetailsThin(true), []);
   const expandDetails = useCallback((section?: string) => {
     if (section) detailsNext.group = section;
@@ -1489,7 +1479,6 @@ export function App() {
   const menuAct = useRef({ toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, setWindows, appView, lastAsk });
   menuAct.current = { toggleSplit, requestClose, toggleRail, toggleInspector, toggleFiles, toggleWrap, nextNeedsYou, setWindows, appView, lastAsk };
   const windowsStable = useCallback((n: number) => menuAct.current.setWindows(n), []);
-  const nextStable = useCallback(() => menuAct.current.nextNeedsYou(), []);
   const busyF = !!stF?.busy;
   const followingF = !!meF?.following;
   const filesOn = strip ? filesOverlay : railFiles;
@@ -1508,11 +1497,13 @@ export function App() {
       canWorktree,
       split,
       railOpen: !strip,
-      railView: L.railMode ?? 'projects',
       detailsOn: inspecting,
       detailsThin,
       filesOn,
       waiting: displayOrder.filter((l) => blockerOf(l)).length,
+      servers: L.lanes.reduce((n, l) => n + l.ports.length, 0),
+      crashed: L.lanes.reduce((n, l) => n + (l.crashed?.length ?? 0), 0),
+      linked: L.lanes.filter((l) => linkInfo(L.lanes, l.id)).length,
       claudeVersion: stF?.version,
       agents: { claude: L.accounts.length > 0, codex: !!L.codexAccount, antigravity: !!L.agyAccount },
       paneNow: () => apis.current[live.current.L.focused],
@@ -1547,7 +1538,7 @@ export function App() {
       openSession: openLane,
       openSettings: (tab) => setSettingsOpen(tab),
     }),
-    [L.userProjects, displayOrder, L.focused, busyF, followingF, lastAsk, !!meF?.verify, canWorktree, split, appView, strip, L.railMode, inspecting, detailsThin, filesOn, waiting.length, stF?.version, L.accounts.length, !!L.codexAccount, !!L.agyAccount],
+    [L.userProjects, displayOrder, L.focused, busyF, followingF, lastAsk, !!meF?.verify, canWorktree, split, appView, strip, inspecting, detailsThin, filesOn, waiting.length, stF?.version, L.accounts.length, !!L.codexAccount, !!L.agyAccount],
   );
 
   if (!s) return null;
@@ -1603,6 +1594,7 @@ export function App() {
     setPaneSplit(next);
     store.set(PANE_SPLIT_KEY, JSON.stringify(next));
   };
+  const sidebar: RailProps = { L, open: openLane, beside: openBeside, close: requestClose, say, onToggle: toggleRailStable, onAccounts: openSettings, windows: shownPanes.length, onWindows: windowsStable };
   // Dividers: between the columns over the rows where two panes sit side by side, between the rows over the
   // columns where two panes are stacked.
   const colRows = [0, 1].filter((r) => cells[r * 2] && cells[r * 2 + 1] && cells[r * 2] !== cells[r * 2 + 1]);
@@ -1610,10 +1602,11 @@ export function App() {
 
   return (
     <div className="shell" data-pending={focusIntent || closing.length ? '' : undefined}>
+      <TideDefs />
       <MenuBar app={menuApp} />
 
       <div
-        className={`body${inspecting ? (detailsThin && !detailsAuto ? ' inspecting thin' : ' inspecting') : ''}${detailsMoved.current ? ' dt-moved' : ''}${strip && !railAuto ? ' strip' : ''}${railAuto ? ' l-auto' : ''}${detailsAuto ? ' r-auto' : ''}`}
+        className={`body${inspecting ? (detailsThin && !detailsAuto ? ' inspecting thin' : ' inspecting') : ''}${detailsMoved.current ? ' dt-moved' : ''}${railMoved.current ? ' sb-moved' : ''}${strip && !railAuto ? ' strip' : ''}${railAuto ? ' l-auto' : ''}${detailsAuto ? ' r-auto' : ''}`}
         ref={bodyRef}
         onMouseOver={autoHover}
         onMouseLeave={leaveBody}
@@ -1624,26 +1617,9 @@ export function App() {
         {!strip && !railAuto && <ColumnGrip side="rail" />}
         {inspecting && !detailsThin && !detailsAuto && <ColumnGrip side="details" />}
         {strip && !railAuto ? (
-          <RailStrip L={L} home={s.home} open={openLane} beside={openBeside} onNext={nextStable} close={requestClose} filesOpen={filesOverlay} onFiles={toggleOverlay} onToggle={toggleRailStable} onAccounts={openSettings} windows={shownPanes.length} onWindows={windowsStable} />
+          <StripPeek strip={<RailStrip {...sidebar} />} rail={<Rail {...sidebar} peeking />} />
         ) : (
-          <Rail
-            L={L}
-            home={s.home}
-            open={openLane}
-            beside={openBeside}
-            close={requestClose}
-            openFile={openFile}
-            files={railFiles ? railFilesNode : undefined}
-            filesRow={filesRow}
-            onToggle={toggleRailStable}
-            needsId={others[0]?.id}
-            needsName={others[0] && rowText(others[0].name, others[0].swatch)}
-            needsMore={Math.max(0, others.length - 1)}
-            onNeeds={openOther}
-            onAccounts={openSettings}
-            windows={shownPanes.length}
-            onWindows={windowsStable}
-          />
+          <Rail {...sidebar} files={railFiles ? railFilesNode : undefined} />
         )}
         {strip && filesOverlay && <FilesOverlay onClose={closeFilesOverlay}>{overlayFilesNode}</FilesOverlay>}
 

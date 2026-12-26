@@ -1,11 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import '@xterm/xterm/css/xterm.css';
 import { ACCOUNT_COLORS, ACCOUNT_GRADIENTS, APP_NAME, colorCss, colorSolid, colorStops } from '../../core/app';
-import { Ladder, Modal, ModalClose, Ro, Vfd } from './ui';
-import { useTick } from './Agents';
+import { Modal, ModalClose, Vfd } from './ui';
 import type { LanesWire } from '../../main/index';
-import type { LimitPace } from '../../main/usage';
 import { meterTone, shortAccount, resetsPhrase } from './common';
 import { AccountMark, Ico } from './icons';
 import { WordsSettings } from './WordsSettings';
@@ -18,220 +15,21 @@ import { store } from './common';
 import { openAgentLogin } from './GhLogin';
 
 /*
- * Plan limits and accounts (docs/systems/accounts-and-limits.md): the rail head's table (`UsageTable`), and
- * the accounts dialog (`Settings`, `AccountName`).
+ * Accounts (docs/systems/accounts-and-limits.md): what their limits read (the sidebar's rows and card are
+ * SidebarUsage.tsx), and the accounts dialog (`Settings`, `AccountName`).
  */
 
 export type Limits = LanesWire['limitsByAccount'][string];
 /** Every account with limits to show: the Claude ones, then the Codex and Antigravity logins when signed in. */
 export const limitAccounts = (L: Pick<LanesWire, 'accounts' | 'codexAccount' | 'agyAccount'>) => [...L.accounts, ...(L.codexAccount ? [L.codexAccount] : []), ...(L.agyAccount ? [L.agyAccount] : [])];
-/** Two rings: the outer one the 5-hour window (warm and hot past 75% and 90%), the inner one the week. */
-function LimitGauge({ five, week, initial }: { five?: number; week?: number; initial?: string }) {
-  const arc = (r: number, pct: number | undefined) => {
-    const c = 2 * Math.PI * r;
-    const p = Math.max(0, Math.min(100, pct ?? 0));
-    return { strokeDasharray: `${(p / 100) * c} ${c}` };
-  };
-  const tone = five === undefined ? '' : five >= 90 ? ' hot' : five >= 75 ? ' warm' : '';
-  return (
-    <svg className={`lg-gauge${tone}`} width="20" height="20" viewBox="0 0 26 26" aria-hidden="true">
-      <circle className="lg-track" cx="13" cy="13" r="11" strokeWidth="2.5" />
-      {five !== undefined && five > 0 && <circle className="lg-five" cx="13" cy="13" r="11" strokeWidth="2.5" style={arc(11, five)} />}
-      <circle className="lg-track" cx="13" cy="13" r="6.5" strokeWidth="1.5" />
-      {week !== undefined && week > 0 && <circle className="lg-week" cx="13" cy="13" r="6.5" strokeWidth="1.5" style={arc(6.5, week)} />}
-      {initial && (
-        <text className="lg-initial" x="13" y="13" transform="rotate(90 13 13)" textAnchor="middle" dominantBaseline="central">
-          {initial}
-        </text>
-      )}
-    </svg>
-  );
-}
-
-/** `UsageTable`'s hover card. The faint end of a 5-hour meter is where this pace lands by the reset (`limitPace`, usage.ts). */
-function LimitCard({ L, shown, cur, at }: { L: LanesWire; shown: LanesWire['accounts']; cur?: string; at: DOMRect }) {
-  useTick(true, 1000);
-  const [pace, setPace] = useState<Record<string, LimitPace>>({});
-  useEffect(() => {
-    window.quill.limitPace().then(setPace, () => {});
-  }, []);
-  const N = 30;
-  const meter = (pct: number | undefined, ghost?: number) => (
-    <span className={`lc-segs${meterTone(pct)}`} aria-hidden="true">
-      {Array.from({ length: N }, (_, i) => {
-        const p = ((i + 1) / N) * 100;
-        const on = pct !== undefined && p <= Math.max(pct, pct > 0 ? 100 / N : 0);
-        const g = !on && ghost !== undefined && p <= ghost;
-        return <i key={i} className={on ? 'on' : g ? 'g' : undefined} />;
-      })}
-    </span>
-  );
-  const left = (sec?: number) => {
-    if (!sec) return '-';
-    const m = Math.max(0, Math.round((sec * 1000 - Date.now()) / 60_000));
-    return m >= 1440 ? `${Math.round(m / 1440)}d` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-  };
-  const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const rows = shown.map((a) => {
-    const f = liveWindow(L.limitsByAccount[a.id]?.five_hour);
-    const w = liveWindow(L.limitsByAccount[a.id]?.seven_day);
-    return { a, f, w, p: pace[a.id], sessions: L.lanes.filter((l) => l.accountId === a.id).length };
-  });
-  const near = rows.filter((r) => r.f && (r.f.pct >= 85 || (r.p && r.p.pace > 100)));
-  // Has room = somewhere a session could move, so a Claude account (auto-switching stays among Claude accounts).
-  const roomy = rows.filter((r) => !r.a.kind && r.f && r.f.pct < 40 && !(r.p && r.p.pace > 90)).sort((x, y) => x.f!.pct - y.f!.pct)[0];
-  return createPortal(
-    <div className="lc-card" role="tooltip" style={{ top: at.top, left: at.right + 12 }}>
-      <span className="lc-lamp" aria-hidden="true" />
-      <span className="lc-vt" aria-hidden="true">limits</span>
-      {rows.map(({ a, f, w, p, sessions }) => {
-        const col = colorSolid(a.color) ?? 'var(--ink-1)';
-        const mine = a.id === cur;
-        return (
-          <div key={a.id} className={`lc-acct${mine ? ' cur' : ''}`}>
-            <div className="lc-head">
-              <AccountMark kind={a.kind} color={a.color ?? col} size={12} glow={mine} />
-              <b>{shortAccount(a.label)}</b>
-              {mine && <span className="lc-tag">this session</span>}
-              <span className="lc-sess">
-                {Array.from({ length: Math.min(sessions, 6) }, (_, i) => (
-                  <i key={i} style={{ background: col }} />
-                ))}
-                {sessions} {sessions === 1 ? 'session' : 'sessions'}
-              </span>
-            </div>
-            <div className="lc-band">
-              <div className={`lc-big${meterTone(f?.pct)}`}>{f ? <Vfd text={`${Math.round(f.pct)}%`} /> : <span className="lc-dash">-</span>}</div>
-              <div className="lc-meters">
-                <div className="lc-lbl">
-                  <span>5 hours</span>
-                  {p && f ? <span className={p.pace > 100 ? 'warn' : undefined}>{p.pace > 100 ? `runs out ${p.outAt ? clock(p.outAt) : 'before the reset'}` : `pace ${p.pace}% by reset`}</span> : <span />}
-                </div>
-                {meter(f?.pct, p && f ? Math.min(100, p.pace) : undefined)}
-                <div className="lc-lbl">
-                  <span>week</span>
-                  <span>{w ? `${Math.round(w.pct)}%${w.resetsAt ? ` · ${resetsPhrase(w.resetsAt)}` : ''}` : 'no reading'}</span>
-                </div>
-                {meter(w?.pct)}
-              </div>
-              <div className="lc-reset">
-                <span className="lc-k">resets in</span>
-                <div className="lc-cd">{f?.resetsAt ? <Vfd text={left(f.resetsAt)} /> : <span className="lc-dash">-</span>}</div>
-                {f?.resetsAt ? <span className="lc-t">at {clock(f.resetsAt * 1000)}</span> : null}
-              </div>
-            </div>
-          </div>
-        );
-      })}
-      <div className="lc-ann" aria-hidden="true">
-        <span className="on">
-          {rows.length} {rows.length === 1 ? 'account' : 'accounts'}
-        </span>
-        {near.map((r) => (
-          <span key={r.a.id} className="warn">
-            {shortAccount(r.a.label)} near limit
-          </span>
-        ))}
-        {roomy && near.length > 0 && <span className="on">{shortAccount(roomy.a.label)} has room</span>}
-        <span className="lc-legend">top bar 5 hours · bottom bar week</span>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-const liveWindow = (w?: Limits[string]) => (w && !(w.resetsAt && w.resetsAt * 1000 <= Date.now()) ? w : undefined);
+/** A window's reading; none once it has reset. */
+export const liveWindow = (w?: Limits[string]) => (w && !(w.resetsAt && w.resetsAt * 1000 <= Date.now()) ? w : undefined);
 /** '3:40p', or 'Mon' for the week. */
-const resetShort = (sec: number, week?: boolean) => {
+export const resetShort = (sec: number, week?: boolean) => {
   const d = new Date(sec * 1000);
   if (week) return d.toLocaleDateString([], { weekday: 'short' });
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s*([ap])\.?m\.?$/i, (_, h: string) => h.toLowerCase());
 };
-const windowWords = (name: string, w?: Limits[string]) => `${name} ${w ? `${Math.round(w.pct)}% used${w.resetsAt ? `, ${resetsPhrase(w.resetsAt)}` : ''}` : 'no reading yet'}`;
-
-const usageBar = (w?: Limits[string]) => <i className={w ? undefined : 'none'} style={{ '--v': `${Math.min(100, Math.round(w?.pct ?? 0))}%` } as React.CSSProperties} />;
-
-/** No reading, or its window has reset: a dash and no bar, since an empty bar reads as 0%. */
-function UsageCell({ w, week }: { w?: Limits[string]; week?: boolean }) {
-  if (!w) return <span className="ru-cell none">-</span>;
-  return (
-    <span className={`ru-cell${meterTone(w.pct)}`}>
-      <b>{Math.round(w.pct)}%</b>
-      {w.resetsAt && <small>{resetShort(w.resetsAt, week)}</small>}
-      {usageBar(w)}
-    </span>
-  );
-}
-
-/** The rail head (ADR 0042): every signed-in account's two windows. `.ru` drags the app's window; its buttons do not. */
-export function UsageTable({ L, onOpen, onToggle, strip }: { L: LanesWire; onOpen: () => void; onToggle: () => void; strip?: boolean }) {
-  useTick(true, 60_000);
-  const accounts = limitAccounts(L);
-  const cur = L.lanes.find((l) => l.id === L.focused)?.accountId ?? L.defaultAccountId;
-  const [syncing, setSyncing] = useState(false);
-  const sync = () => {
-    if (syncing) return;
-    setSyncing(true);
-    void window.quill.syncUsage().finally(() => setSyncing(false));
-  };
-  const rows = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<DOMRect | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const enter = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => rows.current && setHover(rows.current.getBoundingClientRect()), 250);
-  };
-  const leave = () => {
-    clearTimeout(timer.current);
-    setHover(null);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const toggleWord = strip ? 'Expand the session list' : 'Collapse the session list';
-  return (
-    <div className={`ru${strip ? ' ru-strip' : ''}`} role="group" aria-label="Plan limits">
-      <div className="ru-head">
-        <span className="ru-keys">
-          <button className="icon-btn" aria-label={toggleWord} title={`${toggleWord} (Ctrl Shift L)`} onClick={onToggle}>
-            <Ico n={strip ? 'panel-left-expand' : 'panel-left-collapse'} size={15} />
-          </button>
-          <button className={`icon-btn limit-sync${syncing ? ' on' : ''}`} onClick={sync} disabled={syncing} title={syncing ? 'Syncing usage...' : 'Sync usage for every account (sends each saved account a one-word message)'} aria-label="Sync usage">
-            <Ico n="sync" />
-          </button>
-        </span>
-        {!strip && <span>5 hours</span>}
-        {!strip && <span>Week</span>}
-      </div>
-      <div className="ru-rows" ref={rows} onMouseEnter={enter} onMouseLeave={leave}>
-        {accounts.map((a) => {
-          const f = liveWindow(L.limitsByAccount[a.id]?.five_hour);
-          const w = liveWindow(L.limitsByAccount[a.id]?.seven_day);
-          const name = shortAccount(a.label);
-          const top = f || w ? Math.max(f?.pct ?? 0, w?.pct ?? 0) : undefined;
-          return (
-            <button key={a.id} className={`ru-row${a.id === cur ? ' cur' : ''}`} aria-current={a.id === cur || undefined} onClick={onOpen} aria-label={`${name}${a.id === cur ? ', this session' : ''}: ${windowWords('5 hours', f)}; ${windowWords('week', w)}. Open accounts`}>
-              <span className="ru-who">
-                <AccountMark kind={a.kind} size={13} glow={false} />
-                <span className="ru-name ellipsis">{strip ? name.slice(0, 2) : name}</span>
-              </span>
-              {strip ? (
-                <>
-                  {[f, w].map((x, i) => <span key={i} className={`ru-cell${meterTone(x?.pct)}`}>{usageBar(x)}</span>)}
-                  <b className={`ru-top${meterTone(top)}`}>{top === undefined ? '-' : `${Math.round(top)}%`}</b>
-                </>
-              ) : (
-                <>
-                  <UsageCell w={f} />
-                  <UsageCell w={w} week />
-                </>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {hover && <LimitCard L={L} shown={accounts} cur={cur} at={hover} />}
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------- settings & accounts
 

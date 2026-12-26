@@ -18,7 +18,7 @@ const keyOf = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCa
 const under = (p: string | undefined, dir: string) => !!p && (keyOf(p) === keyOf(dir) || keyOf(p).startsWith(`${keyOf(dir)}/`));
 const leafOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const generic = (t: string) => /^(dev|claude|untitled|new lane|new session)$/i.test(t.trim());
-const titleOf = (t: string) => (generic(t) ? 'Untitled conversation' : t.replace(/^(dev|quill|poc): /i, ''));
+export const titleOf = (t: string) => (generic(t) ? 'Untitled conversation' : t.replace(/^(dev|quill|poc): /i, ''));
 const short = (ms: number) => ago(ms).replace(' ago', '').replace('just now', 'now');
 const lampOf = (st?: LaneStatus) => (st === 'waiting' ? 'need' : st === 'error' ? 'err' : st === 'working' ? 'on' : st === 'done' ? 'done' : '');
 const DAY = 86_400_000;

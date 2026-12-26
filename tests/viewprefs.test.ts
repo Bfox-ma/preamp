@@ -94,10 +94,10 @@ test('moving a unit stops at the ends and passes the ones the menu leaves out', 
 });
 
 test('column widths stay within their limits', () => {
-  assert.equal(columnWidth('rail', undefined), 268);
-  assert.equal(columnWidth('rail', ''), 268);
-  assert.equal(columnWidth('rail', 'x'), 268);
-  assert.equal(columnWidth('rail', '90'), 180);
+  assert.equal(columnWidth('rail', undefined), 256);
+  assert.equal(columnWidth('rail', ''), 256);
+  assert.equal(columnWidth('rail', 'x'), 256);
+  assert.equal(columnWidth('rail', '90'), 216);
   assert.equal(columnWidth('details', 999), 380);
   assert.equal(columnWidth('details', '300.4'), 300);
 });

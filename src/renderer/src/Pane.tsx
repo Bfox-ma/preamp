@@ -650,7 +650,7 @@ export const Pane = React.memo(function Pane({
   const [renaming, setRenaming] = useState(false);
   // F2 with the rail as a strip (no card to rename in): the window's tab takes it.
   useEffect(() => {
-    const fn = (e: Event) => (e as CustomEvent<string>).detail === id && !document.querySelector(`.lane[data-lane="${id}"]`) && setRenaming(true);
+    const fn = (e: Event) => (e as CustomEvent<string>).detail === id && !document.querySelector(`.rl-row[data-lane="${id}"]`) && setRenaming(true);
     window.addEventListener(RENAME_EVENT, fn);
     return () => window.removeEventListener(RENAME_EVENT, fn);
   }, [id]);

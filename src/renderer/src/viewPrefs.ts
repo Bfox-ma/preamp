@@ -8,8 +8,6 @@
  *   following the bottom once the latest prompt has scrolled away. Off: the plain CLI sticky prompt. On by default.
  */
 import { useSyncExternalStore } from 'react';
-import { validRailSort } from '../../core/railorder';
-import type { RailSort } from '../../core/railorder';
 import { columnWidth, COLUMN_WIDTHS, DETAILS_PRESETS, DETAILS_UNITS, detailsRack, movedUnit } from '../../core/viewprefs';
 import type { Column, DetailsDisplay, DetailsPreset, DetailsRack, DetailsUnit } from '../../core/viewprefs';
 
@@ -133,17 +131,20 @@ const keepText = (key: string, v: string) => {
   }
 };
 
-/** How the rail sorts each group (core/railorder.ts): the rail, the strip, Ctrl 1-9 and Ctrl Tab all read this one. */
-const SORT_KEY = 'quill.railSort';
-let railSort: RailSort = validRailSort(text(SORT_KEY));
-const sortSubs = new Set<() => void>();
-export const getRailSort = () => railSort;
-export function setRailSort(s: RailSort) {
-  railSort = s;
-  keepText(SORT_KEY, s);
-  sortSubs.forEach((f) => f());
+/** The projects unfolded in the sidebar, by id. Folded is the default, so a new project adds one line. */
+const OPEN_PROJECTS_KEY = 'quill.railOpen';
+let openProjects: readonly string[] = (() => {
+  const v = read(OPEN_PROJECTS_KEY);
+  return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+})();
+const openSubs = new Set<() => void>();
+export function setOpenProjects(ids: readonly string[]) {
+  openProjects = ids;
+  keepText(OPEN_PROJECTS_KEY, JSON.stringify(ids));
+  openSubs.forEach((f) => f());
 }
-export const useRailSort = () => useSyncExternalStore((fn) => (sortSubs.add(fn), () => void sortSubs.delete(fn)), getRailSort);
+export const setProjectOpen = (id: string, open: boolean) => setOpenProjects(open ? [...new Set([...openProjects, id])] : openProjects.filter((x) => x !== id));
+export const useOpenProjects = () => useSyncExternalStore((fn) => (openSubs.add(fn), () => void openSubs.delete(fn)), () => openProjects);
 
 /** The open columns' widths: variables on <html>, so a drag moves the layout without rendering anything. Set here, as
  *  this loads before the first paint. */
