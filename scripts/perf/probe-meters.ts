@@ -1,5 +1,5 @@
 // Context meters per AI (ADR 0048), with real key and mouse input in demo runs.
-//   npx electron-vite build && npx tsx scripts/perf/probe-meters.ts [shotsDir]
+//   npx electron-vite build && npx tsx scripts/perf/probe-meters.ts [--shots <dir>] [--only <n,n>]
 // Prints PASS / FAIL per check. Compact and Stop are read as they reach main; nothing is sent to a model.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +7,11 @@ import { sleep } from './cdp';
 import { driver } from './driver';
 import { launch, type App } from './launch';
 
-const shots = process.argv[2];
+const opt = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
+const shots = opt('--shots');
+/** --only 2: those runs alone, in the order below. */
+const only = opt('--only')?.split(',').map(Number);
+let nth = 0;
 if (shots) mkdirSync(shots, { recursive: true });
 let failed = 0;
 const check = (name: string, ok: boolean, detail: unknown = '') => {
@@ -15,10 +19,30 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
 };
 type D = ReturnType<typeof driver>;
+/** What main says of a session, changed on its way to the window (__patch, by id), or kept back (__hold). */
+const WIRE = `(() => {
+  const wc = __perfElectron.BrowserWindow.getAllWindows()[0].webContents, orig = wc.send;
+  globalThis.__patch = {}; globalThis.__hold = false; globalThis.__lanes = null;
+  let n = 1e6; const kept = [];
+  const edit = (x) => ({ ...x, lanes: x.lanes.map((l) => __patch[l.id] ? { ...l, ...__patch[l.id], v: ++n } : l) });
+  const out = (ch, a) => orig.call(wc, ch, ch === 'lanes' ? edit(a[0]) : a[0], ...a.slice(1));
+  wc.send = (ch, ...a) => { if (ch === 'lanes') globalThis.__lanes = a[0]; return __hold ? void kept.push([ch, a]) : out(ch, a); };
+  globalThis.__again = () => { if (__lanes) out('lanes', [__lanes]); return true; };
+  globalThis.__free = () => { __hold = false; for (const [ch, a] of kept.splice(0)) out(ch, a); return true; };
+  return true;
+})()`;
+const main = <T = unknown>(app: App, x: string) => app.main.eval<T>(x, { commandLineAPI: true });
+const patch = (app: App, id: string, more: object) => main(app, `(() => { __patch[${JSON.stringify(id)}] = { ...__patch[${JSON.stringify(id)}], ...${JSON.stringify(more)} }; return __again(); })()`);
+const until = async (what: string, fn: () => Promise<unknown>, ms = 20_000) => {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(50)) if (await fn()) return;
+  throw new Error(`never: ${what}`);
+};
 const run = async (view: string, size: string, fn: (d: D, app: App) => Promise<void>) => {
+  if (only && !only.includes(++nth)) return;
   console.log(`\n== ${view} ${size}`);
   const app = await launch({ env: { QUILL_VIEW: view, QUILL_SNAP_SIZE: size }, seedAccounts: false, openRepo: false });
   try {
+    await app.main.eval(WIRE, { commandLineAPI: true });
     // Off-screen the window takes another display's scale: the page would not have the size asked for.
     const [width, height] = size.split('x').map(Number);
     await app.page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -62,7 +86,7 @@ await run('meters', '1440x900', async (d, app) => {
   await sleep(200);
   check('a second click closes it', !(await pop(d)));
 
-  for (let i = 0; i < 60 && !(await d.js<boolean>(`document.activeElement.matches('.mts > .mt')`)); i++) await d.key('Tab');
+  for (let i = 0; i < 200 && !(await d.js<boolean>(`document.activeElement.matches('.mts > .mt')`)); i++) await d.key('Tab');
   const on = `document.activeElement.getAttribute('aria-label')`;
   const from = await d.js<string>(on);
   await d.key('Enter');
@@ -110,14 +134,15 @@ await run('meters', '1440x900', async (d, app) => {
   await d.key('ctrl+PageUp');
   await sleep(400);
 
-  // Compact, as it reaches main.
+  // Compact, as it reaches main. The windows have just moved.
+  await sleep(500);
   await heard(app);
   await d.click(await d.inside(NOTES, '.mt-pill'), 2, 30);
   await sleep(200);
   let got = await heard(app);
   check('the Compact pill of another window, double-clicked: once, to its session', JSON.stringify(got) === JSON.stringify([['send', await idOf(d, NOTES), '/compact']]), got);
   await d.click(await own(d, ATLAS), 1, 60);
-  await sleep(300);
+  await sleep(600);
   await d.click((await inPop(d, 0, 'Compact'))!);
   await sleep(100);
   got = await heard(app);
@@ -140,6 +165,110 @@ await run('meters', '1440x900', async (d, app) => {
   check('Show tab: that session in front, the caret in its prompt', (await d.active()) === 'Checkout review' && (await d.focusIn('Checkout review')) && (await idOf(d, 'Checkout review')) === sent, await d.active());
 });
 
+await run('meters', '1440x900', async (d, app) => {
+  const notes = await idOf(d, NOTES);
+  const down = async (p: { x: number; y: number }) => { await d.page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y }); await d.mouse('mousePressed', p.x, p.y); };
+  const up = (p: { x: number; y: number }) => d.mouse('mouseReleased', p.x, p.y);
+  const pill = () => d.inside(NOTES, '.mt-pill');
+  await d.click(await d.inside(IMPORT, '.pnx-pad')); // a push, to have one to change
+  await until('a push', () => main(app, `!!__lanes`));
+  await sleep(600);
+  await heard(app);
+
+  await patch(app, notes, { status: 'working' });
+  await sleep(100);
+  await patch(app, notes, { status: 'done' });
+  await sleep(120);
+  await d.click(await pill());
+  await sleep(150);
+  let got = await heard(app);
+  check('a press 120 ms after it could run: nothing', got.length === 0, got);
+  await sleep(450);
+  await d.click(await pill());
+  await sleep(150);
+  got = await heard(app);
+  check('a press once it stood still: compacts that session', JSON.stringify(got) === JSON.stringify([['send', notes, '/compact']]), got);
+
+  await patch(app, notes, { status: 'working' });
+  await sleep(100);
+  await patch(app, notes, { status: 'done' });
+  await sleep(150);
+  const p = await pill();
+  await down(p);
+  await sleep(700);
+  await up(p);
+  await sleep(150);
+  got = await heard(app);
+  check('pressed before it was armed, let go after: nothing', got.length === 0, got);
+
+  await patch(app, notes, { ctxPct: 70 });
+  await sleep(200);
+  const gone = await d.js<boolean>(`!${d.P(NOTES)}.querySelector('.mt-pill')`);
+  await down(p);
+  await patch(app, notes, { ctxPct: 86 });
+  await sleep(700);
+  const there = await d.js<boolean>(`!!document.elementFromPoint(${p.x}, ${p.y})?.closest('.mt-pill')`);
+  await up(p);
+  await sleep(150);
+  got = await heard(app);
+  check('it appears under a held press: nothing on release', gone && there && got.length === 0, { gone, there, got });
+
+  await d.js(`(() => { ${d.P(NOTES)}.querySelector('.mt-pill').focus(); return 1; })()`);
+  await sleep(600);
+  await d.js(`(() => { ${d.P(NOTES)}.querySelector('.mt-pill').focus(); return 1; })()`);
+  const enter = (autoRepeat: boolean) => d.page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', autoRepeat });
+  await enter(false);
+  for (let i = 0; i < 8; i++) await enter(true);
+  await d.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await sleep(150);
+  got = await heard(app);
+  check('a held Enter: once', got.length === 1 && got[0]![1] === notes, got);
+
+  // Two tabs of the other AI in one window; which is the fuller one changes under the press.
+  await d.click(await d.inside(ATLAS, '.pnx-pad'));
+  await sleep(200);
+  const review = await main<string>(app, `__lanes.lanes.find((l) => /Checkout review/.test(l.name)).id`);
+  const KB = 'KB layout pass';
+  await d.click((await d.at(`[...document.querySelectorAll('.sb-tile')].find((r) => r.getAttribute('aria-label').includes('${KB}'))`))!);
+  await sleep(500);
+  const kb = await idOf(d, KB);
+  await patch(app, kb, { engine: 'codex', status: 'done', ctxPct: 10, ctxTokens: 48_000, ctxMax: 475_000 });
+  await d.key(`ctrl+${await d.nth(ATLAS)}`);
+  await sleep(500);
+  await d.click(await own(d, ATLAS));
+  await sleep(700);
+  const was = await pop(d);
+  const q = (await inPop(d, 1, 'Compact'))!;
+  await heard(app);
+  await down(q);
+  await patch(app, kb, { ctxPct: 67.4 });
+  await sleep(700);
+  const now = await pop(d);
+  const same = await d.js<boolean>(`document.elementFromPoint(${q.x}, ${q.y})?.textContent === 'Compact'`);
+  await up(q);
+  await sleep(150);
+  got = await heard(app);
+  check('the target changes under the press: nothing', was?.[1]?.includes('Checkout review') === true && now?.[1]?.includes(KB) === true && same && got.length === 0, { was, now, same, got });
+  await d.click(q);
+  await sleep(150);
+  got = await heard(app);
+  check('a fresh press: the session it names now', got.length === 1 && got[0]![1] === kb && kb !== review, got);
+
+  await patch(app, notes, { ctxPct: 86, ctxTokens: 860_000 });
+  await d.click(await own(d, NOTES), 1, 60);
+  await sleep(300);
+  const open = !!(await pop(d));
+  await patch(app, notes, { ctxPct: 0, ctxTokens: 0 });
+  await sleep(300);
+  const closed = !(await pop(d)) && (await d.focusIn(NOTES));
+  await patch(app, notes, { ctxPct: 86, ctxTokens: 860_000 });
+  await sleep(400);
+  check('its meters go: closed, the caret in the prompt, and it stays closed when they are back', open && closed && !(await pop(d)) && (await d.js<boolean>(`!!${d.P(NOTES)}.querySelector('.mts')`)), { open, closed });
+  await patch(app, notes, { ctxPct: 0, ctxTokens: 900 });
+  await sleep(200);
+  check('0% with tokens: a meter', (await d.js<string>(`${d.P(NOTES)}.querySelector('.mts > .mt > span:last-child')?.textContent ?? ''`)) === '0%');
+});
+
 await run('meters-focus', '1440x900', async (d, app) => {
   check('a card has the meters at its foot, none in its header', await d.js<boolean>(`(() => { const p = ${d.P(IMPORT)}; return p.querySelectorAll('.pcd-foot > .mt').length === 2 && !p.querySelector('.mts')?.checkVisibility(); })()`));
   await d.click(await d.inside(NOTES, '.pcd-foot > .mt-pill'), 1, 60);
@@ -148,56 +277,79 @@ await run('meters-focus', '1440x900', async (d, app) => {
   check("a card's Compact: to its session, and nothing switches", JSON.stringify(got) === JSON.stringify([['send', await idOf(d, NOTES), '/compact']]) && (await d.active()) === ATLAS && (await d.focusIn(ATLAS)), got);
 });
 
-type Head = { name: string; w: number; tabs: number; tab: number; pad: number; over: number; own: boolean; bar: boolean; pill: boolean; other: boolean; otherBar: boolean; pct: string };
+type Head = { name: string; w: number; tabs: number; named: boolean; tab: string; pad: number; over: number; pct: string; mark: boolean; bar: boolean; pill: boolean; other: boolean; otherBar: boolean };
 const HEADS = `(() => [...document.querySelectorAll('.pane[data-pane]:not([inert], .carded)')].map((p) => {
   const h = p.querySelector('.pnx-head'), s = getComputedStyle(h), m = p.querySelector('.mts'), on = (e) => !!e?.checkVisibility();
   const w = h.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), end = h.getBoundingClientRect().right - parseFloat(s.borderRightWidth);
   const kids = [...h.children].filter((e) => e.checkVisibility() && !e.matches('.pnx-lamp, .pnx-info')).map((e) => e.getBoundingClientRect());
-  return { name: p.getAttribute('aria-label').replace(/^[^\\w]+ /, ''), w: Math.round(w), tabs: p.querySelectorAll('.wt-tab').length, tab: Math.round(p.querySelector('.wt-tab.on').getBoundingClientRect().width), pad: Math.round(p.querySelector('.pnx-pad').getBoundingClientRect().width),
+  const tabs = [...p.querySelectorAll('.wt-tab')], pct = m?.querySelector('.mt > span:last-child');
+  return { name: p.getAttribute('aria-label').replace(/^[^\\w]+ /, ''), w: Math.round(w), tabs: tabs.length, named: tabs.every((t) => t.matches('.on') || on(t.querySelector('.wt-text'))), tab: on(p.querySelector('.wt-tab.on .wt-text')) ? 'name' : 'letters', pad: Math.round(p.querySelector('.pnx-pad').getBoundingClientRect().width),
     over: Math.round(Math.max(kids.at(-1).right - end, ...kids.slice(1).map((r, i) => kids[i].right - r.left))),
-    own: on(m.querySelector('.mt:first-child > span:last-child')), bar: on(m.querySelector('.mt:first-child > .mt-bar')), pill: on(m.querySelector('.mt-pill:not(.mt-o)')), other: on(m.querySelector('.mt.mt-o')), otherBar: on(m.querySelector('.mt.mt-o > .mt-bar')), pct: m.querySelector('.mt > span:last-child').textContent };
+    pct: on(pct) ? pct.textContent : '', mark: on(m?.querySelector('.mt > .acct-mark')), bar: on(m?.querySelector('.mt:first-child > .mt-bar')), pill: on(m?.querySelector('.mt-pill')), other: on(m?.querySelector('.mt-o')), otherBar: on(m?.querySelector('.mt-o > .mt-bar')) };
 }))()`;
-const seen: Head[] = [];
-for (const [view, size] of [['meters', '1440x900'], ['meters', '1100x700'], ['meters', '930x640'], ['meters', '780x640'], ['meters-split', '1440x900'], ['meters-focus', '1100x700'], ['meters-focus', '930x640']] as const)
-  await run(view, size, async (d, app) => {
-    const heads = await d.js<Head[]>(HEADS);
-    for (const h of heads) {
-      seen.push(h);
-      // over: 1px of rounding. 46: a tab in view as two letters.
-      check(`${h.name}, ${h.w}px and ${h.tabs} tabs: its percent shows, tabs and free header keep their room`, h.own && /^\d+%$/.test(h.pct) && h.over <= 1 && h.tab >= 46 && h.pad >= 28, h);
+/** The narrowest header, by number of tabs, at which custom/07-focus still wrote the names of the tabs behind: 240px each, shrinking 8 to 1, letters from 88px. */
+const NAMED_BEFORE = (tabs: number) => 235 + 221 + 90 * (tabs - 1);
+const whole = (h: Head) => /^\d+%$/.test(h.pct) && h.over <= 1 && h.pad >= 28 && (h.named || (!h.bar && !h.otherBar && h.w < NAMED_BEFORE(h.tabs))) && (h.bar || !h.otherBar || h.w > 780);
+const headsAt = async (d: D, app: App, w: number, height = 700) => {
+  await app.page.send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile: false });
+  await sleep(120);
+  return (await d.js<Head[]>(HEADS)).filter((h) => h.pct || h.tabs);
+};
+await run('meters', '1440x900', async (d, app) => {
+  for (const [w, h] of [[1440, 900], [1100, 700], [930, 640]] as const) {
+    const heads = await headsAt(d, app, w, h);
+    check(`four windows at ${w}x${h}: percents whole, no overflow, names as before`, heads.length === 4 && heads.every(whole) && heads.every((x) => x.tab === 'name'), heads.map((x) => `${x.w}px ${x.tabs} tabs ${x.named ? 'names' : 'letters'} ${x.pct}${x.bar ? ' bar' : ''}${x.pill ? ' Compact' : ''}${x.other ? ' other' : ''}`));
+    if (w === 1440) check('at 1440 every tab behind has its name', heads.every((x) => x.named));
+    await shot(app, `meters-${w}`);
+  }
+  await d.click(await own(d, ATLAS), 1, 60);
+  await sleep(350);
+  const r = await d.js<number[]>(`(() => { const r = ${POP}.getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round); })()`);
+  check('at 930 the popover is all in the window, with the AI the header has no room for', r.every((v) => v >= 7) && (await pop(d))?.length === 2, { r, pop: await pop(d) });
+  await shot(app, 'pop-930');
+});
+for (const view of ['meters-split', 'meters', 'tabs-grid'])
+  await run(view, '1440x900', async (d, app) => {
+    const bad: string[] = [];
+    let n = 0;
+    for (let w = 2700; w >= 900; w -= 30) for (const h of (await headsAt(d, app, w)).filter((x) => x.pct)) {
+      n++;
+      if (!whole(h) || (h.bar && h.tab !== 'name')) bad.push(`${w}: ${JSON.stringify(h)}`);
     }
-    await shot(app, `${view}-${size}`);
-    if (size !== '930x640') return;
-    await d.click((await d.at(`document.querySelector('.pane:not(.carded) .mts > .mt')`))!, 1, 60);
-    await sleep(350);
-    const r = await d.js<number[]>(`(() => { const r = ${POP}.getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round); })()`);
-    check('the popover is all in the window, with the AI the header has no room for', r.every((v) => v >= 7) && (await pop(d))?.length === 2, { r, pop: await pop(d) });
-    await shot(app, `${view}-${size}-pop`);
+    check(`${view}, 2700 down to 900px: no name goes while a bar shows, or sooner than before the meters`, !bad.length && n > 60, bad.length ? bad.slice(0, 6) : n);
   });
-check('the priority: no bar of the own meter without its percent, no other AI once the own bar is gone', seen.every((h) => (!h.bar || h.own) && (h.bar || h.tabs > 2 || !h.other) && (h.other || !h.otherBar)), seen.length);
 
 await run('meters', '1440x900', async (d, app) => {
   const before = await d.boxes();
-  const goOn = async (name: string) => {
+  const goOn = async (name: string, on: string) => {
     await d.click(await d.inside(name, '.pc-acct'), 1, 60);
     await sleep(300);
-    await d.click((await d.at(`[...document.querySelectorAll('.chip-menu [role="option"]')].find((o) => /Codex/.test(o.textContent))`))!);
+    await d.click((await d.at(`[...document.querySelectorAll('.chip-menu [role="option"]')].find((o) => o.textContent.includes('${on}'))`))!);
   };
+  const spot = (id: string) => d.js<string>(`(() => { const r = document.querySelector('.pane[data-pane="${id}"]:not([inert])')?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height].map(Math.round).join() : ''; })()`);
+  const made = (id: string) => main<string>(app, `globalThis.__lanes?.lanes.find((l) => l.continues === ${JSON.stringify(id)})?.id ?? ''`);
   await d.click(await d.inside(NOTES, '.pnx-pad'));
   await sleep(300);
-  await goOn(NOTES);
-  await sleep(1500);
-  let tabs = await stack(d, NOTES);
-  check('Continue on another agent: a tab in front, in the same window', tabs.length === 2 && Object.keys(await d.boxes()).length === Object.keys(before).length && (await d.js<string>(`${d.P(NOTES)}.querySelector('.mts > .mt')?.getAttribute('aria-label')`)).startsWith('Claude: Context 86%'), tabs);
+  const notes = await idOf(d, NOTES);
+  const atlas = await idOf(d, ATLAS);
+  const place = await spot(notes);
+  await goOn(NOTES, 'Codex');
+  await until('the new session', () => made(notes));
+  const first = await made(notes);
+  await until('it is in view', () => spot(first));
+  check('Continue on another agent: the new session is in view in the window of the one it continues, a tab beside it', (await spot(first)) === place && (await d.js<string>(`document.querySelector('.pane.active').dataset.pane`)) === first && (await stack(d, NOTES)).length === 2 && Object.keys(await d.boxes()).length === Object.keys(before).length, { from: notes, made: first, place });
   await shot(app, 'continued');
-  // Away before main has opened it.
-  await d.key('ctrl+PageUp');
-  await sleep(400);
-  await goOn(NOTES);
+  // The focus moves on before the window hears of the new session: main's last word is the other window.
+  await main(app, `__hold = true`);
+  await goOn(NOTES, 'Antigravity');
+  await until('the second one', () => made(first));
+  const second = await made(first);
   await d.key(`ctrl+${await d.nth(ATLAS)}`);
-  await sleep(1500);
-  tabs = await stack(d, NOTES);
-  check('and with another window focused meanwhile: still in the window it came from', tabs.length === 3 && (await stack(d, ATLAS)).length === 2, { notes: tabs, atlas: await stack(d, ATLAS) });
+  await until('main has the other focus', () => main(app, `globalThis.__lanes.focused === ${JSON.stringify(atlas)}`));
+  const unseen = !(await spot(second));
+  await main(app, `__free()`);
+  await until('it is in view', () => spot(second));
+  check('and with another window focused by then: in view there all the same, the focus stays', unseen && (await spot(second)) === place && (await d.active()) === ATLAS && (await stack(d, ATLAS)).length === 2, { made: second, place: await spot(second) });
 });
 
 console.log(failed ? `\n${failed} failed` : '\nAll passed');
