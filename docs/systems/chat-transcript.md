@@ -39,7 +39,7 @@ document (ADR 0026; "The plate look" below).
 ## The plate look (ADR 0026)
 
 On this fork ([ADR 0039](../decisions/0039-calm-chrome.md)) silkscreen labels are sentence case at 12px and nothing reads down a gutter. [ADR 0040](../decisions/0040-calm-conversation.md)
-changes how the rows below look: prompts are bubbles at the right, tool rows and groups have no box, output starts under the tool's name, a file path keeps to one line; [custom-look](../custom-look.md) has the details.
+changes how the rows below look: prompts are bubbles at the right, tool rows and groups have no box, output starts under the tool's name, a file path keeps to one line; [ADR 0045](../decisions/0045-text-tones-by-contrast.md) sets the sizes (replies and prompts 14px / 1.55, code and diffs 13px). [custom-look](../custom-look.md) has the details.
 
 The look is one commented block at the end of `src/renderer/src/styles.css` ("chat plate") plus this markup:
 - **Prompt** (`EntryView` user, `.you-turn`): `.you-head` = silkscreen YOU, the send time (`TimeRo`, Turn times on),

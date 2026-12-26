@@ -3,8 +3,8 @@
 // mounted). One shared highlighter; grammars load on first use; JS regex engine, so no WASM.
 import { createHighlighter, createJavaScriptRegexEngine, type BundledLanguage, type Highlighter } from 'shiki';
 
-/** Nord's purple (numbers, some keywords) drawn in its frost blue (ADR 0002: no purple); its comment grey lifted from 3.6:1 to over 4.5:1. */
-const RECOLOR: Record<string, string> = { '#b48ead': '#81a1c1', '#B48EAD': '#81A1C1', '#616e88': '#8b93a6', '#616E88': '#8B93A6' };
+/** Nord's purple (numbers, some keywords) drawn in its frost blue (ADR 0002: no purple); its comment grey lifted from 3.6:1 to over 4.5:1; its white is --ink-0 (ADR 0045). */
+const RECOLOR: Record<string, string> = { '#b48ead': '#81a1c1', '#B48EAD': '#81A1C1', '#616e88': '#8b93a6', '#616E88': '#8B93A6', '#eceff4': '#e2e2e6', '#ECEFF4': '#E2E2E6' };
 let hl: Promise<Highlighter> | undefined;
 const get = () => (hl ??= createHighlighter({ themes: ['nord'], langs: [], engine: createJavaScriptRegexEngine() }));
 

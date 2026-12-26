@@ -2,7 +2,7 @@
 
 What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
 [ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md),
-[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md) and [ADR 0044](decisions/0044-details-now-block.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md), [ADR 0044](decisions/0044-details-now-block.md) and [ADR 0045](decisions/0045-text-tones-by-contrast.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
 
 | What | Where |
 |---|---|
@@ -16,7 +16,8 @@ What this fork changes about how the app looks, and where. Why: [ADR 0038](decis
 | A window's header and tabs, the drop zones | the Window tabs part of `custom.css` (ADR 0043) |
 | Details, its Now block and its slim strip | the Details part of `custom.css` (ADR 0044) |
 | Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
-| Code comment colour | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
+| Text sizes, weights and tones no other part owns | the ADR 0045 part at the end of `custom.css` |
+| Code comment colour, white in code | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
 | Display, Chassis, Glow and a project's Display not applied, pickers hidden | `FIXED_LOOK` in `src/renderer/src/Themes.tsx` |
 
 ## Colours
@@ -32,6 +33,23 @@ What this fork changes about how the app looks, and where. Why: [ADR 0038](decis
 
 Upstream uses `--need` for "full" and "failed" too, and `--done` for "added" and "passed". Two lists after the tokens point
 those classes at `--err` and `--success`.
+
+## Text inks
+
+APCA |Lc| on a window (`--card`), then on the lightest plain fill (`--st-float`). Floors: 75 from 14px up, 60 from 12px, 45 for what is disabled, a placeholder
+or decoration. Ceiling: 90.
+
+| Ink | Value | Lc | For |
+|---|---|---|---|
+| `--ink-0` | `#e2e2e6` | 88 / 85 | reading text (replies, prompts), names, figures |
+| `--ink-1` | `#d6d6db` | 81 / 78 | strong secondary text; the earlier replies of a turn; the dimmest at 14px and up |
+| `--ink-2` | `#c9c9d0` | 73 / 70 | tool rows, labels to act on; small text on a fill lighter than `--st-float` |
+| `--ink-3` | `#b9bac2` | 64 / 61 | labels, times, paths, hints under 14px |
+| `--ink-hint` | `#9c9da7` | 48 / 46 | disabled, placeholders. Never text someone has to read |
+
+- `--ink-4` and `--ink-5` are the dim value at `:root` only: `body` points both at `--ink-3`, because upstream writes small text with them. Use `--ink-hint` for the dim step.
+- A disabled button turns every ink inside it into `--ink-hint` and has no opacity. New upstream `:disabled` rules with an opacity are covered.
+- After a change to a colour, a size or a fill under text: `npx tsx scripts/audit-text.ts [view...]`.
 
 ## Fonts
 
