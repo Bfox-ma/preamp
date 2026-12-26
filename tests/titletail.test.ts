@@ -15,6 +15,7 @@ mkdirSync(pdir, { recursive: true });
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const { Session } = await import('../src/core/session');
+const { TitleTail } = await import('../src/core/titletail');
 const uuid = (n: number) => `0b5c1e8a-1d3e-4f2a-9c7b-${String(n).padStart(12, '0')}`;
 const file = (id: string) => join(pdir, `${id}.jsonl`);
 const titled = (id: string, customTitle: string) => `${JSON.stringify({ type: 'custom-title', customTitle, sessionId: id })}\n`;
@@ -69,6 +70,7 @@ test('a fork drops the source title and reads its own file', async () => {
   assert.equal(s.state.title, 'Demo | First', 'same id: kept');
   init(s, uuid(5));
   assert.equal(s.state.title, undefined);
+  assert.equal(s.state.inheritedTitle, 'Demo | First');
   await s.readTitle();
   assert.equal(s.state.title, undefined, 'no file yet');
   writeFileSync(file(uuid(5)), titled(uuid(5), 'Demo | Fork'));
@@ -86,5 +88,67 @@ test('a read overtaken by /clear leaves the new conversation untitled', async ()
   s.reset();
   await read;
   assert.equal(s.state.title, undefined);
+  s.dispose();
+});
+
+test('unbind and close drop a pass under way; a closed tail stays closed', async () => {
+  const id = uuid(7);
+  writeFileSync(file(id), titled(id, 'Demo | Stale'));
+  const got: string[] = [];
+  const t = new TitleTail(cwd, (x) => got.push(x), () => false);
+  t.bind(id);
+  let read = t.read();
+  await Promise.resolve();
+  t.unbind();
+  t.unbind();
+  await read;
+  t.bind(id);
+  read = t.read();
+  await Promise.resolve();
+  t.close();
+  t.close();
+  await read;
+  t.bind(id);
+  await t.read();
+  assert.deepEqual(got, []);
+});
+
+test('following stops the tail; the follower reads the titles, and the tail resumes after it', async () => {
+  const id = uuid(8);
+  writeFileSync(file(id), prompt(id, 101, null) + titled(id, 'Demo | First'));
+  const s = new Session(cwd);
+  await s.load(id, 0, undefined, 'terminal');
+  s.state.title = 'Demo | Followed';
+  appendFileSync(file(id), titled(id, 'Demo | Tail'));
+  await s.readTitle();
+  assert.equal(s.state.title, 'Demo | Followed');
+  assert.equal(s.continueHere(), true);
+  assert.equal(s.state.inheritedTitle, 'Demo | Followed');
+  s.dispose();
+});
+
+test('a typed /clear drops the inherited title; a rewind keeps it', async () => {
+  const s = await loaded(uuid(9));
+  const first = s.state.entries.find((e) => e.kind === 'user')!;
+  s.rewindChat(first.id!);
+  assert.equal(s.state.sessionId, undefined);
+  assert.equal(s.state.inheritedTitle, 'Demo | First');
+  await s.send('/clear');
+  assert.equal(s.state.inheritedTitle, undefined);
+  s.dispose();
+});
+
+test('a resume replaces the inherited title once bound, and a restart hands it back', async () => {
+  const id = uuid(10);
+  const s = await loaded(id);
+  s.state.inheritedTitle = 'Demo | Old';
+  const load = s.load(id, 0);
+  assert.equal(s.state.inheritedTitle, 'Demo | Old', 'still reading');
+  await load;
+  assert.equal(s.state.inheritedTitle, undefined);
+  await s.load(id, 0, undefined, undefined, 'Demo | Saved');
+  assert.equal(s.state.inheritedTitle, 'Demo | Saved');
+  await s.load(id, 0, undefined, Promise.reject(new Error('unreadable'))).catch(() => {});
+  assert.equal(s.state.inheritedTitle, 'Demo | Saved', 'failed: kept');
   s.dispose();
 });

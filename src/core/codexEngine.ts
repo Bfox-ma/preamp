@@ -924,7 +924,7 @@ export class CodexEngine implements Engine {
 
   // ---------------------------------------------------------------- resume
 
-  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }): Promise<void> {
+  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }, _follow?: unknown, inheritedTitle?: string): Promise<void> {
     if (this.opts.noClaude) return;
     if (plan?.fork) return this.loadFork(sessionId, plan.at);
     this.state.loading = { sessionId, since: Date.now() };
@@ -947,6 +947,7 @@ export class CodexEngine implements Engine {
       }
       this.threadId = r.thread?.id ?? sessionId;
       this.state.sessionId = this.threadId;
+      this.state.inheritedTitle = inheritedTitle;
       this.cp?.bind(this.threadId);
       if (r.model) this.state.model = r.model;
       this.replay(await this.turnsOf(this.threadId!));
@@ -1038,6 +1039,7 @@ export class CodexEngine implements Engine {
     this.lastTurnId = undefined;
     this.forkPlan = undefined;
     this.state.sessionId = undefined;
+    this.state.inheritedTitle = undefined;
     this.state.entries = [];
     this.state.todos = [];
     this.state.touched = [];

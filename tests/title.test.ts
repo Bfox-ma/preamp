@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rowText, stripLabel } from '../src/core/rowname';
-import { customTitleFor, pickName, splitSwatch } from '../src/core/title';
+import { askName, customTitleFor, pickName, splitSwatch } from '../src/core/title';
 import { customTitleOf } from '../src/core/transcript';
 
 test('name precedence from rename through first prompt', () => {
@@ -76,6 +76,10 @@ test('the strip code is letters beside the swatch, never a keycap digit', () => 
   assert.equal(stripLabel(`${swatch} Demo | Report`, swatch), 'DE');
   assert.equal(stripLabel('1\uFE0F\u20E3 Demo', '1\uFE0F\u20E3'), 'DE');
   assert.equal(stripLabel(swatch, swatch), '');
+  assert.equal(stripLabel(`${swatch} \u65E5\u672C`, swatch), '\u65E5');
+  assert.equal(stripLabel(`${swatch} \uFF21\uFF22`, swatch), '\uFF21');
+  assert.equal(stripLabel(`${swatch} \u{20000}\u{20001}`, swatch), '\u{20000}');
+  assert.equal(stripLabel(`${swatch} \u00DFa`, swatch), 'SS');
 });
 
 test('a row writes the name without its swatch, empty when that is all there is', () => {
@@ -83,4 +87,21 @@ test('a row writes the name without its swatch, empty when that is all there is'
   assert.equal(rowText(`${swatch} Demo | Report`, swatch), 'Demo | Report');
   assert.equal(rowText('Demo | Report'), 'Demo | Report');
   assert.equal(rowText(swatch, swatch), '');
+});
+
+test('a generated name is not asked for, or not used, once a title is read', async () => {
+  const run = async (titleAtRead: number) => {
+    let reads = 0;
+    let asked = 0;
+    let title = false;
+    const name = await askName(
+      async () => void (title = ++reads >= titleAtRead),
+      () => !title,
+      async () => (asked++, 'Generated'),
+    );
+    return { name, asked };
+  };
+  assert.deepEqual(await run(1), { name: undefined, asked: 0 });
+  assert.deepEqual(await run(2), { name: undefined, asked: 1 });
+  assert.deepEqual(await run(3), { name: 'Generated', asked: 1 });
 });

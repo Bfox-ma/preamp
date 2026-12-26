@@ -194,8 +194,6 @@ export type Lane = {
   frozenBrief?: { sid?: string; text?: string };
   /** Generated title (refineName) or one the app gave; name and customTitle() win over it. */
   autoName?: string;
-  /** Custom title of the conversation this one continues (Continue on..., Continue here, a rewind). Its own title wins. */
-  inheritedTitle?: string;
   titling?: boolean;
   /** How many transcript entries you had seen when you last looked at this lane. */
   seen?: number;
@@ -451,7 +449,7 @@ function liveConflicts(l: Lane): Conflict[] {
   });
 }
 
-export const customTitle = (l: Lane): string | undefined => customTitleFor(engineOf(l), l.session.state.title, l.inheritedTitle);
+export const customTitle = (l: Lane): string | undefined => customTitleFor(engineOf(l), l.session.state.title, l.session.state.inheritedTitle);
 
 /** The title Claude Code stored for the conversation, without the folder prefix it often carries ('dev: ...'). */
 export function storedTitle(l: Lane): string | undefined {
@@ -1260,7 +1258,6 @@ export function addLane(
     ports: [],
     trust: [],
     autoName: opts.autoName,
-    inheritedTitle: opts.inheritedTitle,
     orchestratorId: opts.orchestratorId,
     noteFrom: opts.noteFrom,
     errored: false,
@@ -1268,6 +1265,7 @@ export function addLane(
     touchedSeen: 0,
   };
   l.meta.laneId = l.id;
+  session.state.inheritedTitle = opts.inheritedTitle;
   setRoot(l, cwd);
   void scanTrust(l);
   if (!opts.sessionId && !opts.plan) void checkTrust(l);
@@ -1276,7 +1274,7 @@ export function addLane(
   const from = opts.plan?.sessionId ?? opts.sessionId;
   if (from) {
     const follow = codex || agy || opts.plan || !opts.follow ? undefined : followFor(l, from, opts.follow);
-    void session.load(from, undefined, opts.plan ? { ...opts.plan, detached: !opts.sessionId } : undefined, follow).then(() => {
+    void session.load(from, undefined, opts.plan ? { ...opts.plan, detached: !opts.sessionId } : undefined, follow, opts.inheritedTitle).then(() => {
       setRoot(l, inferRoot(l));
       pushNow();
     }, () => {});
@@ -1349,7 +1347,7 @@ function switchEngine(l: Lane, accountId: string) {
   // With a conversation: Continue on... carries it to the other agent in a new session beside this one.
   if (!blank) return void continueOn(l, accountId);
   const at = lanes.indexOf(l);
-  const n = addLane(l.meta.cwd, { ...opts, at, name: l.name, autoName: l.autoName, inheritedTitle: l.inheritedTitle });
+  const n = addLane(l.meta.cwd, { ...opts, at, name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle });
   Object.assign(n, { orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration, watches: l.watches, peerHops: l.peerHops } satisfies Partial<Lane>);
   // The mode you were in, as near as the other agent has it.
   if (n.session.state.mode !== st.mode) n.session.setPermissionMode(to === 'antigravity' ? acpInitialMode(st.mode) : st.mode);
@@ -1391,7 +1389,7 @@ export function closeLane(id: string, opts: { remember?: boolean } = {}) {
   killSessionTerminals(l.id);
   const sid = l.session.state.sessionId;
   if (sid && !l.session.state.follow) released.set(sid, Date.now());
-  if (opts.remember !== false) lastClosed = { at: i, cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, pinned: l.pinned, links: { id: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration } };
+  if (opts.remember !== false) lastClosed = { at: i, cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, pinned: l.pinned, links: { id: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration } };
   l.unsub();
   moveLinks(l.id);
   accountSeen.delete(l.id);
@@ -1426,7 +1424,7 @@ const store = () => join(app.getPath('userData'), 'lanes.json');
 type Saved = { lanes: { cwd: string; sessionId?: string; plan?: ResumePlan; name?: string; autoName?: string; inheritedTitle?: string; accountId?: string; seed?: string; color?: string; follow?: boolean; later?: LaterItem[]; root?: string; brief?: { sid?: string; text?: string }; engine?: OtherEngine; projectId?: string; pinned?: boolean; savedId?: string; orchestratorId?: string; peers?: string[]; role?: string; allowOrchestration?: boolean; teamNote?: string }[]; focused: number; limits?: Record<string, State['limits']> };
 const savedNow = (): string => {
   const data: Saved = {
-    lanes: lanes.map((l) => ({ cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, follow: l.session.state.follow ? true : undefined, later: l.later.length ? l.later : undefined, root: l.meta.root !== l.meta.cwd ? l.meta.root : undefined, brief: l.frozenBrief, engine: engineOf(l), projectId: l.projectId, pinned: l.pinned, savedId: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, allowOrchestration: l.allowOrchestration, teamNote: l.teamNote })),
+    lanes: lanes.map((l) => ({ cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, follow: l.session.state.follow ? true : undefined, later: l.later.length ? l.later : undefined, root: l.meta.root !== l.meta.cwd ? l.meta.root : undefined, brief: l.frozenBrief, engine: engineOf(l), projectId: l.projectId, pinned: l.pinned, savedId: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, allowOrchestration: l.allowOrchestration, teamNote: l.teamNote })),
     focused: Math.max(0, lanes.findIndex((l) => l.id === focusedId)),
     limits: limitsSeen,
   };
@@ -1576,9 +1574,7 @@ handle('loadSession', (laneId: string, id: string, when?: number): boolean => {
       () => {},
     );
   // load() says it is loading before its first await; a busy session refuses without a word.
-  const started = l.session.state.loading?.sessionId === id;
-  if (started) l.inheritedTitle = undefined;
-  return started;
+  return l.session.state.loading?.sessionId === id;
 });
 /** "open" in FILES: a new lane in the chosen folder (the current lane keeps running). */
 handle('pickFolder', async () => {

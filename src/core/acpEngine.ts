@@ -890,7 +890,7 @@ export class AcpEngine implements Engine {
 
   // ---------------------------------------------------------------- resume
 
-  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }): Promise<void> {
+  async load(sessionId: string, _when?: number, plan?: ResumePlan & { detached?: boolean }, _follow?: unknown, inheritedTitle?: string): Promise<void> {
     if (this.opts.noClaude) return;
     this.state.loading = { sessionId, since: Date.now() };
     this.emit();
@@ -913,6 +913,7 @@ export class AcpEngine implements Engine {
       if (plan?.fork) return await this.forkLoaded(sessionId);
       this.sid = sessionId;
       this.state.sessionId = sessionId;
+      this.state.inheritedTitle = inheritedTitle;
       this.cp?.bind(sessionId);
       this.briefPending = false;
       for (const l of this.live.values()) l.call.status = l.call.status === 'running' ? 'ok' : l.call.status;
@@ -978,6 +979,7 @@ export class AcpEngine implements Engine {
     this.sid = undefined;
     this.briefPending = true;
     this.state.sessionId = undefined;
+    this.state.inheritedTitle = undefined;
     this.state.title = undefined;
     this.state.entries = [];
     this.state.todos = [];

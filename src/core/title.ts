@@ -4,6 +4,15 @@ import { cleanPrompt } from './lines.js';
 export const customTitleFor = (engine: string | undefined, stateTitle?: string, inherited?: string): string | undefined =>
   (engine ? undefined : stateTitle?.replace(/\s+/g, ' ').trim()) || inherited || undefined;
 
+/** A generated name, or undefined once wanted() fails: checked on a fresh title read, before asking and again before use. */
+export async function askName(read: () => Promise<void>, wanted: () => boolean, ask: () => Promise<string>): Promise<string | undefined> {
+  await read();
+  if (!wanted()) return undefined;
+  const name = await ask();
+  await read();
+  return wanted() ? name : undefined;
+}
+
 type NameParts = {
   rename?: string | null;
   customTitle?: string | null;

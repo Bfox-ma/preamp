@@ -13,10 +13,11 @@ Such titles can open with an emoji as a colour label ("swatch, then Demo | Repor
 - Name order (`pickName()`): rename in the app, custom title, generated or app-given name, stored title, first prompt.
 - Only Claude's `custom-title` lines count as a custom title. `ai-title` lines and Antigravity's generated titles do not.
 - A title belongs to one conversation. One continued from it (Continue on..., Continue here, a rewind) inherits it,
-  emoji included, until it has a title of its own.
+  emoji included, until it has a title of its own. /clear or resuming another conversation drops it; a resume that
+  fails does not.
 - `refineName()` reads the transcript's title before asking Haiku. No call is made when the session has a rename, a
-  custom or inherited title, a generated or app-given name, or a stored title. A title that arrives during the call
-  still wins, and the answer is dropped.
+  custom or inherited title, a generated or app-given name, or a stored title. The title is read again
+  after the call: one that arrived meanwhile wins, and the answer is dropped.
 - An emoji is allowed only inside a title you or your hook set. The app never writes one: not in its own text, and
   generated names are still asked for without. One that opens such a title is drawn as the row's swatch.
 - The swatch is not the tab colour. The app still never sets that (ADR 0002).

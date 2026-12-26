@@ -363,6 +363,8 @@ export type State = {
   lastPrompt?: string;
   /** Claude: the last custom-title line (/rename or a hook), never a generated title. Antigravity: the title agy generated. */
   title?: string;
+  /** Custom title of the conversation this one continues (Continue on..., Continue here, a rewind). Its own title wins. */
+  inheritedTitle?: string;
   touched: string[];
   /** Absolute paths Claude worked with, newest last (file tools, cd targets). Lets a blank lane find its project. */
   paths: string[];

@@ -49,8 +49,9 @@ export interface Engine {
   subscribe(fn: () => void): () => void;
 
   // ---- conversation
-  /** Resume a saved conversation (`when` its last activity; `follow` a terminal still writing it). */
-  load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>): Promise<void>;
+  /** Resume a saved conversation (`when` its last activity; `follow` a terminal still writing it). Replaces
+   *  State.inheritedTitle, only once the conversation is bound. */
+  load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>, inheritedTitle?: string): Promise<void>;
   /** A fresh conversation in the same session. */
   reset(): void;
   forkFrom(source: { sessionId: string; forkPoint?: string; cwd: string; name?: string }, entries: Entry[]): Promise<void>;

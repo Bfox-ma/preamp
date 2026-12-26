@@ -17,16 +17,19 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   `renameLane`, `Lane.name`), else the conversation's custom title (`customTitle()`: `/rename`, or a hook's
   `hookSpecificOutput.sessionTitle`), else the auto name (`Lane.autoName`: a Haiku title after a turn, `refineName()`,
   or one the app gave), else a stored title (`storedTitle()`: Antigravity's own), else the first prompt's first 40
-  characters, else "New session". `refineName()` reads the transcript's title first and asks Haiku only when there is
-  no rename, custom title, auto name or stored title.
+  characters, else "New session". `refineName()` asks Haiku only when there is no
+  rename, custom or inherited title, auto name or stored title, and reads the transcript's title before asking and again
+  before using the answer (`askName()`).
 - Claude Code writes a custom title as a `custom-title` transcript line, which the SDK does not stream: `Session.load()`
   reads the last one, then `TitleTail` reads on from there while the session is open (every second in a turn, every 5 s
   idle; `followLine()` for a followed one). `ai-title` lines are ignored.
-- A title belongs to one transcript: a new conversation id drops it and reads its own (`Session.bindId()`). Continue
-  on..., Continue here and a rewind keep it as `Lane.inheritedTitle` (saved), shown until the new conversation has a
-  title of its own; /clear or loading another conversation drops it.
+- A title belongs to one transcript: on a new conversation id `Session.bindId()` moves it to `State.inheritedTitle` and
+  reads the new transcript's own. So Continue here and a rewind keep the name, and Continue on... passes it to the new
+  session (`addLane()`); it is saved, and shown until the conversation has a title of its own. Every engine's `reset()`
+  (/clear, typed or from a menu) drops it, and `load()` drops it once the other conversation is bound: a failed resume
+  keeps it.
 - Swatch: when a rename or custom title opens with exactly one emoji, `LaneSummary.swatch` has it (`splitSwatch()`).
-  It leads the rail row and the strip's short name (`src/core/rowname.ts`). `LaneSummary.name` keeps the emoji,
+  It leads the rail row and the strip's short name, there with two letters, or one of a wide script (`src/core/rowname.ts`). `LaneSummary.name` keeps the emoji,
   so the pane header, window title, hover card and search show it too. It never changes the tab colour.
 - Each Claude process gets `QUILL_LANE=<id>` plus the account's env, so hooks and scripts can tell
   which session they run in.
@@ -171,7 +174,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
 - Strip (`StripItem`, design W5, 2026-12-08; numbers and labels 2026-12-22): `Wait N` in coral on top while something needs
   you (a click goes to the next, as Ctrl+J), then each project
   group under its short name and a rule in its colour (`sw-head`; your name and colour for it when set), and per session
-  its Ctrl number (`·` past 9, underlined when pinned), the first four letters of its name (`stripLabel()`; its swatch and two letters when it has one) and the app's
+  its Ctrl number (`·` past 9, underlined when pinned), the first four letters of its name (`stripLabel()`; its swatch and one or two letters when it has one) and the app's
   Fine wave five cells long as the second half of the row (`StripWave`, `railKind()` picks the drawing, `railFrames()` in `src/core/wave.ts`
   draws it, 120 ms a frame; design round 4, 2026-12-09): working rolls; background (agents or shells after the turn) a
   lower roll, dimmed; compacting every bar up, pressed in from both ends nearly flat and back; needs you a knock (every

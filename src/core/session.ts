@@ -225,8 +225,7 @@ export class Session implements Engine {
   ) {
     const mode = opts.mode ?? settingsMode(cwd);
     this.ctxSteps = new CtxSteps(cwd);
-    // Followed: followLine() reads the titles.
-    this.titles = new TitleTail(cwd, (t) => this.takeTitle(t) && this.emit(), (n) => !this.follower && (this.state.busy || n % 5 === 0));
+    this.titles = new TitleTail(cwd, (t) => this.takeTitle(t) && this.emit(), (n) => this.state.busy || n % 5 === 0);
     this.state = {
       ...fresh(),
       model: 'default',
@@ -369,7 +368,7 @@ export class Session implements Engine {
     this.disposed = true;
     this.stopFollow();
     this.stopLiveTail();
-    this.titles.bind();
+    this.titles.close();
     clearTimeout(this.autoTimer);
     clearTimeout(this.noticeTimer);
     clearInterval(this.quietTimer);
@@ -515,7 +514,7 @@ export class Session implements Engine {
     if (this.state.busy && !this.state.follow) return;
     this.stopFollow();
     this.stopLiveTail();
-    this.titles.bind();
+    this.titles.unbind();
     clearTimeout(this.autoTimer);
     this.closeQuery();
     this.resumePlan = undefined;
@@ -552,7 +551,7 @@ export class Session implements Engine {
    * Load a saved session's transcript and continue it on the next prompt. With follow, another process
    * (the terminal) is still writing it: show it read-only and stream its new lines in (live follow).
    */
-  async load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>) {
+  async load(sessionId: string, when?: number, plan?: ResumePlan & { detached?: boolean }, follow?: FollowSource | Promise<FollowSource | undefined>, inheritedTitle?: string) {
     if (this.follower) {
       // Switching away from a followed conversation (or re-reading it after the file was cut short).
       this.stopFollow();
@@ -618,6 +617,7 @@ export class Session implements Engine {
     this.state.loading = loading; // reset dropped it; still loading until the transcript is in
     const fallback = new Date(when ?? Date.now());
     this.bindId(sessionId, extras.readTo);
+    this.state.inheritedTitle = inheritedTitle;
     let prev: string | undefined;
     let sig: FollowSig | undefined;
     let safe: string | undefined;
@@ -783,7 +783,10 @@ export class Session implements Engine {
       if (cut >= 0) this.state.entries = this.state.entries.slice(0, cut);
       this.resumePlan = { sessionId: plan.sessionId, at: plan.at, fork: plan.fork };
       this.lastChainUuid = plan.at;
-      if (plan.detached) this.bindId(undefined);
+      if (plan.detached) {
+        this.state.title = undefined; // not inherited: a fork made with forkFrom() has its own name
+        this.bindId(undefined);
+      }
     }
     this.push({ kind: 'info', at: new Date(), text: plan ? (plan.fork && !plan.at ? 'Forked: your next prompt starts a copy, the original stays as it is' : 'Restored to the rewind point') : 'Resumed conversation' });
     this.emit();
@@ -1029,12 +1032,15 @@ export class Session implements Engine {
     return changed;
   }
 
-  /** The only way to change sessionId: a title belongs to one transcript, and a fork's file may have none. */
+  /** The only way to change sessionId: a title belongs to one transcript, and a fork's file may have none. The old
+   *  one is inherited; a new conversation goes through reset(), which leaves none. */
   private bindId(id: string | undefined, readTo = 0) {
     if (this.state.sessionId === id) return;
     this.state.sessionId = id;
+    this.state.inheritedTitle = this.state.title ?? this.state.inheritedTitle;
     this.state.title = undefined;
-    this.titles.bind(id, readTo);
+    if (id) this.titles.bind(id, readTo);
+    else this.titles.unbind();
   }
 
   /** state.title is up to date with the transcript once this settles. */
@@ -1101,6 +1107,7 @@ export class Session implements Engine {
 
   private startFollow(init: Omit<Follower, 'watchers' | 'watchingSub' | 'timer' | 'reading' | 'again' | 'runWrite'>) {
     this.stopLiveTail();
+    this.titles.unbind(); // followLine() reads them now
     const f: Follower = {
       ...init,
       runWrite: 0,
@@ -1165,6 +1172,7 @@ export class Session implements Engine {
     const f = this.follower;
     if (!f) return;
     this.follower = undefined;
+    if (this.state.sessionId) this.titles.bind(this.state.sessionId, f.offset);
     clearInterval(f.timer);
     clearTimeout(f.soon);
     for (const w of f.watchers) {
@@ -1198,7 +1206,7 @@ export class Session implements Engine {
         if (r.size < f.offset) {
           // Cut short or replaced: read it again from the start.
           const id = this.state.sessionId;
-          if (id) void this.load(id, undefined, undefined, f.source);
+          if (id) void this.load(id, undefined, undefined, f.source, this.state.inheritedTitle);
           return;
         }
         if (r.lines.length) f.lastWrite = Math.max(f.lastWrite, r.mtime);
