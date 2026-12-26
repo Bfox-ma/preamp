@@ -140,6 +140,7 @@ back from the end of the transcript instead of copying it.
 | `src/core/app.ts` | `APP_NAME` | ADR 0003 |
 | `src/core/viewprefs.ts` | the Details rack's shape (`DETAILS_UNITS`, `DETAILS_PRESETS`, `detailsRack()` checks what is stored, `movedUnit()`, `presetOf()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/gitinfo.ts` | Details' Git unit: `parseGitStatus()`, `parseGitLog()`, what each action runs (`GIT_ARGS`, no push) | [sessions-and-panes](systems/sessions-and-panes.md) |
+| `src/core/now.ts` | shared session summary for Details and summary cards: task progress, active agents, servers, changes and waiting status | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/scripts.ts` | Details' Scripts unit: what package.json, a Makefile and poe can run (`projectScripts()`) | [sessions-and-panes](systems/sessions-and-panes.md) |
 | `src/core/themes.ts` | Studio's Display, Chassis and Glow ids and their checks (`validDisplay()`, `knownDisplay()`), the Custom Display's variables (`customDisplayVars()`) | [accounts-and-limits](systems/accounts-and-limits.md) |
 | `src/core/acpEngine.ts` | the Antigravity engine (`AcpEngine`): one `agy acp` (Agent Client Protocol) per session, session/update mapped onto the transcript, permission requests as boxes, the app's tools over the MCP bridge, resume via session/load, /compact (`compact()`), forks, `listThreads()` from session/list; `winPath()`, `textHunks()` | [antigravity-plan](antigravity-plan.md) |
