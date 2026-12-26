@@ -1062,6 +1062,7 @@
 :root[data-theme="night"] .pcd-code :is(.peek-dn, .peek-dim) { color: var(--ink-3); }
 :root[data-theme="night"] .pcd-code .peek-dl.add { color: var(--success); }
 :root[data-theme="night"] .pcd-dim { font: 400 12px/18px var(--ui-font); color: var(--ink-3); }
+:root[data-theme="night"] .pcd-path { margin-top: -4px; overflow-wrap: anywhere; }
 :root[data-theme="night"] .pcd .now-bar { height: 3px; margin: 2px 0 0; }
 :root[data-theme="night"] .pcd-agents { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 :root[data-theme="night"] .pcd-agents > li:not(.pcd-dim) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 8px; font: 400 13px/18px var(--ui-font); color: var(--ink-1); }

@@ -20,7 +20,7 @@ import { setChatLanes } from './Renderers';
 import { CLOSE_SESSION_EVENT } from './SessionMenu';
 import { FIXED_LOOK, PaneDisplay, useDisplayScope } from './Themes';
 import { Modal, ModalClose, TO_SESSIONS, getWrap, setWrap } from './ui';
-import { focusSession, setFocusHook } from './instant';
+import { focusSession, setFocusHook, stampMove } from './instant';
 import { MenuBar, type MenuApp } from './MenuBar';
 import type { EntriesPatch, LaneSummary, LanesWire, WireState } from '../../main/index';
 import type { Entry } from '../../core/session';
@@ -1655,12 +1655,14 @@ export function App() {
     const move = (ev: PointerEvent) => {
       const v = axis === 'x' ? (ev.clientX - r.left - pl) / Math.max(1, r.width - pl - pr) : (ev.clientY - r.top) / Math.max(1, r.height - pb);
       last = { ...last, [axis]: snapSplit(v) };
+      stampMove();
       setPaneSplit(last);
     };
     const up = () => {
       bar.removeEventListener('pointermove', move);
       bar.removeEventListener('pointerup', up);
       bar.removeEventListener('pointercancel', up);
+      stampMove();
       store.set(PANE_SPLIT_KEY, JSON.stringify(last));
     };
     bar.addEventListener('pointermove', move);

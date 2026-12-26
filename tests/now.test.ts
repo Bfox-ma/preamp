@@ -227,5 +227,6 @@ test('showsAll: answerable on a card only with everything on it', () => {
   assert.equal(showsAll('Edit', {}, { hunks: [{}], cut: 3 }), false);
   assert.equal(showsAll('Edit', {}, ask), false, 'the text was not found in the file');
   assert.equal(showsAll('Grep', { pattern: 'a' }, ask), true);
+  assert.equal(showsAll('WebFetch', { url: 'https://a.example', prompt: 'x' }, { ...ask, body: 'https://a.example' }), false, 'its prompt is not on the card');
   for (const tool of ['NotebookEdit', 'EnterPlanMode', 'mcp__linear__create_issue', 'spawn_agent']) assert.equal(showsAll(tool, {}, ask), false, tool);
 });

@@ -26,14 +26,15 @@ the + menu or Ctrl+Shift+M turn it on and off; Esc ends it when nothing else wan
 - Your dividers' ratios are left alone, and are back when it ends.
 - A card shows the state, then one thing by state: the plan's step and two agents, the exact request with Allow once and Review, the result, or the
   error; context and changed lines at its foot. No transcript, no steps already done, no model controls.
-- Allow once is there only for a request the sidebar's preview card would answer too, and only when the card shows all of it (`showsAll()`): a command, URL or
-  new file in full, an edit with every changed line, a read or a search. A longer command or edit is drawn as far as it goes, with "Review to see all of it"; an MCP tool, a notebook edit
-  and anything else has only Review, which goes to the window.
+- Allow once is there only for a request the sidebar's preview card would answer too, and only when the card shows all of it (`showsAll()`). What writes or runs
+  must be shown whole: a command in full, a new file with its path and its text, an edit with its path and every changed line. Lookups that only read (Read, Glob, Grep, WebSearch) are allowed from their line. A longer command
+  or edit is drawn as far as it goes, with "Review to see all of it"; a fetch (its prompt is not shown), an MCP tool, a notebook edit and anything else has only Review, which goes to the window.
 - A finished card has the first two sentences of the reply, about 200 characters. A new session's card says only "Ready".
 - The session's pane stays mounted behind its card, so its draft and reading position are kept.
 
-**Answers are for what was on screen when you pressed.** The boxes and the cards share one guard (`useAnswerGuard()`): an answer counts once its request, and the windows, have stood
-still for 450 ms, from a press that began after that, on that very request (every request of a batch, that page of a question). The second click of a double-click and a held key answer nothing.
+**Answers are for what was on screen when you pressed.** The boxes, the summary cards and the sidebar's preview card share one guard (`useAnswerGuard()`): an answer counts once its request, and the windows, have stood
+still for 450 ms, from a press that began after that, on that very request (a batch's requests and which of them are ticked, that page of a question). A layout change and a dragged divider both move the windows.
+The second click of a double-click and a held key answer nothing.
 Plan mode is never answered outside its box, whose yes also sets the mode. The sidebar's preview card used to offer Yes for entering it: that was a mistake, and is gone there too.
 
 **Motion.** A layout change moves windows by their real width and height in the window spring (262 ms). What is inside is at its final width from the first frame and wraps once.

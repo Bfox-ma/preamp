@@ -3,7 +3,7 @@
 import React, { useSyncExternalStore } from 'react';
 import type { LaneSummary, WireState } from '../../main/index';
 import { ASK_BODY_MAX, diffLine, planLine, resultText, showsAll } from '../../core/now';
-import { agentLabel, engineLabel } from '../../core/tools';
+import { agentLabel, engineLabel, relPath } from '../../core/tools';
 import { useTick } from './Agents';
 import { ago, clock, elapsed, meterTone, stepWords } from './common';
 import type { Draft } from './Composer';
@@ -42,10 +42,13 @@ function Needs({ s, me, onReview }: { s: WireState; me: LaneSummary; onReview: (
   // The two arrive apart: what is drawn (ask) must be of the request that is judged (pending).
   const whole = !!ask && !!p && p.id === me.waitingId && showsAll(p.tool, input, ask);
   const cut = (ask?.body?.length ?? 0) >= ASK_BODY_MAX;
-  const line = ask?.body || ask?.arg;
+  const file = input.file_path ?? input.notebook_path;
+  const path = typeof file === 'string' && p && /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(p.tool) ? relPath(file, s.root) : '';
+  const line = ask?.body || (path ? '' : ask?.arg);
   return (
     <>
       <p className="pcd-main">{title}</p>
+      {path && <p className="pcd-dim pcd-path"><Breaks text={path} /></p>}
       {ask && (ask.hunks?.length ? <div className="pcd-code"><DiffLines ask={ask} /></div> : line && <code className="pcd-code"><Breaks text={line} />{cut && '\u2026'}</code>)}
       {ask && !whole && <p className="pcd-dim">Review to see all of it</p>}
       {me.waitingMore > 0 && <p className="pcd-dim">{me.waitingMore} more after this one</p>}

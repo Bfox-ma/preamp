@@ -10,6 +10,7 @@ import { colorCss, colorSolid, colorStops } from '../../core/app';
 import { limitAccounts } from './Accounts';
 import { meterTone, nearLimit, shortAccount } from './common';
 import { bgLive, shownStatus } from '../../core/railorder';
+import { useAnswerGuard } from './instant';
 
 export { bgLive };
 
@@ -295,6 +296,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, notes }: 
     };
   }, [l.id, editedKey]);
   const { ask, answer, options } = askAnswers(l);
+  const guard = useAnswerGuard(`${l.id}:${l.waitingId}`);
   const readOnly = !!l.following;
   const bg = bgLive(l);
   const wf = l.workflow;
@@ -409,7 +411,7 @@ export function PreviewCard({ l, index, onOpen, onBeside, close, acct, notes }: 
             <>
               <div className="peek-acts">
                 {options.map((o, i) => (
-                  <button key={o.label} className={`peek-btn${i === 0 ? ' primary' : ''}`} onClick={o.run}>
+                  <button key={o.label} className={`peek-btn${i === 0 ? ' primary' : ''}`} onClick={(e) => guard.may(e) && o.run()}>
                     {o.label} <span className="peek-n">{i + 1}</span>
                   </button>
                 ))}

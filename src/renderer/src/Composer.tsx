@@ -1478,6 +1478,8 @@ export const Composer = React.memo(function Composer({
   // ---- keys
   const onKeyDown = (ev: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (ev.nativeEvent.isComposing) return;
+    // Held Enter: it may have gone down on something else (WaitingMark), whose press brought the keyboard here.
+    if (ev.repeat && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && actionOf(ev, 'Chat') !== 'chat:newline') return ev.preventDefault();
     const t = ev.currentTarget;
     const v = t.value;
     const i = t.selectionStart;

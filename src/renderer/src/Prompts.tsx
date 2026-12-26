@@ -355,7 +355,7 @@ function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<strin
   useEffect(() => {
     if (!armed || !enabled) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.isComposing || !guard.ready() || document.querySelector('[aria-modal="true"]')) return; // a dialog owns the keyboard
+      if (ev.isComposing || document.querySelector('[aria-modal="true"]')) return; // a dialog owns the keyboard
       const el = ev.target as HTMLElement | null;
       if (!(el === document.body || (el && box.current?.contains(el)))) return;
       // The box's own answer line handles its keys (Enter sends, Esc goes back to the menu).
@@ -370,6 +370,8 @@ function useCardKeys(box: React.RefObject<HTMLElement | null>, map: Record<strin
       else if (ev.shiftKey) return;
       else k = ev.key.toLowerCase();
       const fn = ref.current[k];
+      // Arrows move the cursor and Space ticks a row: neither answers, and a tick disarms.
+      if (!guard.ready() && k !== ' ' && !k.startsWith('arrow')) return;
       if (fn) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -431,6 +433,7 @@ function AnswerLine({
       onChange={(e) => setV(e.target.value)}
       onPaste={images?.onPaste}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
         if (images?.onKey(e, v)) {
           e.preventDefault();
           e.stopPropagation();
@@ -1095,6 +1098,7 @@ function ToolCard({ p, waiting, respond, active = true, root, home, agent = 'Cla
                     before: "Yes, and don't ask again for ",
                     after: ' commands',
                     onKey: (e: React.KeyboardEvent<HTMLInputElement>) => {
+                      if (e.nativeEvent.isComposing) return;
                       const k = e.key;
                       if (k === 'Enter' || k === 'Escape' || k === 'ArrowUp' || k === 'ArrowDown' || k === 'Tab') {
                         e.preventDefault();
@@ -2242,7 +2246,7 @@ function BatchCard({ p, asks, laneId, respond, active = true, root, waiting, onO
       Escape: denyAll,
     },
     active,
-    asks.map((a) => a.id).join(),
+    `${asks.map((a) => a.id)}|${bulk.map((a) => a.id)}`,
   );
   const agents = new Set(asks.map((a) => a.agent ?? 'main')).size;
   const oldest = Math.min(...asks.map((a) => a.since ?? Date.now()));

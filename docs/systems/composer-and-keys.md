@@ -29,7 +29,7 @@ busy, it interrupts. From other text fields, Esc and Ctrl+C need a second press 
 
 | Feature | Where |
 |---|---|
-| Enter sends; while busy it steers the running turn (priority 'next': folded in at the next tool step, never 'now', which interrupts; `scripts/check-steer.ts` checks it against the real CLI); `\`+Enter, Shift+Enter, Ctrl+J newline | `Composer`, `Session.send()` |
+| Enter sends (a held one, repeating, does not); while busy it steers the running turn (priority 'next': folded in at the next tool step, never 'now', which interrupts; `scripts/check-steer.ts` checks it against the real CLI); `\`+Enter, Shift+Enter, Ctrl+J newline | `Composer`, `Session.send()` |
 | Readline: Ctrl+A/E/U/K/W/Y, Alt+B/F/D; Ctrl+R reverse search | `Composer` |
 | History: Up/Down over Claude Code's `~/.claude/history.jsonl` for the folder (read only; only the appended part is read again, the folder's list is cached until the file grows) | `promptHistory()` in `src/main/conversations.ts` |
 | Images: paste, drop, Alt+V; `[Image #N]` token with thumbnail; Backspace removes | `toPromptImage()`, `Session.content()` |

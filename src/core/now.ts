@@ -173,15 +173,14 @@ export function resultText(entries: readonly ({ kind: string; text?: string } | 
 export const ASK_BODY_MAX = 600;
 /**
  * Whether a card that draws `ask` shows all that a yes would allow; else it only leads to the full box. An MCP tool's
- * line has three of its arguments, a notebook edit none of its text.
+ * line has three of its arguments, a notebook edit none of its text, a fetch not what it asks of the page. Lookups that
+ * only read here pass on their line.
  */
 export function showsAll(tool: string, input: Record<string, unknown>, ask: { body?: string; hunks?: readonly unknown[]; cut: number }): boolean {
   switch (tool) {
     case 'Bash':
     case 'PowerShell':
       return !!ask.body && ask.body.length < ASK_BODY_MAX && ask.body === input.command;
-    case 'WebFetch':
-      return !!ask.body && ask.body.length < ASK_BODY_MAX && ask.body === input.url;
     case 'Write':
       return !!ask.body && ask.body.length < ASK_BODY_MAX && ask.body === input.content;
     case 'Edit':

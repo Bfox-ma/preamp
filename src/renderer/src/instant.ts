@@ -133,47 +133,59 @@ export const stampMove = () => (moves++, moveSubs.forEach((f) => f()));
 const subscribeMoves = (fn: () => void) => (moveSubs.add(fn), () => void moveSubs.delete(fn));
 export type AnswerGuard = { armed: boolean; ready: () => boolean; may: (e: React.MouseEvent) => boolean };
 /**
- * what: names everything the answer would cover (request id, every id of a batch, the page of a question); a change
- * arms it anew. may(): the press began while armed for this very `what`, and is no second click of a double-click: a
+ * what: names everything the answer would cover (request id, every id of a batch and the ticked ones, the page of a
+ * question); a change arms it anew, one back to what was armed before too. may(): the press began while armed for this very `what`, and is no second click of a double-click: a
  * press held from before, or let go on another request, answers nothing.
  */
 export function useAnswerGuard(what: string, on = true): AnswerGuard {
-  const key = `${what}#${useSyncExternalStore(subscribeMoves, () => moves)}`;
-  const [armedFor, setArmedFor] = useState<string>();
+  const now = `${on}#${what}#${useSyncExternalStore(subscribeMoves, () => moves)}`;
+  const gen = useRef({ now, n: 0 });
+  if (gen.current.now !== now) gen.current = { now, n: gen.current.n + 1 };
+  const key = gen.current.n + 1;
+  const [armedFor, setArmedFor] = useState<number>();
   useEffect(() => {
     if (!on) return setArmedFor(undefined);
     const t = setTimeout(() => setArmedFor(key), ANSWER_MS);
     return () => clearTimeout(t);
   }, [key, on]);
   const armed = on && armedFor === key;
-  /** What an answer is good for now; '' while it is good for nothing. */
-  const live = useRef('');
-  live.current = armed ? key : '';
-  const pressed = useRef('');
-  /** Enter or Space held on a button; undefined for a click that came from no key (a screen reader's). */
-  const held = useRef<string>(undefined);
+  /** What an answer is good for now; 0 while it is good for nothing. */
+  const live = useRef(0);
+  live.current = armed ? key : 0;
+  const pressed = useRef(0);
+  /** Enter and Space while down, by key. None at a click: it came from no key (a screen reader's). */
+  const held = useRef(new Map<string, { at: number }>());
   useEffect(() => {
     const press = () => void (pressed.current = live.current);
     const down = (e: KeyboardEvent) => {
-      if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) held.current = live.current;
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (!e.repeat) held.current.set(e.code, { at: live.current });
+      else if (!held.current.has(e.code)) held.current.set(e.code, { at: 0 }); // down since before this was here
     };
-    // Space clicks after its keyup.
-    const up = () => void setTimeout(() => (held.current = undefined));
+    // Its own keyup alone, and after the click that a Space makes on it.
+    const up = (e: KeyboardEvent) => {
+      const h = held.current.get(e.code);
+      if (h) setTimeout(() => held.current.get(e.code) === h && held.current.delete(e.code));
+    };
+    const blur = () => held.current.clear(); // the keyup goes to another window
     window.addEventListener('pointerdown', press, true);
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);
+    window.addEventListener('blur', blur);
     return () => {
       window.removeEventListener('pointerdown', press, true);
       window.removeEventListener('keydown', down, true);
       window.removeEventListener('keyup', up, true);
+      window.removeEventListener('blur', blur);
     };
   }, []);
   const [fns] = useState(() => ({
     ready: () => !!live.current,
     may: (e: React.MouseEvent) => {
-      const from = e.detail ? pressed.current : (held.current ?? live.current);
-      pressed.current = '';
-      return !!live.current && e.detail < 2 && from === live.current;
+      const from = pressed.current;
+      pressed.current = 0;
+      if (!live.current || e.detail > 1) return false;
+      return e.detail ? from === live.current : [...held.current.values()].every((h) => h.at === live.current);
     },
   }));
   return { armed, ...fns };
