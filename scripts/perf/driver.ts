@@ -1,4 +1,4 @@
-// Real key and mouse input on the demo's windows, for the probes (probe-windows.ts, probe-meters.ts).
+// Real key and mouse input on the demo's windows, for the probes (probe-windows.ts, probe-meters.ts, probe-skills.ts).
 import { sleep } from './cdp';
 import type { App } from './launch';
 
