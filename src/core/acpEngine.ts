@@ -17,10 +17,11 @@ import { PLAN_ASK, reviewPlan, stripPlanAsk } from './planreview.js';
 import { sharedCommands, sharedPrompt, shownCall, type Playbook } from './playbooks.js';
 import { AutoContinue, CONTINUE_TEXT } from './autocontinue.js';
 import { DraftEdits, draftOf } from './draft.js';
-import { ALL_CAPABILITIES, carriedText, draftIn, takeQueued, transcriptText, workSoFar, type Capability, type Engine } from './engine.js';
+import { ALL_CAPABILITIES, carriedText, draftIn, takeQueued, transcriptText, workSoFar, type Capability, type Engine, type SendOpts } from './engine.js';
 import { agyMcpFiles, parseAgyMcp, readMcp } from './mcpconfig.js';
 import { serveMcp, type Bridge, type McpLike } from './mcpBridge.js';
 import type { AccountSummary, AgentItem, ContextReport, Decision, Entry, McpServer, Pending, PromptImage, ResumePlan, State, ToolCall } from './session.js';
+import { OwnTurn } from './ownturn.js';
 import { setCallProgress } from './state.js';
 import { ThoughtAcc } from './thought.js';
 import { thoughtPreview } from './turns.js';
@@ -169,6 +170,9 @@ export class AcpEngine implements Engine {
   private ready?: Promise<void>;
   private sid?: string;
   private turnStarted = 0;
+  /** Bumped when a turn starts and when it ends: whether the one an await belongs to is still on. */
+  private turnSeq = 0;
+  private own = new OwnTurn();
   private nextEntryId = 1;
   private nextPromptId = 1;
   private prompts: Pending[] = [];
@@ -399,9 +403,13 @@ export class AcpEngine implements Engine {
 
   // ---------------------------------------------------------------- turns
 
-  async send(text: string, opts: { queue?: boolean; auto?: boolean; images?: PromptImage[]; quiet?: boolean } = {}): Promise<void> {
+  async send(text: string, opts: SendOpts = {}): Promise<void> {
     const t = text.trim();
     if (!t && !opts.images?.length) return;
+    if (opts.turn) {
+      await this.own.send(t, opts.turn, this.state.queue, this.state.busy || !!this.prompts.length, () => this.send(t));
+      return this.emit();
+    }
     if (this.opts.noClaude) {
       this.push({ kind: 'user', at: new Date(), text: t });
       this.push({ kind: 'info', at: new Date(), text: `${this.opts.noClaude}: Antigravity not started`, tone: 'notice' });
@@ -422,6 +430,8 @@ export class AcpEngine implements Engine {
     const tag = ctx && !t.startsWith('/') && !opts.auto && !opts.quiet;
     const body = expanded ?? (tag ? `${ctx}\n${t}` : t);
     const entry: Entry | undefined = opts.quiet ? undefined : this.push({ kind: 'user', at: new Date(), text: t, ...(thumbs.length ? { images: thumbs } : {}) });
+    const turn = ++this.turnSeq;
+    this.own.start(t);
     this.state.lastPrompt = t;
     this.state.suggestion = undefined;
     this.state.busy = true;
@@ -438,12 +448,14 @@ export class AcpEngine implements Engine {
       if (entry?.id !== undefined) { const k = keyOfEntry(this.state.entries, entry.id); if (k) await this.cp?.snapshot(k); }
       sid = await this.ensureSession();
     } catch (e) {
+      if (turn !== this.turnSeq) return;
       return this.endTurn('failed', (e as Error).message);
     }
+    if (turn !== this.turnSeq) return; // stopped before it reached agy
     // A slash command goes first and alone, as typed: agy expands its own commands from the text.
     const brief = this.briefPending && !body.startsWith('/') ? this.opts.systemAppend?.() : undefined;
     this.briefPending = false;
-    const extra = [this.opts.planReview && this.state.mode === 'plan' && !body.startsWith('/') ? PLAN_ASK : '', this.opts.promptContext?.(t), opts.quiet || t.startsWith('/') ? '' : this.drafts.take((id) => draftIn(this.state.entries, id)), ...this.shellContext.splice(0), ...this.tell.splice(0)].filter(Boolean).join('\n\n');
+    const extra = [this.opts.planReview && this.state.mode === 'plan' && !body.startsWith('/') && !this.own.running ? PLAN_ASK : '', this.opts.promptContext?.(t), opts.quiet || t.startsWith('/') ? '' : this.drafts.take((id) => draftIn(this.state.entries, id)), ...this.shellContext.splice(0), ...this.tell.splice(0)].filter(Boolean).join('\n\n');
     const seed = this.seed && !body.startsWith('/') ? this.seed : undefined;
     const seedFrom = this.seedFrom;
     const seedWork = this.seedWork;
@@ -453,13 +465,14 @@ export class AcpEngine implements Engine {
     const prompt = [...(full ? [{ type: 'text', text: full }] : []), ...images.map((i) => ({ type: 'image', mimeType: i.mediaType, data: i.data }))];
     this.srv!.request('session/prompt', { sessionId: sid, prompt }).then(
       (r: any) => {
+        if (turn !== this.turnSeq) return;
         const u = r?.usage;
         if (typeof u?.totalTokens === 'number') this.state.totalTokens += u.totalTokens;
         if (typeof u?.outputTokens === 'number') this.state.turnTokens = u.outputTokens;
         const why = r?.stopReason;
         this.endTurn(why === 'cancelled' ? 'interrupted' : why === 'refusal' ? 'failed' : 'completed', why === 'refusal' ? 'The model refused this request.' : undefined);
       },
-      (e: Error) => this.endTurn('failed', e.message),
+      (e: Error) => void (turn === this.turnSeq && this.endTurn('failed', e.message)),
     );
   }
 
@@ -513,6 +526,8 @@ export class AcpEngine implements Engine {
   private async compact(cmd: string) {
     const job = (this.compaction = new AbortController());
     this.push({ kind: 'cmd', at: new Date(), text: 'Compacting conversation…', cmd });
+    this.turnSeq++;
+    this.own.start(cmd);
     this.state.busy = this.state.compacting = true;
     this.state.startedAt = this.turnStarted = Date.now();
     this.state.turnError = undefined;
@@ -552,6 +567,10 @@ export class AcpEngine implements Engine {
     this.compaction = undefined;
     this.closeMsg();
     this.dropThinking();
+    this.turnSeq++;
+    this.own.compacted = how === 'done';
+    this.own.end(how === 'done' ? 'ok' : how === 'cancelled' ? 'stopped' : 'failed');
+    if (how === 'cancelled') this.own.leave(this.state.queue, 'stopped');
     this.state.busy = this.state.compacting = false;
     this.state.startedAt = undefined;
     if (how === 'cancelled') this.push({ kind: 'info', at: new Date(), text: 'Compaction canceled.', tone: 'notice' });
@@ -568,13 +587,14 @@ export class AcpEngine implements Engine {
     this.tell.push(text);
   }
   dropNote(text: string): boolean {
-    if (!this.state.queue.length) return false;
+    if (!this.state.queue.length || this.state.queue.at(-1) === this.own.waiting) return false;
     this.state.queue[this.state.queue.length - 1] += `\n\n${text}`;
     this.emit();
     return true;
   }
   unqueue(i: number) {
     this.state.queue.splice(i, 1);
+    this.own.check(this.state.queue);
     this.emit();
   }
 
@@ -588,7 +608,11 @@ export class AcpEngine implements Engine {
 
   /** Send what queued meanwhile, a slash command by itself; the rest waits when that starts a turn. */
   private async flush() {
-    while (!this.disposed && !this.state.busy && this.state.queue.length) await this.send(takeQueued(this.state.queue));
+    while (!this.disposed && !this.state.busy && this.state.queue.length) {
+      const sent = this.send(takeQueued(this.state.queue, this.own.waiting));
+      this.own.check(this.state.queue, 'failed');
+      await sent;
+    }
   }
 
   private endTurn(status: 'completed' | 'interrupted' | 'failed', error?: string) {
@@ -609,6 +633,10 @@ export class AcpEngine implements Engine {
     const limited = status === 'failed' && !!error && LIMIT_RE.test(error);
     const now = new Date();
     this.push({ kind: 'turn', at: now, text: cliDuration(Date.now() - this.turnStarted), end: now.getTime() });
+    this.turnSeq++;
+    this.own.end(status === 'interrupted' ? 'stopped' : status === 'failed' ? 'failed' : 'ok');
+    if (status === 'interrupted') this.own.leave(this.state.queue, 'stopped');
+    else if (limited) this.own.leave(this.state.queue, 'failed');
     this.state.busy = false;
     this.state.startedAt = undefined;
     if (status === 'completed' && this.opts.planReview && !this.disposed) reviewPlan(this);
@@ -813,6 +841,8 @@ export class AcpEngine implements Engine {
     this.state.pending = this.prompts[0];
     this.state.waiting = Math.max(0, this.prompts.length - 1);
     this.state.queued = this.prompts.slice(1, 9);
+    // As in CodexEngine: a box with no turn running.
+    if (!this.prompts.length && !this.state.busy && this.own.waiting) setImmediate(() => !this.prompts.length && void this.flush());
   }
 
   private clearPrompts() {
@@ -970,6 +1000,7 @@ export class AcpEngine implements Engine {
   resets = 0;
   reset() {
     this.resets++;
+    this.own.forget();
     this.interrupt();
     this.clearPrompts();
     this.auto.cancel(true);
@@ -1028,6 +1059,7 @@ export class AcpEngine implements Engine {
     this.briefPending = true;
     this.state.entries = before;
     this.state.queue = [];
+    this.own.forget();
     this.push({ kind: 'info', at: new Date(), text: 'Rewound the chat to here. Antigravity continues in a new conversation that starts with the part before here as context.' });
     this.emit();
     return e.text;
@@ -1053,6 +1085,7 @@ export class AcpEngine implements Engine {
 
   dispose() {
     this.disposed = true;
+    this.own.forget();
     this.auto.stop();
     this.compaction?.abort();
     this.clearPrompts();

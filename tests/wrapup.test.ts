@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compactCommand, HANDOFF, KEEP, reduceWrapup, statusLine } from '../src/core/wrapup';
+import { CODEX_COMPACT_PROMPT, compactCommand, endNote, HANDOFF, KEEP, reduceWrapup, statusLine } from '../src/core/wrapup';
 import type { WrapupEvent, WrapupState } from '../src/core/wrapup';
 
 const idle: WrapupState = { phase: 'idle' };
@@ -55,8 +55,8 @@ test('a failed handoff does not compact', () => {
   assert.deepEqual(step(writing, ended('note', 'failed')), { state: { phase: 'failed' } });
 });
 
-test('a stopped compact fails the wrap-up', () => {
-  assert.deepEqual(step(compactStarted, ended('compact', 'stopped')), { state: { phase: 'failed' } });
+test('a stopped compact is stopped, not failed', () => {
+  assert.deepEqual(step(compactStarted, ended('compact', 'stopped')), { state: { phase: 'stopped' } });
 });
 
 test('a failed compact fails the wrap-up', () => {
@@ -73,14 +73,29 @@ test('an intervening queued user turn cannot complete or replace the handoff', (
   assert.equal(step(note.state, ended('note')).effect?.type, 'sendCompact');
 });
 
+test('Stop while the note is written: no compact, however the note ends', () => {
+  const stopping = step(writing, { type: 'stop' });
+  assert.deepEqual(stopping, { state: { ...writing, stopping: true } });
+  assert.deepEqual(step(stopping.state, ended('note')), { state: { phase: 'stopped' } });
+  for (const state of [idle, queued, compactStarted]) assert.deepEqual(step(state, { type: 'stop' }), { state }, state.phase);
+});
+
+test('a prompt that never became a turn ends the wrap-up; a late word of it does not', () => {
+  assert.deepEqual(step(queued, { type: 'turnDropped', outcome: 'stopped' }), { state: { phase: 'stopped' } });
+  assert.deepEqual(step(handoff, { type: 'turnDropped', outcome: 'failed' }), { state: { phase: 'failed' } });
+  assert.deepEqual(step(compacting, { type: 'turnDropped', outcome: 'stopped' }), { state: { phase: 'stopped' } });
+  for (const state of [idle, writing, compactStarted]) assert.deepEqual(step(state, { type: 'turnDropped', outcome: 'failed' }), { state }, state.phase);
+});
+
 const statuses = [
   [idle, ''],
   [queued, 'Waiting for this step to finish'],
   [writing, 'Writing a handoff note'],
+  [compacting, 'Waiting for this step to finish'],
   [compactStarted, 'Compacting with Claude'],
   [{ phase: 'done' }, ''],
-  [{ phase: 'stopped' }, 'Handoff stopped'],
-  [{ phase: 'failed' }, 'Wrap-up failed'],
+  [{ phase: 'stopped' }, ''],
+  [{ phase: 'failed' }, ''],
 ] satisfies [WrapupState, string][];
 
 test('closing the session returns every phase to idle and ignores late turn events', () => {
@@ -115,5 +130,17 @@ test('compact instructions are sent only to engines that accept them', () => {
 
 test('the status line reflects each phase and names the compacting engine', () => {
   for (const [state, line] of statuses) assert.equal(statusLine(state, 'Claude'), line, state.phase);
-  assert.equal(statusLine(compacting, 'Codex'), 'Compacting with Codex');
+  assert.equal(statusLine(compactStarted, 'Codex'), 'Compacting with Codex');
+});
+
+test('what is said when it ends short names the step it was in', () => {
+  assert.match(endNote(writing, 'stopped'), /not compacted/);
+  assert.match(endNote(queued, 'failed'), /not finished.*not compacted/);
+  assert.match(endNote(compactStarted, 'stopped'), /^Compacting was stopped/);
+  assert.match(endNote(compactStarted, 'failed'), /^Compacting failed/);
+});
+
+test("Codex's compaction prompt is complete and carries the KEEP rules", () => {
+  for (const rule of [/contains a handoff note, keep it in full/, /goal/, /Decisions and the reasons/, /Each file changed and what changed/, /open tasks/, /preferences and corrections/, /Drop tool output and file contents that can be read again/, /summary only/])
+    assert.match(CODEX_COMPACT_PROMPT, rule);
 });

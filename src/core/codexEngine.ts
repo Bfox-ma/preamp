@@ -17,15 +17,17 @@ import { PLAN_ASK, reviewPlan, stripPlanAsk } from './planreview.js';
 import { sharedCommands, sharedPrompt, shownCall, type Playbook } from './playbooks.js';
 import { AutoContinue, CONTINUE_TEXT } from './autocontinue.js';
 import { DRAFT_NOTE_RE, DraftEdits, draftOf } from './draft.js';
-import { ALL_CAPABILITIES, carriedText, draftIn, takeQueued, transcriptText, type Capability, type Engine } from './engine.js';
+import { ALL_CAPABILITIES, carriedText, draftIn, takeQueued, transcriptText, type Capability, type Engine, type SendOpts } from './engine.js';
 import { codexMcpFiles, parseCodexMcp, readMcp } from './mcpconfig.js';
 import { serveMcp, type Bridge, type McpLike } from './mcpBridge.js';
 import type { AccountSummary, AgentItem, ContextReport, Decision, Entry, McpServer, Pending, PromptImage, ResumePlan, State, ToolCall } from './session.js';
+import { OwnTurn } from './ownturn.js';
 import { setCallProgress } from './state.js';
 import { ThoughtAcc } from './thought.js';
 import { thoughtPreview } from './turns.js';
 import { cliDuration, cliTool, DRAFT_TOOL, editSummary, foldOf, relPath, toolResult, WALK_SERVER, type Hunk } from './tools.js';
 import { addStep, walkContext, walkthroughPrompt } from './walkthrough.js';
+import { CODEX_COMPACT_PROMPT } from './wrapup.js';
 
 /** A Codex thread for /resume (thread/list). */
 export type CodexThread = { id: string; title: string; modified: number; cwd?: string; archived?: boolean };
@@ -51,6 +53,8 @@ export type CodexOptions = {
   playbooks?: () => Playbook[];
   /** Raise the plan box when a turn in plan mode ends with a plan (the app's sessions; not the Council's seats). */
   planReview?: boolean;
+  /** Instead of CODEX_COMPACT_PROMPT (scripts/check-wrapup.ts marks it). */
+  compactPrompt?: string;
   /** Called with the app-server's process id once it runs. */
   onProcess?: (pid: number) => void;
   /** The app's tools as an MCP server (walkServer); onShow records a show_code step in this session. */
@@ -131,6 +135,11 @@ export class CodexEngine implements Engine {
   private threadId?: string;
   private turnId?: string;
   private turnStarted = 0;
+  /** Bumped when a turn starts and when it ends: whether the one an await belongs to is still on. */
+  private turnSeq = 0;
+  private own = new OwnTurn();
+  /** A running thread/compact/start and its turn. `own`: the wrap-up's, which is busy like a turn; a typed one is not. */
+  private compaction?: { own: boolean; turnId?: string; stop?: boolean };
   private nextEntryId = 1;
   private nextPromptId = 1;
   private prompts: Pending[] = [];
@@ -240,6 +249,7 @@ export class CodexEngine implements Engine {
       this.srv = undefined;
       this.ready = undefined;
       this.clearPrompts();
+      if (!this.compaction?.own) this.compactionOver();
       if (this.state.busy) this.endTurn('failed', why);
       else if (!this.disposed) {
         this.push({ kind: 'error', at: new Date(), text: why });
@@ -311,10 +321,10 @@ export class CodexEngine implements Engine {
     return this.bridge.then((b) => b?.url);
   }
 
-  /** thread/start's (resume's, fork's) config override: the app's tools as an MCP server, named as for Claude. */
-  private async threadConfig(): Promise<Record<string, unknown> | undefined> {
+  /** thread/start's (resume's, fork's) config override: the compaction prompt, and the app's tools as an MCP server, named as for Claude. */
+  private async threadConfig(): Promise<Record<string, unknown>> {
     const url = await this.toolsUrl();
-    return url ? { [`mcp_servers.${WALK_SERVER}`]: { url, tool_timeout_sec: 900 } } : undefined;
+    return { compact_prompt: this.opts.compactPrompt ?? CODEX_COMPACT_PROMPT, ...(url ? { [`mcp_servers.${WALK_SERVER}`]: { url, tool_timeout_sec: 900 } } : {}) };
   }
 
   private async ensureThread(): Promise<string> {
@@ -341,9 +351,13 @@ export class CodexEngine implements Engine {
 
   // ---------------------------------------------------------------- turns
 
-  async send(text: string, opts: { queue?: boolean; auto?: boolean; images?: PromptImage[]; quiet?: boolean } = {}): Promise<void> {
+  async send(text: string, opts: SendOpts = {}): Promise<void> {
     const t = text.trim();
     if (!t && !opts.images?.length) return;
+    if (opts.turn) {
+      await this.own.send(t, opts.turn, this.state.queue, this.state.busy || !!this.prompts.length, () => this.send(t));
+      return this.emit();
+    }
     if (this.opts.noClaude) {
       this.push({ kind: 'user', at: new Date(), text: t });
       this.push({ kind: 'info', at: new Date(), text: `${this.opts.noClaude}: Codex not started`, tone: 'notice' });
@@ -355,7 +369,7 @@ export class CodexEngine implements Engine {
     const thumbs = images.map((i) => i.thumb).filter((x): x is string => !!x);
     const shown = thumbs.length ? { images: thumbs } : {};
     if (this.state.busy) {
-      if (opts.queue || t.startsWith('/')) {
+      if (opts.queue || t.startsWith('/') || this.compaction?.own) {
         this.state.queue.push(t);
         return this.emit();
       }
@@ -379,6 +393,8 @@ export class CodexEngine implements Engine {
     const body = expanded ?? (skill ? skill.rest : tag ? `${ctx}\n${t}` : t);
     const entry: Extract<Entry, { kind: 'user' }> | undefined = opts.quiet ? undefined : this.push({ kind: 'user', at: new Date(), text: t, forkPoint: this.lastTurnId, ...shown });
     this.turnEntry = entry;
+    const turn = ++this.turnSeq;
+    this.own.start(t);
     this.state.lastPrompt = t;
     this.state.suggestion = undefined;
     this.state.busy = true;
@@ -392,7 +408,8 @@ export class CodexEngine implements Engine {
     try {
       if (entry?.id !== undefined) { const k = keyOfEntry(this.state.entries, entry.id); if (k) await this.cp?.snapshot(k); }
       const threadId = await this.ensureThread();
-      const extra = [this.opts.planReview && this.state.mode === 'plan' ? PLAN_ASK : '', this.opts.promptContext?.(t), opts.quiet || t.startsWith('/') ? '' : this.drafts.take((id) => draftIn(this.state.entries, id)), ...this.shellContext.splice(0), ...this.tell.splice(0)].filter(Boolean).join('\n\n');
+      if (turn !== this.turnSeq) return; // stopped before it reached Codex
+      const extra = [this.opts.planReview && this.state.mode === 'plan' && !this.own.running ? PLAN_ASK : '', this.opts.promptContext?.(t), opts.quiet || t.startsWith('/') ? '' : this.drafts.take((id) => draftIn(this.state.entries, id)), ...this.shellContext.splice(0), ...this.tell.splice(0)].filter(Boolean).join('\n\n');
       const text = [body, extra].filter(Boolean).join('\n\n');
       const input: unknown[] = [...(skill ? [{ type: 'skill', name: skill.skill.name, path: skill.skill.path }] : []), ...(text ? [{ type: 'text', text, text_elements: [] }] : []), ...images.map(imageInput)];
       const pol = policyFor(this.state.mode, this.state.addDirs.map((d) => this.longPath(d)));
@@ -404,8 +421,9 @@ export class CodexEngine implements Engine {
         ...(this.state.modelChoice !== 'default' ? { model: this.state.modelChoice } : {}),
         ...(this.state.effort !== 'default' ? { effort: this.state.effort } : {}),
       });
-      this.turnId = r.turn?.id;
-      if (entry && this.turnId) entry.uuid = this.turnId;
+      if (entry && r.turn?.id) entry.uuid = r.turn.id;
+      if (turn === this.turnSeq) this.turnId = r.turn?.id;
+      else if (r.turn?.id) void this.srv?.request('turn/interrupt', { threadId, turnId: r.turn.id }).catch(() => {}); // stopped meanwhile
     } catch (e) {
       this.endTurn('failed', (e as Error).message);
     }
@@ -450,14 +468,7 @@ export class CodexEngine implements Engine {
       case '/compact':
         if (this.state.busy) return false; // queued: runs when the turn ends
         if (!this.threadId) return say('Nothing to compact yet.');
-        this.push({ kind: 'cmd', at: new Date(), text: 'Compacting conversation…', cmd: t });
-        this.emit();
-        try {
-          await this.srv!.request('thread/compact/start', { threadId: this.threadId });
-        } catch (e) {
-          say(`Error during compaction: ${(e as Error).message}`);
-        }
-        return true;
+        return this.compact(t);
       case '/fast':
         return say('/fast is not available in a Codex session.');
       case '/hooks': {
@@ -482,12 +493,46 @@ export class CodexEngine implements Engine {
   }
 
 
+  /** Codex answers thread/compact/start at once and compacts in a turn of its own. */
+  private async compact(cmd: string): Promise<true> {
+    const own = this.own.waiting === cmd;
+    const job: NonNullable<CodexEngine['compaction']> = (this.compaction = { own });
+    this.push({ kind: 'cmd', at: new Date(), text: 'Compacting conversation…', cmd });
+    this.state.compacting = true;
+    if (own) {
+      this.turnSeq++;
+      this.state.busy = true;
+      this.state.startedAt = this.turnStarted = Date.now();
+      this.state.turnError = undefined;
+      this.state.turnTokens = 0;
+      this.own.start(cmd);
+    }
+    this.emit();
+    try {
+      await this.srv!.request('thread/compact/start', { threadId: this.threadId });
+    } catch (e) {
+      const why = `Error during compaction: ${(e as Error).message}`;
+      if (this.compaction !== job) return true;
+      if (own) this.endTurn('failed', why);
+      else {
+        this.compactionOver();
+        this.push({ kind: 'info', at: new Date(), text: why });
+        this.emit();
+      }
+    }
+    return true;
+  }
+  private compactionOver() {
+    this.compaction = undefined;
+    this.state.compacting = undefined;
+  }
+
   tellClaude(text: string) {
     this.tell.push(text);
   }
 
   dropNote(text: string): boolean {
-    if (!this.state.queue.length) return false;
+    if (!this.state.queue.length || this.state.queue.at(-1) === this.own.waiting) return false;
     this.state.queue[this.state.queue.length - 1] += `\n\n${text}`;
     this.emit();
     return true;
@@ -495,6 +540,7 @@ export class CodexEngine implements Engine {
 
   unqueue(i: number) {
     this.state.queue.splice(i, 1);
+    this.own.check(this.state.queue);
     this.emit();
   }
 
@@ -502,6 +548,7 @@ export class CodexEngine implements Engine {
     if (!this.state.busy) return;
     this.clearPrompts('cancel');
     if (this.threadId && this.turnId) void this.srv?.request('turn/interrupt', { threadId: this.threadId, turnId: this.turnId }).catch(() => {});
+    else if (this.compaction?.own) this.compaction.stop = true; // its turn has no id yet: turn/started
     else this.endTurn('interrupted');
   }
 
@@ -526,6 +573,11 @@ export class CodexEngine implements Engine {
     this.push({ kind: 'turn', at: now, text: cliDuration(Date.now() - this.turnStarted), seed: this.turnId, end: now.getTime() });
     if (this.turnId) this.lastTurnId = this.turnId;
     this.turnEntry = undefined;
+    this.turnSeq++;
+    if (this.compaction?.own) this.compactionOver();
+    this.own.end(status === 'interrupted' ? 'stopped' : status === 'failed' || limited ? 'failed' : 'ok');
+    if (status === 'interrupted') this.own.leave(this.state.queue, 'stopped');
+    else if (limited) this.own.leave(this.state.queue, 'failed');
     this.state.busy = false;
     this.state.startedAt = undefined;
     this.state.thinkingAt = undefined;
@@ -542,7 +594,11 @@ export class CodexEngine implements Engine {
 
   /** Send what queued meanwhile, a slash command by itself; the rest waits when that starts a turn. */
   private async flush() {
-    while (!this.disposed && !this.state.busy && this.state.queue.length) await this.send(takeQueued(this.state.queue));
+    while (!this.disposed && !this.state.busy && this.state.queue.length) {
+      const sent = this.send(takeQueued(this.state.queue, this.own.waiting));
+      this.own.check(this.state.queue, 'failed');
+      await sent;
+    }
   }
 
   // ---------------------------------------------------------------- what Codex sends
@@ -577,8 +633,24 @@ export class CodexEngine implements Engine {
         }));
         return this.emit();
       }
+      case 'turn/started': {
+        // The first turn after thread/compact/start is the compaction's.
+        const c = this.compaction;
+        if (!c || c.turnId || !p.turn?.id) return;
+        c.turnId = p.turn.id;
+        if (!c.own) return;
+        this.turnId = c.turnId;
+        if (c.stop) this.interrupt();
+        return;
+      }
       case 'turn/completed': {
         const t = p.turn ?? {};
+        if (t.id && t.id === this.compaction?.turnId && t.id !== this.turnId) {
+          this.compactionOver();
+          return this.emit();
+        }
+        // Not this turn: a sub-agent's thread, or one stopped before.
+        if (t.id && this.turnId && t.id !== this.turnId) return;
         return this.endTurn(t.status === 'interrupted' ? 'interrupted' : t.status === 'failed' ? 'failed' : 'completed', t.error?.message);
       }
       case 'error':
@@ -799,6 +871,9 @@ export class CodexEngine implements Engine {
 
   /** One 'Conversation compacted' line (Codex reports it as an item and as a notification). */
   private compacted() {
+    if (this.compaction?.own) this.own.compacted = true;
+    else if (this.compaction?.turnId) this.state.compacting = undefined;
+    else this.compactionOver(); // a Codex that names no turn for it
     const last = this.state.entries[this.state.entries.length - 1];
     if (last?.kind === 'info' && last.tone === 'compact') return;
     this.push({ kind: 'info', at: new Date(), text: 'Conversation compacted', tone: 'compact' });
@@ -821,6 +896,8 @@ export class CodexEngine implements Engine {
     this.state.pending = this.prompts[0];
     this.state.waiting = Math.max(0, this.prompts.length - 1);
     this.state.queued = this.prompts.slice(1, 9);
+    // A box can wait while no turn runs (the plan box): what it held up goes once it is answered, after the answer's own message.
+    if (!this.prompts.length && !this.state.busy && this.own.waiting) setImmediate(() => !this.prompts.length && void this.flush());
   }
 
   private clearPrompts(answer: 'cancel' = 'cancel') {
@@ -1032,6 +1109,7 @@ export class CodexEngine implements Engine {
   resets = 0;
   reset() {
     this.resets++;
+    this.own.forget();
     this.interrupt();
     this.clearPrompts();
     this.auto.cancel(true);
@@ -1088,6 +1166,7 @@ export class CodexEngine implements Engine {
     } else if (!e.forkPoint) this.threadId = this.state.sessionId = undefined; // the very start: a fresh conversation
     this.state.entries = this.state.entries.slice(0, i);
     this.state.queue = [];
+    this.own.forget();
     this.auto.cancel(true);
     this.lastTurnId = e.forkPoint;
     this.push({ kind: 'info', at: new Date(), text: 'Rewound the chat to here.' });
@@ -1177,6 +1256,7 @@ export class CodexEngine implements Engine {
 
   dispose() {
     this.disposed = true;
+    this.own.forget();
     this.auto.stop();
     this.clearPrompts();
     this.srv?.close('Session closed.');

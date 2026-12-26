@@ -1,5 +1,6 @@
 import { CtxSteps } from './ctxsteps';
-import { ALL_CAPABILITIES, carriedText, transcriptText, type Capability, type Engine } from './engine';
+import { ALL_CAPABILITIES, carriedText, transcriptText, type Capability, type Engine, type SendOpts } from './engine';
+import { OwnTurn } from './ownturn';
 import { getSessionMessages, query, type EffortLevel, type HookJSONOutput, type ElicitationRequest, type ElicitationResult, type PermissionMode, type PermissionResult, type PermissionUpdate, type Query, type SDKMessage, type SDKUserMessage, type SlashCommand, type UserDialogRequest, type UserDialogResult } from '@anthropic-ai/claude-agent-sdk';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -155,6 +156,9 @@ export class Session implements Engine {
   private turnSeq = 0;
   /** uuids of messages sent to the current process that no result has answered yet. */
   private inflight: string[] = [];
+  /** This Claude Code names the messages a result answers. */
+  private listsAnswers = false;
+  private own = new OwnTurn();
   /** The latest transcript entry uuid (assistant / user), i.e. where a fork taken now would cut. */
   private lastChainUuid?: string;
   /** Set by rewind/fork: the next process resumes here instead of the plain session. */
@@ -344,6 +348,8 @@ export class Session implements Engine {
     this.state.pending = this.prompts[0];
     this.state.waiting = Math.max(0, this.prompts.length - 1);
     this.state.queued = this.prompts.slice(1, 1 + QUEUED_MAX);
+    // A background agent's box waits while no turn runs: what it held up goes once it is answered.
+    if (!this.prompts.length && !this.state.busy && this.own.waiting) setImmediate(() => !this.prompts.length && !this.state.busy && !this.disposed && this.drain());
   }
 
   /**
@@ -368,6 +374,7 @@ export class Session implements Engine {
   /** Stop for good (the window switched away). Nothing queued may run afterwards. */
   dispose() {
     this.disposed = true;
+    this.own.forget();
     this.stopFollow();
     this.stopLiveTail();
     this.titles.close();
@@ -508,12 +515,14 @@ export class Session implements Engine {
 
   unqueue(i: number) {
     this.state.queue = this.state.queue.filter((_, j) => j !== i);
+    this.own.check(this.state.queue);
     this.emit();
   }
 
   /** Start a new conversation (keeps model, effort and mode). */
   reset() {
     if (this.state.busy && !this.state.follow) return;
+    this.own.forget();
     this.stopFollow();
     this.stopLiveTail();
     this.titles.unbind();
@@ -1563,8 +1572,9 @@ export class Session implements Engine {
   }
 
   /** Send a prompt; resolves when that turn ends (or at once if it was queued or handled locally). */
-  send(text: string, opts: { queue?: boolean; auto?: boolean; images?: PromptImage[]; quiet?: boolean } = {}): Promise<void> {
+  send(text: string, opts: SendOpts = {}): Promise<void> {
     if (!text.trim() || this.disposed) return Promise.resolve();
+    if (opts.turn) return this.own.send(text, opts.turn, this.state.queue, this.loading || this.state.busy || !!this.prompts.length, () => this.send(text)).then(() => this.emit());
     if (this.followBlocked()) return Promise.resolve();
     if (!opts.quiet && text.startsWith('/') && this.local(text)) return Promise.resolve();
     if (!this.q && this.refuse()) return Promise.resolve();
@@ -1613,6 +1623,7 @@ export class Session implements Engine {
       this.state.lastPrompt = text;
     }
     this.beginTurn();
+    this.own.start(text, uuid);
     this.slashTurn = !expanded && /^\/[^\s/]/.test(text);
     this.emit();
 
@@ -1993,6 +2004,7 @@ export class Session implements Engine {
     this.closeQuery();
     this.state.entries = this.state.entries.slice(0, i);
     this.state.queue = [];
+    this.own.forget();
     this.dropCutAgents();
     if (sessionId && e.forkPoint) this.resumePlan = { sessionId, at: e.forkPoint, fork: true };
     else {
@@ -2231,6 +2243,8 @@ export class Session implements Engine {
 
   /** A turn is over: settle its state, wake whoever awaited send(), then send anything queued. */
   private finishTurn() {
+    this.own.end(this.interrupted ? 'stopped' : 'failed'); // no result came: the process ended, or never started
+    if (this.interrupted) this.own.leave(this.state.queue, 'stopped');
     for (const c of this.turnCalls) {
       if (c.status !== 'running') continue;
       c.status = 'error';
@@ -2251,15 +2265,19 @@ export class Session implements Engine {
     this.turnDone = undefined;
     done?.();
 
-    // A queued slash command runs on its own; plain messages typed together go as one.
-    if (this.state.queue.length && !this.disposed && !this.interrupted) {
-      const q = this.state.queue;
-      const slash = q.findIndex((x) => x.startsWith('/'));
-      const n = slash === 0 ? 1 : slash === -1 ? q.length : slash;
-      const next = q.splice(0, n).join('\n\n');
-      this.emit();
-      void this.send(next);
-    }
+    if (this.state.queue.length && !this.disposed && !this.interrupted) this.drain();
+  }
+
+  /** A queued slash command, or the wrap-up's note (OwnTurn), runs on its own; plain messages typed together go as one. */
+  private drain() {
+    const q = this.state.queue;
+    if (!q.length) return;
+    const alone = q.findIndex((x) => x.startsWith('/') || x === this.own.waiting);
+    const n = alone === 0 ? 1 : alone === -1 ? q.length : alone;
+    const next = q.splice(0, n).join('\n\n');
+    this.emit();
+    void this.send(next);
+    this.own.check(this.state.queue, 'failed');
   }
 
   private endStream() {
@@ -3474,6 +3492,7 @@ export class Session implements Engine {
           this.push({ kind: 'info', at: now, text: 'Conversation compacted', tone: 'compact' });
           this.markCompactSaved();
           s.compacting = false;
+          this.own.compacted = true;
           this.turnPrinted = true;
           this.refreshContext();
         } else return;
@@ -3635,9 +3654,13 @@ export class Session implements Engine {
         // A result answers the messages it lists (a steer makes Claude wrap up and answer it as a
         // new turn, so one send can produce two results). Stay busy until everything is answered.
         const answered: string[] = (m as { user_message_uuids?: string[] }).user_message_uuids ?? [];
+        const own = this.own.running;
+        this.listsAnswers ||= answered.length > 0;
         if (answered.length) this.inflight = this.inflight.filter((u) => !answered.includes(u));
-        else this.inflight.shift();
+        // A turn Claude Code started itself (a finished background task) lists none: it does not answer the note.
+        else if (!(own && own === this.inflight[0] && this.listsAnswers && !this.slashTurn && m.subtype === 'success')) this.inflight.shift();
         if (this.interrupted) this.inflight = [];
+        if (own && !this.inflight.includes(own)) this.own.end(this.interrupted ? 'stopped' : m.subtype === 'success' && !m.is_error && !this.limitHit ? 'ok' : 'failed');
         if (s.busy && this.inflight.length === 0) this.finishTurn();
         else if (s.busy) {
           // Next segment of the same busy stretch.

@@ -4,6 +4,7 @@
 // reports everything else through `state` and `subscribe`. Features an engine lacks are absent from `capabilities`;
 // their methods still exist and answer with a note or a no-op, and the UI hides what the list says is missing.
 import type { Draft } from './draft';
+import type { OnTurn } from './ownturn';
 import type { AccountSummary, AgentItem, ContextReport, Decision, Entry, FollowSource, McpServer, PromptImage, ResumePlan, State } from './session';
 
 /** Which agent runs a session. */
@@ -39,6 +40,15 @@ export type Capability =
 
 export const ALL_CAPABILITIES: readonly Capability[] = ['rewind', 'fork', 'subagents', 'planMode', 'hooks', 'slashCommands', 'contextBreakdown', 'mcp', 'btw', 'follow', 'workflows'];
 
+export type SendOpts = {
+  queue?: boolean;
+  auto?: boolean;
+  images?: PromptImage[];
+  quiet?: boolean;
+  /** A turn of its own, never steered or merged, and this hears of that turn alone (OwnTurn): one at a time. */
+  turn?: OnTurn;
+};
+
 export interface Engine {
   readonly kind: EngineKind;
   readonly capabilities: ReadonlySet<Capability>;
@@ -68,7 +78,7 @@ export interface Engine {
   dispose(): void;
 
   // ---- turns
-  send(text: string, opts?: { queue?: boolean; auto?: boolean; images?: PromptImage[]; quiet?: boolean }): Promise<void>;
+  send(text: string, opts?: SendOpts): Promise<void>;
   /** Text for the agent with the next message (not shown as the user's). */
   tellClaude(text: string): void;
   /** A queued note joined to the next message; false when there is nothing to join it to. */
@@ -128,9 +138,9 @@ export interface Engine {
   showContext(cmd: string): Promise<boolean>;
 }
 
-/** The next thing to send from the queue, taken off it: a slash command by itself, else every message up to the next one. */
-export function takeQueued(queue: string[]): string {
-  const cmd = (t: string) => t.trimStart().startsWith('/');
+/** The next thing to send from the queue, taken off it: a slash command, or `alone` (OwnTurn.waiting), by itself, else every message up to the next one. */
+export function takeQueued(queue: string[], alone?: string): string {
+  const cmd = (t: string) => t === alone || t.trimStart().startsWith('/');
   let n = 1;
   if (!cmd(queue[0] ?? '')) while (n < queue.length && !cmd(queue[n])) n++;
   return queue.splice(0, n).join('\n\n');
