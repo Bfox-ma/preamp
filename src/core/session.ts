@@ -27,6 +27,7 @@ export type { WorkflowAgent, WorkflowAgentState, WorkflowRun } from './workflows
 export type { WalkStep, Walkthrough } from './walkthrough.js';
 export { activityOf, agentName, describeTool, groupLabel } from './tools.js';
 export type { Hunk, ToolResult } from './tools.js';
+import { folderOnly } from './commandsource';
 export type { SlashCommand } from '@anthropic-ai/claude-agent-sdk';
 export { REJECT_MESSAGE, QUEUED_MAX, DIALOG_KINDS } from './state.js';
 export type { BgTask, Todo, McpServer, ToolCall, AgentItem, SubAgent, Entry, ContextReport, ContextGrid, AccountSummary, PromptImage, Decision, Pending, State, LastEdit, FollowSource, SessionOptions, ResumePlan, TaskItem, RetryState, FooterNotice, ModelRow } from './state.js';
@@ -481,7 +482,7 @@ export class Session implements Engine {
   private setCommands(list: SlashCommand[]) {
     if (!Array.isArray(list) || !list.length) return;
     this.state.commands = list;
-    lastCommands = list.filter((c) => !/\((project|project, gitignored|MCP)\)$/.test(c.description ?? '') && !/^\/?mcp__/.test(c.name));
+    lastCommands = list.filter((c) => !folderOnly(c));
     this.emit();
   }
 
