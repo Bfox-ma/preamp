@@ -70,6 +70,11 @@ export function useSidebarModel({ lanes, userProjects }: Pick<LanesWire, 'lanes'
     window.addEventListener('focus', back);
     return () => window.removeEventListener('focus', back);
   }, [talks]);
+  // Here, so its placeholder is spent: closed again within OPENING_MS it must not come back as one.
+  useEffect(() => {
+    const left = opening.filter((id) => !lanes.some((l) => l.sessionId === id));
+    if (left.length < opening.length) set({ opening: left });
+  }, [talks, opening]);
   // A streaming session pushes new lanes many times a second; the model changes only with these.
   const key = JSON.stringify(lanes.map((l) => [l.id, l.sessionId, l.projectId, l.pinned, l.orchestratorId]));
   return useMemo(() => {
