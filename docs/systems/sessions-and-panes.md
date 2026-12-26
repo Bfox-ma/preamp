@@ -85,7 +85,7 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   with folder · branch (`.pnx-info`: what does not fit is not shown), Chat / Changes / Terminal, the Ctrl key, split, close window. A tab is its swatch, a mark while it works, needs you or has stopped
   (`markKind()`), and its name; under 88px wide only the swatch (or two letters) in a ring of the state's colour, with a dot when it needs you.
   The tab in view keeps about 12 characters until the others are squares, then trades its mark for the ring, and is never without letters. A click shows a tab, a double-click on the one in view renames, a middle click or
-  Delete takes it out; Left / Right move the keyboard along the strip, Enter shows. + lists New session, sessions in no window (Open), those in another (Move here), then Split and Close window. After a tab, window or menu goes, `focusTab()` puts the keyboard in the prompt or box of the tab in view, else on that tab. The views are icons under 700px, 900px with several tabs; under 400px the split and close buttons go (they are in +), except one that has the keyboard. Tabs that do not fit scroll, with a fade at the edge. The strip reads
+  Delete takes it out; Left / Right move the keyboard along the strip, Enter shows. + lists New session, sessions in no window (Open), those in another (Move here), then Split, Focus this window and Close window. After a tab, window or menu goes, `focusTab()` puts the keyboard in the prompt or box of the tab in view, else on that tab. The views are icons under 700px, 900px with several tabs; under 400px the split and close buttons go (they are in +), except one that has the keyboard. Tabs that do not fit scroll, with a fade at the edge. The strip reads
   `WindowTabsCtx`, not `Pane`'s props, so a push for another session does not re-render the pane. The next three entries are upstream's header; its states, clock and step rules still hold.
 - Pane header, two rows on the left (2026-12-22): the name over folder · branch, so the state, clock and step (`PaneNow`)
   keep their room; the step gives way first, the title next. No port chips: the tabs carry lamps (`TabLamp`): Terminal amber while a command runs
@@ -108,7 +108,16 @@ ports, conflicts, trust, notifications). Code names: glossary in `docs/architect
   keyboard has the brighter inner line), a coral ring on one that needs you without it. The inactive pane stays live; only its prompt card and hint row dim, its placeholder
   reads `click or Ctrl+N to type here`, and a waiting box there is dimmed and capped in height with `❯ click or
   Ctrl+N to answer here` under it (a click focuses the pane and the box takes keys).
-  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a lavender ring (ADR 0043), and a waiting box keeps the capped height and the hint.
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)) dims neither: the pane with the keyboard has a lavender ring (ADR 0043), and a waiting box keeps the capped height and the hint. A click on one of its options answers it (`useCardKeys()`: once it has been on screen for 450 ms), a click elsewhere on it gives it the keys. The other panes have no prompt card (next entry).
+- **A window without the keyboard** ([ADR 0047](../decisions/0047-focus-mode-and-quiet-windows.md)): with two windows or more its prompt area (`.dock-fold` around `.dock` in `Pane`) is folded to nothing and `inert`, its clocks and menus stopped by `TickPause`. The `Composer` stays mounted: text, caret, images and queue are as
+  you left them. A trust card there keeps the area open. `held` in `Pane` is a press not yet let go: the window has the focus, the caret is in its prompt, but the fold, the hint under a box and the box's height cap (`.still`) wait, or the click would miss what it was aimed at. After the click the caret goes
+  to the prompt unless the click left it in a field, a box, a terminal or a menu (`afterClick`). `WaitingMark` (`PaneCard.tsx`) is the pencil at the bottom right: a draft, or the number of queued prompts.
+- **Focus mode**: `focusedAt` in `App` holds the number of windows it began with, so any other number ends it. `large` is the session in view of the window that has the focus; `focusTracks()` gives the shares (66% across, 68% down, an axis it spans stays even), the dividers are not drawn and `paneSplit` is not touched. On and off:
+  double-click on free header, the Focus key, the + menu, Ctrl+Shift+M (`toggleFocusMode()`); Esc ends it when neither a box, a menu, a draft nor a running turn takes it.
+  The other windows are `card`: their plate is hidden (not unmounted) and `PaneCard` draws `useNow()` and `askAnswers()` of the tab in view. A card takes the focus on the click, not the press, because the layout starts moving with the focus. Its buttons do not switch, except Review; its tabs, + and close work as in any header.
+  Dropping a session on a card adds it there as a tab, which gives that window the focus, so it becomes the large one; a drop that makes another window ends the mode. The second click of a double-click on a card is swallowed: something else stands under it by then.
+- **Motion**: `PaneGrid` (`PaneGrid.tsx`) is the windows' `<main>`. When `wins` or `large` changes it reads where the windows stand before React moves them and animates each from there (width, height, translate; `--spring`), with `--hold` keeping what is inside at its final width. A change in mid-flight starts from where they are. It also keeps the top line of a transcript that
+  is scrolled up, over the rewrap and behind a card (`keepLine()`, `backToLine()`). A drag of a divider does not go through it. Tabs that come or go in a window that stays are named by `tabMoves()` for `TAB_MS` (`.wt-new`, `.wt-gone`); a strip is drawn anew for each tab in view, so CSS alone would animate them all.
 - Small panes (container `pnx` under 760px): the step goes from the header, the status line keeps
   its first line and the prompt card sheds hints (composer-and-keys, Prompt card); under 680px the Ctrl key goes, under 600px the clock, under 560px the state word.
 - Ctrl+1-9 and Ctrl+Tab follow the sidebar's order (`openOrder()`); Ctrl+J walks every blocker in that order (in
@@ -308,15 +317,19 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/main/ports.ts`: `writePids()`, `scanPorts()`
 - `src/main/conflicts.ts`: `conflictsOf()`
 - `src/main/trust.ts`: `scanTrust()`, `checkTrust()`, `trustNoteFor()`
-- `src/core/panes.ts`: `Panes`, `MAX_PANES`, `settle()`, `follow()`, `beside()`, `pair()`, `changeLayout()`, `unfold()`, `closeWindow()`, `focusAfterClose()`, `paneDrop()`, `canDrop()`, `SWAP_FROM`, `packSlots()`, `slotCells()`, `quadArea()`
-- `src/renderer/src/WindowTabs.tsx`: `WindowTabs`, `WindowTabsCtx`
+- `src/core/panes.ts`: `Panes`, `MAX_PANES`, `settle()`, `follow()`, `beside()`, `pair()`, `changeLayout()`, `unfold()`, `closeWindow()`, `focusAfterClose()`, `paneDrop()`, `canDrop()`, `SWAP_FROM`, `packSlots()`, `slotCells()`, `quadArea()`, `focusTracks()`, `tabMoves()`
+- `src/renderer/src/WindowTabs.tsx`: `WindowTabs`, `WindowTabsCtx`, `TAB_MS`
+- `src/renderer/src/PaneGrid.tsx`: `PaneGrid`
+- `src/renderer/src/PaneCard.tsx`: `PaneCard`, `WaitingMark`
 - `src/renderer/src/App.tsx`: `App`, `STRIP_BELOW`, `PANE_SPLIT_KEY`, `RAIL_KEY`
-- `src/renderer/src/Pane.tsx`: `Pane`, `PaneLamp`, `PaneNow`, `useSteady()`, `clock()`, `TabLamp`
+- `src/renderer/src/Pane.tsx`: `Pane`, `PaneLamp`, `PaneNow`, `TabLamp`
+- `src/renderer/src/instant.ts`: `focusSession()`, `takesKeys()`, `useSteady()`, `TickPause`
+- `src/renderer/src/common.ts`: `clock()`, `stepWords()`
 - `src/renderer/src/DetailsUnits.tsx`: `useGitInfo()`, `useScripts()`, `LimitsUnit`, `NotesUnit`, `FilesUnit`, `OutlineUnit`
 - `src/main/ipc-git.ts`: laneGitInfo, laneGitAction, laneScripts
 - `src/renderer/src/Details.tsx`: `Details`, `UnitHead`, `DfRow`, `DetailsWorkflow`
 - `src/renderer/src/DetailsNow.tsx`: `NowBlock`, `useNow()`, `DetailsToggle`, `detailsNext`, `revealInDetails()`, `askWords()`
-- `src/core/now.ts`: `nowSummary()`, `planLine()`, `diffLine()`
+- `src/core/now.ts`: `nowSummary()`, `planLine()`, `diffLine()`, `resultText()`
 - `src/renderer/src/Start.tsx`: `Start`
 - `src/core/recents.ts`: `sidebarModel()`, `reopenMoves()`, `openOrder()`, `asOpened()`, `laneOrderOf()`, `closedRoom()`, `lastHad()`, `closedWhen()`, `historyWhen()`, `monogram()`
 - `src/core/pastlist.ts`: `PastList`
@@ -330,13 +343,14 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 - `src/renderer/src/SessionMenu.tsx`: `SessionMenu`, `TAB_COLORS`, `CustomPicker`
 - `src/renderer/src/MenuBar.tsx`: `MenuBar`, `MenuApp`, `MenuPane`
 - `src/main/wire.ts`: `WinAction`, `WinInfo` (the winAction channel)
-- `src/renderer/src/SessionRail.tsx`: `stateCounts()`, `usePeek()`, `PreviewCard`
+- `src/renderer/src/SessionRail.tsx`: `stateCounts()`, `usePeek()`, `PreviewCard`, `askAnswers()`
 - `src/renderer/src/ui.tsx`: `Sigil` (per-project pixel mark)
 
 ## Traps
 - A new way to list saved conversations has to answer from `demoConversations()` in a demo run, as `listSessions` and `pastConversations` do, or a screenshot shows real titles.
 - Demo and snapshot runs must never call `save()` or `writePids()` for real; both return early
   on `DEMO` / `SNAPSHOT`.
+- Focus a prompt that may still be rising with `preventScroll`: a scroll into view would leave the dock or the pane shifted.
 - A hidden tab's pane stays mounted: a window-level listener or a portal menu inside a pane checks its session's id, `active` or `TickPause`,
   or it acts for a session you cannot see.
 - Action handlers use `byId`, never `focused()` (ADR 0006).
@@ -345,6 +359,7 @@ New session in a worktree (session menu, Session menu), the start screen's Use w
 ## Verify
 - Panes: `bash scripts/shots.sh <dir> main split stacked grid` (one pane with the live header; side by side;
   top / bottom; the 2x2 grid with focus on a working session, so the waiting one shows its dimmed box).
+- Focus mode and windows without the keyboard: `bash scripts/shots.sh <dir> focus-tl focus-tr focus-bl focus-br focus-2 focus-3 focus-rest quiet quiet-marks`, and `npx tsx scripts/perf/probe-windows.ts [--motion <dir>]` for the input (clicks, keys, carets, scroll places, answers, reduced motion).
 - `bash scripts/shots.sh <dir> main split blank inspector narrow narrow-files session-menu session-menu-colors session-colors session-custom`
   (the last four open the right-click menu, the menu then Change tab color, the colour flyout and the custom picker on the Harbor demo session). The snapshot
   window is 1600x1000 cut down to the display, or exactly the size `QUILL_SNAP_SIZE` gives, which may exceed the display (full rail); `narrow` and `narrow-files` (renderer-only views) force strip

@@ -19,7 +19,8 @@ A followed session blocks the acting keys at layer 3 and says so (ADR 0012).
 `cancel` inside `Composer`, in order: a `/btw` note or a pending auto-continue takes the first
 Esc; vim insert goes to normal; a grown composer (below) folds to one line, keeping the draft; an open
 agent view is left to the app handler (back to chat, never interrupt); `!` mode with an empty line leaves `!` mode; busy interrupts on one press;
-otherwise Esc Esc (within 800 ms) clears the draft, or opens the rewind menu when empty.
+otherwise Esc Esc (within 800 ms) clears the draft, or opens the rewind menu when empty. The first Esc of an empty, idle prompt goes on to
+`App`, where it closes the file overlay or ends focus mode if one is there.
 Ctrl+C: with a selection it copies; with a draft it clears it (Up restores); otherwise, while
 busy, it interrupts. From other text fields, Esc and Ctrl+C need a second press to interrupt
 (`lastEsc`, `lastCtrlC` in `App`); with no field focused one press does.
@@ -56,7 +57,8 @@ busy, it interrupts. From other text fields, Esc and Ctrl+C need a second press 
 | Ctrl+F finds in the chat (Edit > Find in transcript); in transcript mode it is the CLI's page down | `openFind()` in `Pane`, `FindBar` |
 | Alt+Up / Alt+Down go to the previous / next prompt of the conversation, when no pane lies that way, the cursor is not in another field or a prompt of several lines, and no box waits | `App` (global keydown), `PaneApi.jumpTurn` |
 | Ctrl+Shift+F follow edits; Alt+[ / Alt+] walkthrough steps (app-wide handler) | `PaneApi.toggleFollowEdits`, `PaneApi.walk` |
-| Panes (up to four): Ctrl+\ toggles the split (the header's split button does the same alone, and adds a session to the grid while split); Alt+Left / Right / Up / Down move to the pane on that side (Up / Down only where panes are stacked; Left / Right are always taken while split); Ctrl+1-9 focuses a session, in its pane when on screen. A split pane without the keyboard reads `click or Ctrl+N to type here` | `App` (global keydown), `growFrom` / `toggleSplit` in `App` |
+| Panes (up to four): Ctrl+\ toggles the split (the header's split button does the same alone, and adds a session to the grid while split); Alt+Left / Right / Up / Down move to the pane on that side (Up / Down only where panes are stacked; Left / Right are always taken while split); Ctrl+1-9 focuses a session, in its pane when on screen. A split pane without the keyboard has no prompt; its box, if one waits, reads `click or Ctrl+N to answer here` (ADR 0047) | `App` (global keydown), `growFrom` / `toggleSplit` in `App` |
+| Ctrl+Shift+M: focus mode, this window large and the others as summary cards, and back (two windows or more). Not a CLI key: a terminal sends it as Enter | `App` (global keydown), `toggleFocusMode` |
 | Menus: a bare Alt tap (nothing else pressed) shows the menu list over the sidebar's More key, on Session, and underlines the access keys (F R M C T, then S E V G W H); Up / Down move, Right / Enter / Space or the letter open, or run Files, Servers, Team and Commands; in a menu Up / Down / Home / End move (disabled rows skipped), Enter / Space run, Right opens a submenu, Left goes back, Esc / Tab close and give focus back. Alt with any other key (Alt+Z, Alt+arrows, AltGr) never opens it. While the list holds the keyboard it is `aria-modal`, so the app-wide handler and the transcript pager stand down | `MenuBar` |
 | In the file editor (`.ed-host`) the app-wide handler swallows Ctrl+T, Ctrl+O and Ctrl+Shift+S | `App` (global keydown) |
 | Ctrl+O toggles transcript mode only, as the CLI's (in an agent or task view, that view's full tool output; from the run view, the chat in transcript mode). On a focused dock run row it still opens that run (`AgentPanel`) | `PaneApi.toggleExpand`, `AgentPanel` |
@@ -70,7 +72,8 @@ switching sessions. The draft text lives in a per-pane draft store (`makeDraft()
 (memoised; the pane passes it stable callbacks through `useStable()`), never the pane or its transcript.
 The pane reads and sets it without subscribing (`draft.get()` / `draft.set()`: `@` mentions, queued messages
 pulled back, the rewind dialog's text through `PaneApi.setInput`), and every change is mirrored into `App`'s
-per-session `drafts`, so a draft survives the pane unmounting.
+per-session `drafts`, so a draft survives the pane unmounting. In a window without the keyboard the `Composer` stays mounted under `inert`: a write to it (a drop, a late image) goes through `splice()`,
+which sets the text itself when the field cannot take the keyboard.
 
 ## Key symbols
 - `src/renderer/src/Composer.tsx`: `Composer`, `makeDraft()`, `Draft`, `cancel`, `mentionFor()`, `DropOverlay`, `MENTION_RE`, `DEFAULT_KEYS`, `loadKeybindings()`, `keyOf()`, `toggleVim()`, `toPromptImage()`, `fuzzy()`, `slots`
@@ -157,7 +160,7 @@ reset to the tag `before-prompt-card`.
   user's status line is not drawn under the prompt (2026-11-24): its model, folder and limits are in the strip, the
   pane header and the rail head; a followed session's terminal footer still shows it.
 - Narrow panes (container `pnx`): under 760px the kbd hints, the strip's labels and the status line go; under
-  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row (not on this fork, ADR 0040).
+  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row (on this fork it shows neither, ADR 0047).
 
 ## Status line and footer, terminal parity (build 2, 2026-11-14)
 - The user's status line: main runs `statusLine.command` from

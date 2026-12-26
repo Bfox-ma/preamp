@@ -2,7 +2,7 @@
 
 What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
 [ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md),
-[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md), [ADR 0044](decisions/0044-details-now-block.md), [ADR 0045](decisions/0045-text-tones-by-contrast.md) and [ADR 0046](decisions/0046-sidebar-recents-and-projects.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md), [ADR 0044](decisions/0044-details-now-block.md), [ADR 0045](decisions/0045-text-tones-by-contrast.md), [ADR 0046](decisions/0046-sidebar-recents-and-projects.md) and [ADR 0047](decisions/0047-focus-mode-and-quiet-windows.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
 
 | What | Where |
 |---|---|
@@ -14,6 +14,7 @@ What this fork changes about how the app looks, and where. Why: [ADR 0038](decis
 | Conversation, permission box, prompt card, start screen | the end of `custom.css`, from the `--prompt-fill` rule to the window edges |
 | Window edges, the sidebar, the activity mark, the menu list | the end of `custom.css` (ADR 0042, 0046): `.sb-*`, `.uc-*` (usage card), `.am-*`, `.mbar` |
 | A window's header and tabs, the drop zones | the Window tabs part of `custom.css` (ADR 0043) |
+| A window without the keyboard, focus mode's cards, tabs opening and closing | after the Window tabs part of `custom.css` (ADR 0047): `.dock-fold`, `.qw-*`, `.pcd-*`, `.wt-new`, `.wt-gone` |
 | Details, its Now block and its slim strip | the Details part of `custom.css` (ADR 0044) |
 | Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
 | Text sizes, weights and tones no other part owns | the ADR 0045 part at the end of `custom.css` |
@@ -92,6 +93,15 @@ tool rows use `--cli`, which is `--code-font`.
 - `.pnx-swap`'s height is the rest of `SWAP_FROM` (`src/core/panes.ts`): change both.
 - `.pnx-pad` keeps 28px of the header free of tabs and buttons at every width. `.pnx-info` wraps what does not fit out of sight: DOM order is the priority.
 - Nothing in the header may appear or change width when a window gets the focus: a second click would land on it.
+
+## Windows without the keyboard and cards
+
+- `.dock-fold` folds by `grid-template-rows`, `.dock` keeps its content's height inside it: the prompt slides, its text never wraps anew. `.dock` scrolls only once it is up (`overflow-y` with a delay), or a scrollbar would narrow it on the way.
+- `.plate` lies at `z-index: 101` (upstream): what goes over it in a pane needs more (`.qw-mark`).
+- `.still` is a window without the keyboard, and one being pressed until the button is let go; `.carded` is one that shows a card. Rules for "not focused" that move something use `.still`, not `:not(.active)`.
+- `[data-moving]` and `--hold` are set by `PaneGrid` for the time of a move; `[data-live]` on the grid from the first move on, so a card does not fade in on the first paint.
+- A card: 15px for the one thing it says, 13px for an agent, 12px for the state line and the foot; colour on the state's word only. Its bar is Details' `.now-bar` at 3px.
+- Durations are the tokens': windows `--spring` / `--spring-t`, prompt 180ms, tabs 200ms (`TAB_MS` must be longer), card 120ms, the last three with `--ease-out`.
 
 ## Details
 
