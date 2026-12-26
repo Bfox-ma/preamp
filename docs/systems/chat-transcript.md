@@ -38,8 +38,8 @@ document (ADR 0026; "The plate look" below).
 
 ## The plate look (ADR 0026)
 
-On this fork ([ADR 0039](../decisions/0039-calm-chrome.md)) silkscreen labels are sentence case at 12px and nothing reads down a gutter; the table rack's buttons
-and a file fold's Open keep their capitals until the conversation is restyled.
+On this fork ([ADR 0039](../decisions/0039-calm-chrome.md)) silkscreen labels are sentence case at 12px and nothing reads down a gutter. [ADR 0040](../decisions/0040-calm-conversation.md)
+changes how the rows below look: prompts are bubbles at the right, tool rows and groups have no box, output starts under the tool's name, a file path keeps to one line; [custom-look](../custom-look.md) has the details.
 
 The look is one commented block at the end of `src/renderer/src/styles.css` ("chat plate") plus this markup:
 - **Prompt** (`EntryView` user, `.you-turn`): `.you-head` = silkscreen YOU, the send time (`TimeRo`, Turn times on),
@@ -412,6 +412,7 @@ moved up (you scrolled); when content grew between the pane's own snap and the s
 agent card, the dock growing) it re-snaps instead. Before, any growth over 40px in that gap read as "you scrolled
 up" and following stopped for good.
 
+This fork steps earlier replies down in ink instead of opacity (ADR 0040).
 Studio only (designs E2 + E3, 2026-11-27): in each finished turn `Transcript` marks the last reply (`tone="final"`):
 a lit RESULT rule with the turn's time and tool count goes before it, and the earlier replies of that turn dim
 (`reply-mid`, full again on hover). Only the grouped view; Ctrl+O's full transcript is unchanged.

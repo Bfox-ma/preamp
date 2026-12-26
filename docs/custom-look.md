@@ -1,7 +1,7 @@
 # The fork's look
 
-What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md) and
-[ADR 0039](decisions/0039-calm-chrome.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
+[ADR 0039](decisions/0039-calm-chrome.md) and [ADR 0040](decisions/0040-calm-conversation.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
 
 | What | Where |
 |---|---|
@@ -10,6 +10,7 @@ What this fork changes about how the app looks, and where. Why: [ADR 0038](decis
 | Corners upstream writes as literals | the `:is(...)` lists in `custom.css`, one per radius |
 | Glows drawn with a literal shadow | the `box-shadow: none` lists in `custom.css` |
 | Labels, small text, meters, digits, keys, gutters, press and hover, popovers | the ADR 0039 part of `custom.css` |
+| Conversation, permission box, prompt card, start screen | the ADR 0040 part of `custom.css`, last in the file |
 | Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
 | Code comment colour | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
 | Display, Chassis, Glow and a project's Display not applied, pickers hidden | `FIXED_LOOK` in `src/renderer/src/Themes.tsx` |
@@ -46,6 +47,17 @@ tool rows use `--cli`, which is `--code-font`.
   shows its `aria-label`.
 - A usage meter turns yellow at 70% and rose at 90%, a context meter at 60% and 80%. A percent shown without its bar takes the tone
   itself. `meterFill` is the same for SVG.
+
+## Conversation
+
+- The prompt's bubble is `.you-line`; `.you-turn` stays the full row, because hover, jump and `content-visibility` work on it.
+- `--r8-out` is where output starts, and `.cols-probe` measures the width output is folded at: change `.cli-well`'s padding and the
+  probe's margin together.
+- `.cli-path` (`FILE_TOOLS` in `ui.tsx`) is right-to-left with the path in a `<bdi>`, so the ellipsis lands at the start and the path stays
+  one text node, which find needs.
+- The mark on a permission box is `--ask-mark`, an SVG used as a mask.
+- The prompt card's ring is `::after` on `.composer`, reaching down over `.pc-strip` by the strip's height; with Later open, `.lt-tier` draws the top part.
+- `.fpcol-chat` is the `pnx` container for what is in it: the narrow-pane rules follow the chat's own width, not the pane's.
 
 ## Rules
 

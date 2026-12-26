@@ -139,7 +139,8 @@ reset to the tag `before-prompt-card`.
   `ChipSelect`, only with more than one account), AGENTS (click moves into the agents list, as Down), then on the
   right 5H (this account's 5-hour window: ladder, %, time left) and CTX (10-segment `Ladder` + %; click opens the Context display above it, `openContext()`; typing `/context` still prints the CLI's grid) and attach (a file picker; files go through `addFiles`) and snip (Ctrl+Shift+X, `SNIP_ASK_EVENT`). With an account cell the 5-hour
   window lives there (ladder, %, time left) and there is no 5H cell of its own.
-  This fork (ADR 0039): the labels are sentence case, a ladder where Studio draws one is a smooth bar (with one account, and for
+  This fork ([ADR 0040](../decisions/0040-calm-conversation.md)): card and strip are one 20px-corner surface with one ring, lavender while the prompt has the keyboard, and Send
+  is lavender once there is text. ADR 0039: the labels are sentence case, a ladder where Studio draws one is a smooth bar (with one account, and for
   context, only the percent shows), and the 5-hour and context percents turn yellow,
   then rose, by `meterTone`; in a narrow pane that percent is the only sign left.
   All of them keep the keyboard in the prompt (`tabIndex -1`, mousedown prevented): every one has a key.
@@ -156,7 +157,7 @@ reset to the tag `before-prompt-card`.
   user's status line is not drawn under the prompt (2026-11-24): its model, folder and limits are in the strip, the
   pane header and the title bar; a followed session's terminal footer still shows it.
 - Narrow panes (container `pnx`): under 760px the kbd hints, the strip's labels and the status line go; under
-  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row.
+  600px effort and the account's ladder go; under 480px the context ladder and the queued tag go and the cells tighten. An inactive split pane dims the card and the hint row (not on this fork, ADR 0040).
 
 ## Status line and footer, terminal parity (build 2, 2026-11-14)
 - The user's status line: main runs `statusLine.command` from
