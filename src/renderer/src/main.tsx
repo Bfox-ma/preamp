@@ -11,6 +11,7 @@ import { App } from './App';
 import { applyStoredPalette } from './Themes';
 import './styles.css';
 import './studio.css';
+import './custom.css';
 
 // Surface anything that would otherwise fail silently (screenshots log console errors).
 window.addEventListener('error', (e) => console.error('uncaught:', e.message, e.error?.stack ?? ''));

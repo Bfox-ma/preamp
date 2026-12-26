@@ -1,0 +1,99 @@
+# The fork's look
+
+What this fork changes about how the app looks, and where. Why: [ADR 0038](decisions/0038-fork-look.md),
+[ADR 0039](decisions/0039-calm-chrome.md), [ADR 0040](decisions/0040-calm-conversation.md),
+[ADR 0042](decisions/0042-rail-and-no-title-row.md), [ADR 0043](decisions/0043-tabs-in-a-window.md) and [ADR 0044](decisions/0044-details-now-block.md). Where another page describes Studio's colours, fonts, corners, instrument pieces or Appearance pickers, this page wins on this fork.
+
+| What | Where |
+|---|---|
+| Colours, radii, fonts, motion tokens | the token block of `src/renderer/src/custom.css` (`:root[data-theme="night"]`) |
+| Cards and gutters (panes, Details) | the `.body` and `.pane` rules in `custom.css`; `--gap` is the gutter (the column between panes is inline in `App.tsx`) |
+| Corners upstream writes as literals | the `:is(...)` lists in `custom.css`, one per radius |
+| Glows drawn with a literal shadow | the `box-shadow: none` lists in `custom.css` |
+| Labels, small text, meters, digits, keys, gutters, press and hover, popovers | the ADR 0039 part of `custom.css` |
+| Conversation, permission box, prompt card, start screen | the end of `custom.css`, from the `--prompt-fill` rule to the window edges |
+| Window edges, the rail, the menu list | the end of `custom.css` (ADR 0042) |
+| A window's header and tabs, the drop zones | the Window tabs part of `custom.css` (ADR 0043) |
+| Details, its Now block and its slim strip | the Details part of `custom.css` (ADR 0044) |
+| Meter thresholds | `meterTone` in `src/renderer/src/common.ts` |
+| Code comment colour | `RECOLOR` in `src/renderer/src/highlight-worker.ts` |
+| Display, Chassis, Glow and a project's Display not applied, pickers hidden | `FIXED_LOOK` in `src/renderer/src/Themes.tsx` |
+
+## Colours
+
+| Variable | Means |
+|---|---|
+| `--action` (lavender) | the primary action, the selection, focus |
+| `--work` (sky) | working |
+| `--need`, `--warn` (yellow) | needs you; a meter getting full |
+| `--err` (rose) | an error; a meter that is full |
+| `--done` (grey) | finished |
+| `--success` (green) | added lines, passed checks |
+
+Upstream uses `--need` for "full" and "failed" too, and `--done` for "added" and "passed". Two lists after the tokens point
+those classes at `--err` and `--success`.
+
+## Fonts
+
+`--mono` is the UI font here, because upstream sets all its chrome in it. `--code-font` is the real monospace; the `--mono`
+list in `custom.css` gives it back to code, diffs, the editor and the terminals (xterm reads `--mono` off its own element). The prompt and
+tool rows use `--cli`, which is `--code-font`.
+
+## Chrome
+
+- One `:is(...)` list per property: labels that lose their capitals, text that rises to 12px, words that get a capital first letter.
+  A new upstream label joins all that apply.
+- Words the source types in capitals are lowercased by CSS with `--label-case`; MCP opts out with `.acr`. Edited in the source
+  instead, because CSS would spoil a name or an acronym: suggestion cards
+  (`Suggest.tsx`), the collapsed rail's two letters (`stripLabel`).
+- `::first-letter` needs a block box: it does nothing on an inline span or a flex container.
+- Meters are upstream's rows of cells with no gap inside a rounded clip. `Vfd` still draws segments; `custom.css` hides them and
+  shows its `aria-label`.
+- A usage meter turns yellow at 70% and rose at 90%, a context meter at 60% and 80%. A percent shown without its bar takes the tone
+  itself. `meterFill` is the same for SVG.
+
+## Rail and window edges
+
+- The rail has no card: it lies on the canvas (a compact rail gets one while it is out).
+- `--gap-top` is the gutter along the top, wider than `--gap` so that part of it is left to drag after Windows' resize border. `--cap-w` and `--cap-h` are the
+  size of Windows' own buttons. Nothing goes under them: `--cap-over` is how far they reach past Details.
+- `.mbar` takes no transform, filter or backdrop-filter: its menus are `position: fixed` inside it.
+- A row's state is a mark at its end; in the collapsed rail a ring (`rl-is-*`).
+
+## Window header and tabs
+
+- `.wt-*` is the strip of sessions; upstream's `.pnx-head .tabs` is Chat / Changes / Terminal.
+- A tab has a `width`, not a flex-basis: it is a size container (`wt`), so its content counts for nothing in the strip's own width.
+- The tab in view has a `min-width` that counts the others (`--n`) as squares: they collapse first. Fill, ring and dot each mean one thing (ADR 0043).
+- Shrink is 8 for a tab, 1 for the one in view. They must add up to 1 or more, or the strip overflows instead of shrinking.
+- `.pnx-swap`'s height is the rest of `SWAP_FROM` (`src/core/panes.ts`): change both.
+- `.pnx-pad` keeps 28px of the header free of tabs and buttons at every width. `.pnx-info` wraps what does not fit out of sight: DOM order is the priority.
+- Nothing in the header may appear or change width when a window gets the focus: a second click would land on it.
+
+## Details
+
+- `.now-*` is the Now block, `.dr-*` the slim strip, `.dt-toggle` their shared toggle. Its centre is 32px from the window's edge in both forms; `--strip-r` is the strip's width.
+- Three text sizes: 16px for a figure (18px for the diff), 13px for a row, 12px for a label (`--ink-3`) or an aside; nothing smaller. Digits are tabular.
+- Opening and closing animate a `clip-path` (`dt-open`, `dt-shut`), never the grid's columns, which would lay out every transcript on each frame. `.dt-moved` keeps it off the first paint.
+- A row reaches 6px past its text on both sides (`.now-b`); the list needs that much padding, or a scroll into view shifts the column sideways.
+- A running server's dot is `--done`, as in the rail; `--work` is starting.
+
+## Conversation
+
+- The prompt's bubble is `.you-line`; `.you-turn` stays the full row, because hover, jump and `content-visibility` work on it.
+- `--in-m` and `--in-p` are a transcript row's left margin and padding. The list that reads them names every kind of row: a new upstream row hangs off
+  Studio's line at the left until it is added.
+- `--r8-out` is where output starts, and `.cols-probe` measures the width output is folded at: change `.cli-well`'s padding and the
+  probe's margin together.
+- `.cli-path` (`FILE_TOOLS` in `ui.tsx`) is right-to-left with the path in a `<bdi>`, so the ellipsis lands at the start and the path stays
+  one text node, which find needs.
+- The mark on a permission box is `--ask-mark`, an SVG used as a mask.
+- The prompt card's ring is `::after` on `.composer`, reaching down over `.pc-strip` by `--strip-h`; with Later open, `.lt-tier` draws the top part.
+- `.fpcol-chat` is the `pnx` container for what is in it: the narrow-pane rules follow the chat's own width, not the pane's. It is a size container, so what
+  grows in the dock (draft, queue, Later, `@` list, agents) is capped in `cqh`; the transcript gives way down to 52px, then the dock scrolls. Something new that grows
+  there needs a cap too, or a short pane has to scroll to reach the prompt.
+
+## Rules
+
+- Override upstream's CSS in `custom.css`; do not edit `styles.css` or `studio.css`.
+- No `!important` on motion: the reduced-motion rule in `styles.css` must win.

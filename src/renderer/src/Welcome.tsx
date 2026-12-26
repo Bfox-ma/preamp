@@ -3,7 +3,7 @@ import { APP_NAME } from '../../core/app';
 import { store } from './common';
 import { openNewProject } from './common';
 import { openGhLogin } from './GhLogin';
-import { PALETTES, usePalette } from './Themes';
+import { FIXED_LOOK, PALETTES, usePalette } from './Themes';
 import { Kbd, Modal, ModalClose } from './ui';
 import type { LanesWire } from '../../main/index';
 
@@ -110,7 +110,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
         </button>
       ),
     },
-    {
+    ...(FIXED_LOOK ? [] : [{
       key: 'look',
       label: 'Look',
       state: 'done',
@@ -121,7 +121,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
           Change
         </button>
       ),
-    },
+    } satisfies Row]),
   ];
 
   return (
@@ -138,7 +138,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
         <h2 className="wl-h1">Several agent sessions, one window.</h2>
         <p className="wl-lede">
           Each session is a real conversation in a folder, on Claude Code, Codex or Antigravity. Run several at once, see which one needs you, review what they changed,
-          and come back to any of them later. Four things to check first; everything else has a sensible default.
+          and come back to any of them later. {FIXED_LOOK ? 'Three' : 'Four'} things to check first; everything else has a sensible default.
         </p>
         <div className="wl-rows">
           {rows.map((r) => (
@@ -154,7 +154,7 @@ function Welcome({ L, version, openSettings, onClose, go }: { L: LanesWire; vers
           ))}
         </div>
         <div className="wl-foot">
-          <span className="wl-hint">Help &gt; Welcome brings this back</span>
+          <span className="wl-hint">Menu &gt; Help &gt; Welcome brings this back</span>
           <span className="grow" />
           <button className="wl-key" onClick={() => go('features')}>
             All features
@@ -181,17 +181,17 @@ const STOPS: Stop[] = [
     title: 'Sessions',
     body: (
       <>
-        Every session, grouped by project. The lamp says what each is doing: working, needs you, or done. <Kbd>Ctrl 1</Kbd>-<Kbd>9</Kbd> jumps to one; hover a row for a preview,
+        Every session, grouped by project. The mark at the end of a row says it is working or needs you; a time says how long ago it finished. <Kbd>Ctrl 1</Kbd>-<Kbd>9</Kbd> jumps to one; hover a row for a preview,
         right-click for its menu.
       </>
     ),
   },
   {
-    sel: '[role="tablist"]',
+    sel: '.pnx-head .tabs',
     title: 'Chat, Changes, Terminal',
     body: (
       <>
-        Each session has three tabs. Chat reads like the agent's own terminal; Changes is every file it touched, as diffs you can edit or send back; Terminal is a shell in its folder.{' '}
+        Each session has three views. Chat reads like the agent's own terminal; Changes is every file it touched, as diffs you can edit or send back; Terminal is a shell in its folder.{' '}
         <Kbd>Alt 1</Kbd> <Kbd>Alt 2</Kbd> <Kbd>Alt 3</Kbd>.
       </>
     ),
@@ -216,16 +216,16 @@ const STOPS: Stop[] = [
     ),
   },
   {
-    sel: '.limits',
+    sel: '.ru',
     title: 'Limits',
     body: <>Your 5-hour and weekly use for each account. Hover for the pace; click to manage accounts. When one runs out, sessions can move to another.</>,
   },
   {
-    sel: '.mbar',
+    sel: '.rl-menu',
     title: 'The menus',
     body: (
       <>
-        Every action is in the menus, with its shortcut beside it. Tap <Kbd>Alt</Kbd> to drive them from the keyboard.
+        Every action is in here, with its shortcut beside it. Tap <Kbd>Alt</Kbd> to drive the menus from the keyboard.
       </>
     ),
   },
@@ -240,7 +240,7 @@ const STOPS: Stop[] = [
   },
   {
     title: "That's the tour",
-    body: <>Help &gt; All features lists everything the app does, with its keys. Help &gt; Take the tour runs this again.</>,
+    body: <>Menu &gt; Help &gt; All features lists everything the app does, with its keys. Take the tour, beside it, runs this again.</>,
   },
 ];
 
@@ -273,11 +273,17 @@ function Tour({ onClose }: { onClose: () => void }) {
   const last = i === STOPS.length - 1;
 
   useLayoutEffect(() => {
+    // .l-tour / .r-tour (custom.css) hold a compact rail or Details out, with no slide: findTarget measures at once.
+    const at = stop.sel ? document.querySelector(stop.sel) : null;
+    const body = document.querySelector('.body');
+    body?.classList.toggle('l-tour', !!at?.closest('.rail'));
+    body?.classList.toggle('r-tour', !!at?.closest('.df-tab'));
     setRect(findTarget(stop.sel));
     const on = () => (setRect(findTarget(stop.sel)), bump((n) => n + 1));
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, [stop.sel]);
+  useEffect(() => () => document.querySelector('.body')?.classList.remove('l-tour', 'r-tour'), []);
   useLayoutEffect(() => {
     if (card.current) setCardH(card.current.offsetHeight);
     card.current?.focus();
@@ -365,6 +371,8 @@ const GROUPS: { name: string; items: Feature[] }[] = [
       ['Jump to a session', 'Ctrl 1-9'],
       ['Next session that needs you', 'Ctrl J'],
       ['Split two side by side', 'Ctrl \\'],
+      ['Several sessions as tabs in one window', undefined, '+ in its header, or drag'],
+      ['Previous / next tab in a window', 'Ctrl PageUp / PageDown'],
       ['Rename', 'F2'],
       ['Reopen the last closed session', 'Ctrl Shift T'],
       ['Resume a saved conversation', '/resume'],
@@ -420,7 +428,7 @@ const GROUPS: { name: string; items: Feature[] }[] = [
     items: [
       ['Sessions on Claude, Codex or Antigravity', undefined, 'Session > New session on'],
       ['Several Claude accounts, plus the Codex and Antigravity logins', undefined, 'Settings > Accounts'],
-      ['5-hour and weekly meters', undefined, 'title bar'],
+      ['5-hour and weekly meters', undefined, 'top of the session list'],
       ['Move to another account when one runs out', undefined, 'Settings > Accounts'],
       ['Usage by session and account', undefined, 'Go > Usage'],
     ],
@@ -428,7 +436,7 @@ const GROUPS: { name: string; items: Feature[] }[] = [
   {
     name: 'Look',
     items: [
-      ["Display, chassis and glow: Studio's readouts, panels and light", undefined, 'Settings > Display'],
+      ...(FIXED_LOOK ? [] : [["Display, chassis and glow: Studio's readouts, panels and light", undefined, 'Settings > Display'] satisfies [string, undefined, string]]),
       ['Words while the agent works', undefined, 'Settings > Chat'],
       ['Compact rail and Details', undefined, 'View menu'],
       ['Thin Details', 'Ctrl I'],
@@ -449,7 +457,7 @@ function Features({ onClose }: { onClose: () => void }) {
       <div className="feat-head">
         <h2 className="wl-h1">What {APP_NAME} can do</h2>
         <span className="wl-eyebrow">
-          Help &gt; All features · {COUNT} features
+          Menu &gt; Help &gt; All features · {COUNT} features
         </span>
         <span className="grow" />
         <input className="feat-q" placeholder="Filter features…" value={q} onChange={(e) => setQ(e.target.value)} data-autofocus aria-label="Filter features" />
@@ -471,7 +479,7 @@ function Features({ onClose }: { onClose: () => void }) {
         {!groups.length && <div className="feat-none">Nothing matches "{q}".</div>}
       </div>
       <div className="feat-foot">
-        <span className="wl-hint">Help &gt; Take the tour shows the main parts of the window</span>
+        <span className="wl-hint">Menu &gt; Help &gt; Take the tour shows the main parts of the window</span>
         <span className="grow" />
         <button className="wl-key" onClick={() => (onClose(), window.dispatchEvent(new Event(OPEN_TOUR)))}>
           Take the tour

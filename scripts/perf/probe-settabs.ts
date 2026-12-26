@@ -8,7 +8,7 @@ void (async () => {
   const ev = (expression: string) => app.page.send('Runtime.evaluate', { expression, returnByValue: true });
   try {
     await sleep(4500);
-    await ev(`document.querySelector('.lsc')?.click()`);
+    await ev(`document.querySelector('.ru-row')?.click()`);
     await sleep(1200);
     for (const t of ['Words', 'Appearance', 'Chat']) {
       await ev(`(() => { const b = [...document.querySelectorAll('.modal [role=tab], .settings-tabs button, .st-tabs button, .set-nav button')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(t)}) || x.textContent.includes(${JSON.stringify(t)})); b && b.click(); })()`);

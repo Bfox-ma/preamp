@@ -147,11 +147,6 @@ function otherConversations(): Promise<SessionSummary[]> {
   otherConvs = { at: Date.now(), list };
   return list;
 }
-/** How many conversations Details' thin rail counts (the folder list's length, without sending the list). */
-handle('countSessions', async (laneId: string): Promise<number> => {
-  const l = byId(laneId);
-  return l ? (await conversations(projectsDir(), l.meta.cwd, 'folder', !DEMO && !SNAPSHOT)).length : 0;
-});
 /** /resume's Ctrl+R: the conversation's title, written the way the CLI writes it (a custom-title line). Demo runs write nothing. */
 handle('renameSession', async (laneId: string, sessionId: string, title: string, dir?: string): Promise<boolean> => {
   if (!byId(laneId) || typeof sessionId !== 'string' || !/^[\w-]+$/.test(sessionId) || typeof title !== 'string' || !title.trim()) return false;

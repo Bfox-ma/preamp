@@ -5,7 +5,7 @@ import type { LaneStatus } from '../../main/index';
 
 /**
  * The command palette (Ctrl+K, or Ctrl+Shift+P; docs/systems/composer-and-keys.md): one box that finds and runs
- * anything in the title bar's menus, and jumps to an open session. It grew out of Help > All features, which only
+ * anything in the menus, and jumps to an open session. It grew out of Help > All features, which only
  * listed things; the palette runs them. `MenuBar` builds the entries from the same `buildMenus()` the menus draw, so
  * every action is the one its menu row and shortcut run.
  */

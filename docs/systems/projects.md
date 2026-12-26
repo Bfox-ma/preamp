@@ -66,15 +66,17 @@ it; a search shows every unit open. Folds are kept per machine as before.
 `ProjectMenu`: name, note (also the Notes unit of its sessions' Details, `UserProject.notes`), folders (the first is where its new sessions start; Add a folder, remove), the agent its new
 sessions run on (`UserProject.engine`, applied in `newLaneIn()` when the caller names none; left out: Claude Code), the
 check command of its first folder (`projectCheck` / `setProjectCheck`, by project id, never a path), colour from the
-sessions' tab colours or none, its Display, the GitHub account of its first folder, Move up / Move down, Delete (its sessions stay
+sessions' tab colours or none, the GitHub account of its first folder, Move up / Move down, Delete (its sessions stay
 open, in Unsorted).
 
 ## A project's own Display
 
-`UserProject.display`: a Display (Settings > Appearance; `src/core/themes.ts`) its sessions show instead of the app's;
+Not applied and not offered on this fork (`FIXED_LOOK`, ADR 0038); a stored one is kept. Upstream's behaviour:
+
+`UserProject.display`: a Display (`src/core/themes.ts`) its sessions show instead of the app's;
 Follow app (left out) is the default, and main drops an unknown one (`knownDisplay()`). `App` looks it up per session and
 puts it as `data-palette` on the session's pane and on the Details column (Custom also brings its variables inline,
-`useDisplayScope()`), so a split can show two. The rail, the title bar and menus keep the app's; Chassis and Glow are
+`useDisplayScope()`), so a split can show two. The rail and the menus keep the app's; Chassis and Glow are
 the app's everywhere. `npx tsx --experimental-test-module-mocks --test scripts/check-userprojects.ts` checks keeping and
 clearing it.
 
@@ -108,7 +110,7 @@ clearing it.
 the account and model new sessions there start on, and a never-do list; the briefing tells every session the check,
 the servers and the never list (`setupBrief`). The project menu
 edits the check (`patchSetup()`: every other key stays, a broken file is left alone); edit the rest by hand. Each
-run of `run_check`, of verify before done and of the check you start yourself (Details' Check row and its CHK lamp; `laneCheckInfo` / `runLaneCheck`,
+run of `run_check`, of verify before done and of the check you start yourself (Details' Check row, and Needs you when it failed; `laneCheckInfo` / `runLaneCheck`,
 `projectCheckRun()` in `agenttools.ts`, one at a time per project) is kept per machine in health.json; when the last run failed, the briefing says so with the end of
 its output, or that it is flaky when it flipped twice in its last six runs (`knownFailures`).
 

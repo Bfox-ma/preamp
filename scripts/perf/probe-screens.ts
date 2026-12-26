@@ -50,7 +50,7 @@ async function main() {
       await sleep(600);
     }
     // Settings, every tab.
-    await ev(`document.querySelector('.lsc')?.click()`);
+    await ev(`document.querySelector('.ru-row')?.click()`);
     await sleep(1000);
     await shot('settings-accounts');
     const tabs = (await ev(`[...document.querySelectorAll('.modal [role=tab], .settings-tabs button, .st-tabs button')].map((b) => b.textContent.trim()).filter(Boolean)`)) as string[];

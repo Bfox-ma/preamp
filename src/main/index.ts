@@ -21,7 +21,8 @@ import { waveFrame, WAVE_STILL } from '../core/wave';
 import { runStatusLine, statusCommand } from './statusline';
 import { execOff } from './exec';
 import { invalidateConversations, pool, promptHistory } from './conversations';
-import { cleanPrompt, transcriptFile, heldByTerminal, LIVE_MS, liveElsewhere, Session, type FollowSource, type Entry, type Hunk, type Pending, type PromptImage, type ResumePlan, type State, type WorkflowRun } from '../core/session';
+import { customTitleFor, pickName, splitSwatch } from '../core/title';
+import { transcriptFile, heldByTerminal, LIVE_MS, liveElsewhere, Session, type FollowSource, type Entry, type Hunk, type Pending, type PromptImage, type ResumePlan, type State, type WorkflowRun } from '../core/session';
 import type { Engine } from '../core/engine';
 import { createHash } from 'node:crypto';
 import { CodexEngine } from '../core/codexEngine';
@@ -72,7 +73,7 @@ import { conflictsOf, editHunks, existingLines, markSeen, normPath, pendingConfl
 import { demoAgentTicker, seedDemo } from './demo';
 import { demoGithub, killGhLoginPty } from './ipc-usage';
 import { killSetupTokenPty } from './ipc-accounts';
-import { dropChangeStats } from './ipc-session';
+import { changeRevOf, dropChangeStats } from './ipc-session';
 import { dropIfUntouched } from './ipc-worktrees';
 import { fileWatches, gitAt } from './ipc-files';
 import { laterWriter, listeners, pidsWriter, scanPorts, writePids } from './ports';
@@ -191,9 +192,11 @@ export type Lane = {
   procAccount?: string;
   /** The briefing this conversation started with (sid: its conversation), reused on every restart of it. */
   frozenBrief?: { sid?: string; text?: string };
-  /** Title generated after the second reply; a name you type (name) always wins. */
+  /** Generated title (refineName) or one the app gave; name and customTitle() win over it. */
   autoName?: string;
   titling?: boolean;
+  /** Engine.resets when last saved. */
+  resets: number;
   /** How many transcript entries you had seen when you last looked at this lane. */
   seen?: number;
   recap?: Recap;
@@ -210,6 +213,8 @@ export type Lane = {
   /** When each file this lane edited was last edited (live turns only; loaded history counts as old). */
   touchedAt: Map<string, number>;
   touchedSeen: number;
+  /** The lastEdit.seq the change counts were last dropped for. */
+  editSeen?: number;
   /** The folder is someone else's repo: its project rules and hooks, until you answer the trust box. */
   trustNote?: TrustNote;
   /** The user's status line output for this session (statusLine.command), its input key and when it ran. */
@@ -448,6 +453,8 @@ function liveConflicts(l: Lane): Conflict[] {
   });
 }
 
+export const customTitle = (l: Lane): string | undefined => customTitleFor(engineOf(l), l.session.state.title, l.session.state.inheritedTitle);
+
 /** The title Claude Code stored for the conversation, without the folder prefix it often carries ('dev: ...'). */
 export function storedTitle(l: Lane): string | undefined {
   const t = l.session.state.title?.replace(/\s+/g, ' ').trim();
@@ -518,15 +525,8 @@ export async function askSession(from: Lane, name: string, question: string): Pr
 }
 
 export function laneName(l: Lane): string {
-  if (l.name) return l.name;
-  // An older auto name could have been made from a harness tag: never show one.
-  const auto = l.autoName && cleanPrompt(l.autoName);
-  if (auto) return auto;
-  const stored = storedTitle(l);
-  if (stored) return stored;
   const first = l.session.state.entries.find((e) => e.kind === 'user');
-  const text = first && 'text' in first ? cleanPrompt(first.text).replace(/\s+/g, ' ') : '';
-  return text ? text.slice(0, 40) : 'New session';
+  return pickName({ rename: l.name, customTitle: customTitle(l), autoName: l.autoName, storedTitle: storedTitle(l), firstPrompt: first && 'text' in first ? first.text : undefined });
 }
 
 /**
@@ -560,7 +560,7 @@ export const followWhere = (src: FollowSource) => (src === 'terminal' ? 'the ter
 
 /** A session's servers: the app's own (dev_server) first, then the ones found under its Claude process. */
 function portsOf(l: Lane): LaneSummary['ports'] {
-  const own = laneServers(l.id).map((s) => ({ port: s.port, name: s.name, server: s.id }));
+  const own = laneServers(l.id).map((s) => ({ port: s.port, name: s.name, server: s.id, ...(s.status === 'starting' && { starting: true }) }));
   return own.length ? [...own, ...l.ports.filter((p) => !own.some((o) => o.port === p.port))] : l.ports;
 }
 export function summary(l: Lane): LaneSummary {
@@ -570,6 +570,8 @@ export function summary(l: Lane): LaneSummary {
   return {
     id: l.id,
     name: laneName(l),
+    // Not from laneName(): an emoji opening a prompt or a generated title is no swatch (ADR 0041).
+    swatch: splitSwatch(l.name || customTitle(l) || '').swatch || undefined,
     root: l.meta.root,
     ...teamWire(l),
     goalId: goalAround(l)?.id,
@@ -606,7 +608,7 @@ export function summary(l: Lane): LaneSummary {
     blank: s.entries.length === 0 && !s.sessionId,
     seed: normPath(l.meta.worktree?.repo ?? l.meta.root),
     color: l.color,
-    provisional: !l.name && !l.autoName && !storedTitle(l) && s.entries.some((e) => e.kind === 'user'),
+    provisional: !l.name && !l.autoName && !customTitle(l) && !storedTitle(l) && s.entries.some((e) => e.kind === 'user'),
     error: status === 'error' ? (() => {
       const e = findLast(s.entries, (x) => x.kind === 'error');
       return e && 'text' in e ? e.text.split('\n')[0].slice(0, 140) : undefined;
@@ -631,6 +633,7 @@ export function summary(l: Lane): LaneSummary {
     shells: s.tasks.filter((t) => t.status === 'running').length,
     following: s.follow ? (s.follow.idle ? 'idle' : 'live') : undefined,
     workflow: runProgress(s.workflows),
+    changeRev: changeRevOf(l),
     peek: peekOf(l),
     ask: askOf(l),
     v: 0, // set by lanesWire
@@ -1008,7 +1011,9 @@ function onLaneChange(l: Lane) {
     l.errored = false;
     for (const f of s.touched.slice(l.touchedSeen)) l.touchedAt.set(normPath(f), Date.now());
   }
-  if (s.touched.length !== l.touchedSeen) dropChangeStats(l); // an edit: +/- counts are stale
+  // touched alone misses a second edit of the same file.
+  if (s.touched.length !== l.touchedSeen || s.lastEdit?.seq !== l.editSeen) dropChangeStats(l);
+  l.editSeen = s.lastEdit?.seq;
   l.touchedSeen = s.touched.length;
   if (s.sessionId !== l.heldId) {
     // Let go of a conversation (/clear, /resume of another, a fork): not "live elsewhere" for a while.
@@ -1016,6 +1021,10 @@ function onLaneChange(l: Lane) {
     l.heldId = s.sessionId;
   }
   l.heldOwn = !s.follow;
+  if (l.session.resets !== l.resets) {
+    l.resets = l.session.resets;
+    save(); // a /clear, typed or from a menu: a restart must not bring the old conversation or its title back
+  }
   if (s.pending?.id !== l.pendingId) {
     l.pendingId = s.pending?.id;
     l.waitingSince = s.pending ? Date.now() : undefined;
@@ -1085,7 +1094,7 @@ function askText(p: State['pending']): string {
   return `Wants to use ${mcpName(p.tool)}`;
 }
 
-/** Toasts only while the app isn't focused (inside it, the title-bar button does the job). Sound and
+/** Toasts only while the app isn't focused (inside it, the rail's button does the job). Sound and
  *  taskbar flash only for what blocks you: needs you and errors; finished is silent. */
 function alert(l: Lane, status: LaneStatus) {
   if (!win || win.isFocused()) return;
@@ -1147,6 +1156,7 @@ export function addLane(
     plan?: ResumePlan;
     name?: string;
     autoName?: string;
+    inheritedTitle?: string;
     focus?: boolean;
     accountId?: string;
     seed?: string;
@@ -1180,8 +1190,7 @@ export function addLane(
   const agy = engine === 'antigravity';
   const accountId = codex ? 'codex' : agy ? AGY_ID : opts.accountId && accountExists(opts.accountId) ? opts.accountId : defaultAccountId();
   const sessionOpts: ConstructorParameters<typeof Session>[1] = {
-    // Hooks run like in the terminal (project hooks matter); his title hook skips itself when it
-    // sees QUILL_LANE, since lanes name themselves.
+    // As in the terminal: project hooks matter, and a title hook names the session (ADR 0041).
     hooks: true,
     worker: opts.worker || !!opts.orchestratorId,
     env: { QUILL_LANE: id, ...accountEnv(accountId), ...githubEnv(projectHome(cwd) ?? cwd) },
@@ -1256,6 +1265,7 @@ export function addLane(
     unseen: false,
     lastStatus: 'idle',
     wasBusy: false,
+    resets: session.resets,
     unsub: () => {},
     ports: [],
     trust: [],
@@ -1267,6 +1277,7 @@ export function addLane(
     touchedSeen: 0,
   };
   l.meta.laneId = l.id;
+  session.state.inheritedTitle = opts.inheritedTitle;
   setRoot(l, cwd);
   void scanTrust(l);
   if (!opts.sessionId && !opts.plan) void checkTrust(l);
@@ -1275,7 +1286,7 @@ export function addLane(
   const from = opts.plan?.sessionId ?? opts.sessionId;
   if (from) {
     const follow = codex || agy || opts.plan || !opts.follow ? undefined : followFor(l, from, opts.follow);
-    void session.load(from, undefined, opts.plan ? { ...opts.plan, detached: !opts.sessionId } : undefined, follow).then(() => {
+    void session.load(from, undefined, opts.plan ? { ...opts.plan, detached: !opts.sessionId } : undefined, follow, opts.inheritedTitle).then(() => {
       setRoot(l, inferRoot(l));
       pushNow();
     }, () => {});
@@ -1348,7 +1359,7 @@ function switchEngine(l: Lane, accountId: string) {
   // With a conversation: Continue on... carries it to the other agent in a new session beside this one.
   if (!blank) return void continueOn(l, accountId);
   const at = lanes.indexOf(l);
-  const n = addLane(l.meta.cwd, { ...opts, at, name: l.name, autoName: l.autoName });
+  const n = addLane(l.meta.cwd, { ...opts, at, name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle });
   Object.assign(n, { orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration, watches: l.watches, peerHops: l.peerHops } satisfies Partial<Lane>);
   // The mode you were in, as near as the other agent has it.
   if (n.session.state.mode !== st.mode) n.session.setPermissionMode(to === 'antigravity' ? acpInitialMode(st.mode) : st.mode);
@@ -1382,7 +1393,7 @@ export function setLaneAccount(laneId: string, accountId: string) {
 }
 
 /** The last closed session, so 'Closed X · Undo' can bring it back in its old place. */
-let lastClosed: { at: number; cwd: string; sessionId?: string; plan?: ResumePlan; name?: string; autoName?: string; accountId: string; seed: string; color?: string; pinned?: boolean; links: { id: string } & Pick<Lane, 'orchestratorId' | 'peers' | 'role' | 'teamNote' | 'allowOrchestration'> } | undefined;
+let lastClosed: { at: number; cwd: string; sessionId?: string; plan?: ResumePlan; name?: string; autoName?: string; inheritedTitle?: string; accountId: string; seed: string; color?: string; pinned?: boolean; links: { id: string } & Pick<Lane, 'orchestratorId' | 'peers' | 'role' | 'teamNote' | 'allowOrchestration'> } | undefined;
 export function closeLane(id: string, opts: { remember?: boolean } = {}) {
   const i = lanes.findIndex((x) => x.id === id);
   if (i < 0) return;
@@ -1390,7 +1401,7 @@ export function closeLane(id: string, opts: { remember?: boolean } = {}) {
   killSessionTerminals(l.id);
   const sid = l.session.state.sessionId;
   if (sid && !l.session.state.follow) released.set(sid, Date.now());
-  if (opts.remember !== false) lastClosed = { at: i, cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, pinned: l.pinned, links: { id: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration } };
+  if (opts.remember !== false) lastClosed = { at: i, cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, pinned: l.pinned, links: { id: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, teamNote: l.teamNote, allowOrchestration: l.allowOrchestration } };
   l.unsub();
   moveLinks(l.id);
   accountSeen.delete(l.id);
@@ -1422,10 +1433,10 @@ setInterval(() => {
 // ---------------------------------------------------------------- persistence
 
 const store = () => join(app.getPath('userData'), 'lanes.json');
-type Saved = { lanes: { cwd: string; sessionId?: string; plan?: ResumePlan; name?: string; autoName?: string; accountId?: string; seed?: string; color?: string; follow?: boolean; later?: LaterItem[]; root?: string; brief?: { sid?: string; text?: string }; engine?: OtherEngine; projectId?: string; pinned?: boolean; savedId?: string; orchestratorId?: string; peers?: string[]; role?: string; allowOrchestration?: boolean; teamNote?: string }[]; focused: number; limits?: Record<string, State['limits']> };
+type Saved = { lanes: { cwd: string; sessionId?: string; plan?: ResumePlan; name?: string; autoName?: string; inheritedTitle?: string; accountId?: string; seed?: string; color?: string; follow?: boolean; later?: LaterItem[]; root?: string; brief?: { sid?: string; text?: string }; engine?: OtherEngine; projectId?: string; pinned?: boolean; savedId?: string; orchestratorId?: string; peers?: string[]; role?: string; allowOrchestration?: boolean; teamNote?: string }[]; focused: number; limits?: Record<string, State['limits']> };
 const savedNow = (): string => {
   const data: Saved = {
-    lanes: lanes.map((l) => ({ cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, follow: l.session.state.follow ? true : undefined, later: l.later.length ? l.later : undefined, root: l.meta.root !== l.meta.cwd ? l.meta.root : undefined, brief: l.frozenBrief, engine: engineOf(l), projectId: l.projectId, pinned: l.pinned, savedId: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, allowOrchestration: l.allowOrchestration, teamNote: l.teamNote })),
+    lanes: lanes.map((l) => ({ cwd: l.meta.cwd, sessionId: l.session.state.sessionId, plan: l.session.pendingPlan(), name: l.name, autoName: l.autoName, inheritedTitle: l.session.state.inheritedTitle, accountId: l.meta.accountId, seed: l.meta.seed, color: l.color, follow: l.session.state.follow ? true : undefined, later: l.later.length ? l.later : undefined, root: l.meta.root !== l.meta.cwd ? l.meta.root : undefined, brief: l.frozenBrief, engine: engineOf(l), projectId: l.projectId, pinned: l.pinned, savedId: l.id, orchestratorId: l.orchestratorId, peers: l.peers, role: l.role, allowOrchestration: l.allowOrchestration, teamNote: l.teamNote })),
     focused: Math.max(0, lanes.findIndex((l) => l.id === focusedId)),
     limits: limitsSeen,
   };
@@ -1494,7 +1505,7 @@ on('reopenLane', () => {
   lastClosed = undefined;
   if (!c || !isDir(c.cwd)) return;
   const { id, ...links } = c.links;
-  const back = addLane(c.cwd, { sessionId: c.sessionId, plan: c.plan, name: c.name, autoName: c.autoName, accountId: c.accountId, seed: c.seed, color: c.color, pinned: c.pinned, at: c.at, follow: 'pick', worker: !!links.orchestratorId });
+  const back = addLane(c.cwd, { sessionId: c.sessionId, plan: c.plan, name: c.name, autoName: c.autoName, inheritedTitle: c.inheritedTitle, accountId: c.accountId, seed: c.seed, color: c.color, pinned: c.pinned, at: c.at, follow: 'pick', worker: !!links.orchestratorId });
   Object.assign(back, links);
   moveLinks(id, back);
 });
@@ -1592,6 +1603,11 @@ handle('pickFolder', async () => {
  */
 export const SNAPSHOT = process.env.QUILL_SNAPSHOT;
 let lastFrame: Electron.NativeImage | undefined;
+/** QUILL_SNAP_SIZE=1100x700 (demo and snapshot runs only): the window's size, else undefined. */
+function snapSize() {
+  const m = SNAPSHOT || process.env.QUILL_DEMO ? /^(\d{3,4})x(\d{3,4})$/.exec(process.env.QUILL_SNAP_SIZE ?? '') : null;
+  return m && { width: Number(m[1]), height: Number(m[2]) };
+}
 
 async function snapshot(out: string) {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1721,8 +1737,7 @@ app.whenReady().then(() => {
   // close every session or throw away drafts. Dev keeps reload and devtools below.
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: 1600,
-    height: 1000,
+    ...(snapSize() ?? { width: 1600, height: 1000 }),
     minWidth: 900,
     minHeight: 600,
     // Arctic Slate glass: see-through acrylic like his Windows Terminal (the page tints it).
@@ -1742,6 +1757,12 @@ app.whenReady().then(() => {
       backgroundThrottling: !SNAPSHOT, // a hidden screenshot window must keep painting
     },
   });
+  const snap = snapSize();
+  if (snap) {
+    // Windows clamps a new window to the display; its own maximum, then a resize, lifts that.
+    win.setMaximumSize(snap.width, snap.height);
+    win.setSize(snap.width, snap.height);
+  }
   if (process.env.ELECTRON_RENDERER_URL) {
     win.webContents.on('before-input-event', (e, input) => {
       if (input.type !== 'keyDown') return;
@@ -1780,7 +1801,7 @@ app.whenReady().then(() => {
   win.on('closed', () => {
     win = undefined;
   });
-  // The title bar's menus (src/renderer/src/MenuBar.tsx): window and edit actions, done the way a native
+  // The app's menus (src/renderer/src/MenuBar.tsx): window and edit actions, done the way a native
   // menu's roles do them (on the focused element). Reload and devtools only in dev, as their keys above.
   handle('winAction', (a: WinAction): WinInfo | undefined => {
     const w = win;
@@ -1872,7 +1893,7 @@ app.whenReady().then(() => {
       back.push(undefined);
       continue;
     }
-    const l = addLane(s.cwd, { sessionId: s.sessionId, plan: s.plan, name: s.name, autoName: s.autoName, focus: false, accountId: s.accountId, seed: s.seed, color: s.color, later: Array.isArray(s.later) ? s.later.filter((x) => x && typeof x.text === 'string').slice(0, 50) : undefined, follow: s.follow ? 'restore-followed' : 'restore', root: typeof s.root === 'string' ? s.root : undefined, brief: s.brief && typeof s.brief === 'object' ? s.brief : undefined, engine: s.engine === 'codex' || s.engine === 'antigravity' ? s.engine : undefined, projectId: typeof s.projectId === 'string' ? s.projectId : undefined, pinned: s.pinned === true, worker: !!s.orchestratorId && saved!.lanes.some((x) => x.savedId === s.orchestratorId && isDir(x.cwd)) });
+    const l = addLane(s.cwd, { sessionId: s.sessionId, plan: s.plan, name: s.name, autoName: s.autoName, inheritedTitle: typeof s.inheritedTitle === 'string' ? s.inheritedTitle : undefined, focus: false, accountId: s.accountId, seed: s.seed, color: s.color, later: Array.isArray(s.later) ? s.later.filter((x) => x && typeof x.text === 'string').slice(0, 50) : undefined, follow: s.follow ? 'restore-followed' : 'restore', root: typeof s.root === 'string' ? s.root : undefined, brief: s.brief && typeof s.brief === 'object' ? s.brief : undefined, engine: s.engine === 'codex' || s.engine === 'antigravity' ? s.engine : undefined, projectId: typeof s.projectId === 'string' ? s.projectId : undefined, pinned: s.pinned === true, worker: !!s.orchestratorId && saved!.lanes.some((x) => x.savedId === s.orchestratorId && isDir(x.cwd)) });
     l.role = typeof s.role === 'string' ? s.role : undefined;
     l.allowOrchestration = s.allowOrchestration === true || undefined;
     l.teamNote = typeof s.teamNote === 'string' ? s.teamNote.slice(0, TEAM_NOTE_CAP) : undefined;
